@@ -11,6 +11,7 @@ Since only convex polygons can be used in vmf/map, the program uses the [polygon
 
 - [Engine and map limits](docs/ENGINE_LIMITS.md) — coordinate bounds, BSP lump limits, and entity budgets for Half-Life 1, Counter-Strike 1.6, Sven Co-op, Xash3D FWGS, and Half-Life 2.
 - [Links and references](docs/LINKS.md) — categorized primary sources for formats, engines, compilers, and limits.
+- [GUI architecture](docs/GUI_ARCHITECTURE.md) — proposed desktop GUI design, core/CLI/GUI boundaries, and delivery plan; decisions are recorded in [docs/adr/](docs/adr/README.md).
 
 ## Releasing
 
