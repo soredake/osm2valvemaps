@@ -76,6 +76,8 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   — original tool lump limits.
 - [`utils/common/bsplib.h`](https://github.com/ValveSoftware/halflife/blob/master/utils/common/bsplib.h)
   — BSP writer implementation.
+- [twhl-community/halflife-unified-sdk](https://github.com/twhl-community/halflife-unified-sdk)
+  — community-maintained Half-Life SDK with Opposing Force and Blue Shift merged in.
 - [VDC GoldSrc](https://developer.valvesoftware.com/wiki/GoldSrc) and
   [GoldSrc (25th anniversary)](https://developer.valvesoftware.com/wiki/GoldSrc_(25th_anniversary))
   — engine branches and version details.
@@ -114,6 +116,11 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   modification overview.
 - [bspguy: Porting Sven Co-op maps to Half-Life](https://github.com/wootguy/bspguy/wiki/Porting-Sven-Co%E2%80%90op-Maps-to-Half%E2%80%90Life)
   — practical caveats on Sven limits and porting back to GoldSrc.
+- [Setting up the Sven Co-op SDK](https://wiki.svencoop.com/Mapping/Setting_up_the_SDK)
+  — official wiki guide to Svencraft and the SDK compile tools (installed from
+  Steam's Tools category).
+- [wootguy/resguy](https://github.com/wootguy/resguy) — `.res` resource
+  generator and map packer for Sven Co-op maps with custom assets.
 
 ## Xash3D FWGS
 
@@ -156,5 +163,31 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   — compiler builds and limit-raising tools for Source 1.
 - [ericw-tools `qbsp/map.cc`](https://github.com/ericwa/ericw-tools/blob/master/qbsp/map.cc)
   — reference MAP brush and plane winding parsing from a Quake-lineage compiler.
-- [wootguy/bspguy](https://github.com/wootguy/bspguy) — BSP inspection and
-  porting tool.
+- [wootguy/bspguy](https://github.com/wootguy/bspguy) — edit and inspect GoldSrc
+  BSP maps directly without decompiling; also used for Sven Co-op map porting.
+- [J.A.C.K.](https://store.steampowered.com/app/496450/JACK/)
+  ([free 1.1.3773 Windows build](https://www.moddb.com/games/half-life/downloads/jack-113773-windows))
+  — widely used GoldSrc map editor for opening and hand-editing generated maps.
+- [TrenchBroom](https://github.com/TrenchBroom/TrenchBroom) — cross-platform
+  level editor; see
+  [TWHL: Setting up TrenchBroom for GoldSource games](https://twhl.info/wiki/page/Tutorial%3A_Setting_up_TrenchBroom_for_GoldSource_games).
+- [SDHLT](https://github.com/seedee/SDHLT) — actively maintained Half-Life 1 map
+  compiler fork (VHLT lineage).
+- [Half-Life Unified SDK Map Decompiler](https://github.com/twhl-community/HalfLife.UnifiedSdk.MapDecompiler)
+  — cross-platform BSP-to-`.map` decompiler, useful for checking generated
+  geometry against compiled maps.
+- [ZeqMacaw/Crowbar](https://github.com/ZeqMacaw/Crowbar) — GoldSource and
+  Source model compile/decompile tool.
+- [pwitvoet/wadmaker](https://github.com/pwitvoet/wadmaker) — command-line
+  WadMaker, SpriteMaker, and ModelTextureMaker for building and extracting
+  Half-Life textures and sprites.
+- [khanghugo/gchimp](https://github.com/khanghugo/gchimp) — collection of GoldSrc
+  mapping tools in one application, including the Waddy WAD/SPR editor.
+- [yuraj11/HL-Texture-Tools](https://github.com/yuraj11/HL-Texture-Tools) —
+  create, view, and export Half-Life WAD and SPR files.
+- [TWHL](https://twhl.info/) — Half-Life and Source mapping community with
+  tutorials and classic tool references.
+- [Kreedz: Mapping Tools in 2025](https://kreedz.com/forum/threads/400016) —
+  community list of current GoldSrc mapping tools.
+- [VDC Category:Third Party Tools](https://developer.valvesoftware.com/wiki/Category:Third_Party_Tools)
+  — directory of community tools catalogued on VDC.
