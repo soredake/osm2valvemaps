@@ -7,6 +7,10 @@ Currently, it uses information only about buildings.
 
 Since only convex polygons can be used in vmf/map, the program uses the [polygon decomposition algorithm created by Mark Bayazit](https://mpen.ca/406/bayazit).
 
+## Documentation
+
+- [Engine and map limits](docs/ENGINE_LIMITS.md) — coordinate bounds, BSP lump limits, and entity budgets for Half-Life 1, Counter-Strike 1.6, Sven Co-op, Xash3D FWGS, and Half-Life 2.
+
 ## How to use it
 
 1) Export osm data from https://www.openstreetmap.org
