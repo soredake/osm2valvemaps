@@ -1,0 +1,206 @@
+namespace OSM_Parser;
+
+public enum MapTarget
+{
+	Hl1,
+	Cs16,
+	Sven,
+	Xash,
+	Hl2
+}
+
+public enum EngineFamily
+{
+	GoldSrc,
+	Source
+}
+
+/// <summary>World limits and default entity/title settings for a destination engine profile.</summary>
+public sealed record TargetProfile(string Name, string GameTitle, double WorldLimit, string SpawnClass, EngineFamily Family)
+{
+	public static readonly TargetProfile Hl1 = new("hl1", "Half-Life", 4096, "info_player_start", EngineFamily.GoldSrc);
+	public static readonly TargetProfile Cs16 = new("cs16", "Counter-Strike", 4096, "info_player_deathmatch", EngineFamily.GoldSrc);
+	public static readonly TargetProfile Sven = new("sven", "Sven Co-op", 131072, "info_player_start", EngineFamily.GoldSrc);
+	public static readonly TargetProfile Xash = new("xash", "Half-Life", 16384, "info_player_start", EngineFamily.GoldSrc);
+	public static readonly TargetProfile Hl2 = new("hl2", "Half-Life 2", 16384, "info_player_start", EngineFamily.Source);
+
+	public static TargetProfile From(MapTarget target) => target switch
+	{
+		MapTarget.Hl1 => Hl1,
+		MapTarget.Cs16 => Cs16,
+		MapTarget.Sven => Sven,
+		MapTarget.Xash => Xash,
+		MapTarget.Hl2 => Hl2,
+		_ => throw new ArgumentOutOfRangeException(nameof(target))
+	};
+
+	public static bool TryParse(string? text, out MapTarget target)
+	{
+		switch (text?.Trim().ToLowerInvariant())
+		{
+			case "hl1":
+			case "half-life":
+			case "halflife":
+				target = MapTarget.Hl1;
+				return true;
+			case "cs16":
+			case "cs1.6":
+			case "counter-strike":
+				target = MapTarget.Cs16;
+				return true;
+			case "sven":
+			case "svencoop":
+			case "sven-coop":
+				target = MapTarget.Sven;
+				return true;
+			case "xash":
+			case "xash3d":
+			case "xash3d-fwgs":
+				target = MapTarget.Xash;
+				return true;
+			case "hl2":
+			case "half-life-2":
+			case "halflife2":
+			case "source":
+				target = MapTarget.Hl2;
+				return true;
+			default:
+				target = default;
+				return false;
+		}
+	}
+}
+
+/// <summary>Optional per-surface material/texture overrides supplied on the command line.</summary>
+public sealed class MaterialOverrides
+{
+	public string? Wall { get; set; }
+	public string? Roof { get; set; }
+	public string? Ceiling { get; set; }
+	public string? Ground { get; set; }
+	public string? Sky { get; set; }
+}
+
+public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, string Ground, string Sky)
+{
+	// Classic Half-Life stock textures from halflife.wad (all names are <= 15 characters).
+	public const string DefaultHlWall = "C1A0_LABW7";
+	public const string DefaultHlRoof = "C1A0_LABW7B";
+	public const string DefaultHlCeiling = "C1A0_LABFLRB";
+	public const string DefaultHlGround = "C1A0_LABFLR";
+	public const string DefaultHlSky = "SKY";
+
+	public const string DefaultVmfWall = "building_template/building_template007c";
+	public const string DefaultVmfRoof = "building_template/roof_template001a";
+	public const string DefaultVmfCeiling = "concrete/concretefloor001a";
+	public const string DefaultVmfGround = "concrete/concretefloor005a";
+	public const string DefaultVmfSky = "tools/toolsskybox";
+
+	public static MaterialPalette ForGoldSrc(MaterialOverrides? overrides)
+	{
+		var palette = new MaterialPalette(
+			overrides?.Wall ?? DefaultHlWall,
+			overrides?.Roof ?? DefaultHlRoof,
+			overrides?.Ceiling ?? DefaultHlCeiling,
+			overrides?.Ground ?? DefaultHlGround,
+			overrides?.Sky ?? DefaultHlSky);
+		foreach (string name in palette.All())
+			ValidateGoldSrcName(name);
+		return palette;
+	}
+
+	public static MaterialPalette ForVmf(MaterialOverrides? overrides)
+	{
+		var palette = new MaterialPalette(
+			overrides?.Wall ?? DefaultVmfWall,
+			overrides?.Roof ?? DefaultVmfRoof,
+			overrides?.Ceiling ?? DefaultVmfCeiling,
+			overrides?.Ground ?? DefaultVmfGround,
+			overrides?.Sky ?? DefaultVmfSky);
+		foreach (string name in palette.All())
+			ValidateMaterialName(name);
+		return palette;
+	}
+
+	public static MaterialPalette ForProfile(TargetProfile profile, MaterialOverrides? overrides)
+	{
+		ArgumentNullException.ThrowIfNull(profile);
+		return profile.Family == EngineFamily.Source ? ForVmf(overrides) : ForGoldSrc(overrides);
+	}
+
+	public IEnumerable<string> All()
+	{
+		yield return Wall;
+		yield return Roof;
+		yield return Ceiling;
+		yield return Ground;
+		yield return Sky;
+	}
+
+	public static void ValidateMaterialName(string name)
+	{
+		if (string.IsNullOrWhiteSpace(name))
+			throw new ArgumentException("Material names must not be empty.");
+		if (name.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c == '"' || c == '\\'))
+			throw new ArgumentException($"Invalid material name '{name}'.");
+	}
+
+	public static void ValidateGoldSrcName(string name)
+	{
+		ValidateMaterialName(name);
+		if (name.Length > 15)
+			throw new ArgumentException($"GoldSrc texture name '{name}' is longer than 15 characters.");
+	}
+}
+
+/// <summary>Options controlling projection, export scale and target-specific behaviour.</summary>
+public sealed class MapOptions
+{
+	public const double BaseUnitsPerMeter = 30.0;
+
+	public double Scale { get; set; } = 1.0;
+	public double RotationDegrees { get; set; } = 0.0;
+	/// <summary>Destination profile. Defaults to HL2 because VMF is the default export format; the CLI applies format-aware defaults.</summary>
+	public MapTarget Target { get; set; } = MapTarget.Hl2;
+	public string? Wad { get; set; }
+	public MaterialOverrides Materials { get; set; } = new();
+
+	public double UnitsPerMeter => BaseUnitsPerMeter * Scale;
+	public TargetProfile TargetProfile => TargetProfile.From(Target);
+
+	/// <summary>Returns a copy of these options that exports against another profile.</summary>
+	public MapOptions WithTarget(MapTarget target)
+	{
+		return new MapOptions
+		{
+			Scale = Scale,
+			RotationDegrees = RotationDegrees,
+			Target = target,
+			Wad = Wad,
+			Materials = new MaterialOverrides
+			{
+				Wall = Materials.Wall,
+				Roof = Materials.Roof,
+				Ceiling = Materials.Ceiling,
+				Ground = Materials.Ground,
+				Sky = Materials.Sky
+			}
+		};
+	}
+
+	public void Validate()
+	{
+		if (!double.IsFinite(Scale) || Scale <= 0)
+			throw new ArgumentOutOfRangeException(nameof(Scale), "Scale must be a finite number greater than zero.");
+		if (!double.IsFinite(RotationDegrees))
+			throw new ArgumentOutOfRangeException(nameof(RotationDegrees), "Rotation must be a finite number of degrees.");
+		if (Wad is not null && Wad.Any(c => c == '"' || c == '\r' || c == '\n'))
+			throw new ArgumentException("The WAD value must not contain quotes or line breaks.");
+	}
+}
+
+/// <summary>Raised when generated geometry does not fit the destination engine's world bounds.</summary>
+public sealed class MapLimitException : Exception
+{
+	public MapLimitException(string message) : base(message) { }
+}
