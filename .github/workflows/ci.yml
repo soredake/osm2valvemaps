@@ -1,84 +1,122 @@
-name: Build .NET Core 8.0 Binaries
+name: CI
 
 on:
   push:
+    branches:
+      - master
+    tags:
+      - "**"
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
-  contents: write
+  contents: read
 
 env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_NOLOGO: "true"
   DOTNET_TERM_COLOR: always
 
 jobs:
   build:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        configuration: [Release]
-        include:
-          - os: ubuntu-latest
-            filename: osm2vmf
-            label: Ubuntu
-            runtime: linux-x64
-          - os: windows-latest
-            filename: osm2vmf.exe
-            label: Windows
-            runtime: win-x64
-
-    name: ${{ matrix.label }} - ${{ matrix.configuration }}
+    name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            os: ubuntu-latest
+            runtime: linux-x64
+            archive: osm2vmf-linux-x64.tar.gz
+          - name: Windows x64
+            os: windows-latest
+            runtime: win-x64
+            archive: osm2vmf-windows-x64.zip
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install .NET Core
-        uses: actions/setup-dotnet@v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
-      - name: Restore dependencies
-        run: dotnet restore OSM_Parser.sln
+      - name: Restore
+        run: dotnet restore OSM_Parser.sln --runtime ${{ matrix.runtime }}
 
       - name: Build
-        run: dotnet build OSM_Parser.sln --configuration ${{ matrix.configuration }}
+        run: dotnet build OSM_Parser.sln --configuration Release --no-restore
 
       - name: Publish
-        run: dotnet publish OSM_Parser/OSM_Parser.csproj --configuration ${{ matrix.configuration }} --runtime ${{ matrix.runtime }} --output ./output
+        run: dotnet publish OSM_Parser/OSM_Parser.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false --no-restore --output osm2vmf
 
-      - name: Prepare Linux Executable
-        if: matrix.os == 'ubuntu-latest'
+      - name: Smoke test
+        shell: bash
         run: |
-          mkdir -p osm2vmf
-          cp ./output/${{ matrix.filename }} osm2vmf/${{ matrix.filename }}
-          cp ./output/*.dll osm2vmf/
-          cp ./output/*.runtimeconfig.json osm2vmf/
+          set -euo pipefail
+          exe="osm2vmf/osm2vmf"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            exe="${exe}.exe"
+          fi
 
-      - name: Prepare Windows Executable
-        if: matrix.os == 'windows-latest'
-        run: |
-          mkdir osm2vmf
-          cp .\output\${{ matrix.filename }} osm2vmf\${{ matrix.filename }}
-          cp .\output\*.dll osm2vmf\
-          cp .\output\*.runtimeconfig.json osm2vmf\
+          "$exe" --version
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v3
+          work="$RUNNER_TEMP/osm2valvemaps-smoke"
+          mkdir -p "$work"
+          cp testdata/smoke.osm "$work/input.osm"
+          "$exe" "$work/input.osm" -map -obj
+
+          for file in input.vmf input.map input.obj input.mtl; do
+            test -s "$work/$file"
+          done
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: tar -czf "${{ matrix.archive }}" osm2vmf
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path osm2vmf -DestinationPath "${{ matrix.archive }}"
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: osm2vmf-${{ matrix.label }}
-          path: osm2vmf
+          name: osm2vmf-${{ matrix.runtime }}
+          path: ${{ matrix.archive }}
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Prepare Release
-        if: startsWith(github.ref, 'refs/tags/') && matrix.configuration == 'Release'
-        run: |
-          7z a osm2vmf-${{ matrix.label }}.7z osm2vmf
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
 
-      - name: Release
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') && matrix.configuration == 'Release'
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          files: osm2vmf-${{ matrix.label }}.7z
-          token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: osm2vmf-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: true

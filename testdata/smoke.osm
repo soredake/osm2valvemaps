@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="osm2valvemaps smoke test">
+  <bounds minlat="0.0000" minlon="0.0000" maxlat="0.0002" maxlon="0.0002"/>
+  <node id="1" lat="0.0000" lon="0.0000"/>
+  <node id="2" lat="0.0000" lon="0.0002"/>
+  <node id="3" lat="0.0002" lon="0.0002"/>
+  <node id="4" lat="0.0002" lon="0.0000"/>
+  <way id="10">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <nd ref="4"/>
+    <nd ref="1"/>
+    <tag k="building" v="yes"/>
+    <tag k="height" v="10"/>
+  </way>
+</osm>
