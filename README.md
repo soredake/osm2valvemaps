@@ -12,6 +12,22 @@ Since only convex polygons can be used in vmf/map, the program uses the [polygon
 - [Engine and map limits](docs/ENGINE_LIMITS.md) — coordinate bounds, BSP lump limits, and entity budgets for Half-Life 1, Counter-Strike 1.6, Sven Co-op, Xash3D FWGS, and Half-Life 2.
 - [Links and references](docs/LINKS.md) — categorized primary sources for formats, engines, compilers, and limits.
 
+## Releasing
+
+CI builds and smoke-tests pushes and pull requests. Publishing is a separate manual `Release` workflow, triggered by `scripts/release.ps1` through the GitHub CLI (`gh`).
+
+1. Bump the assembly version in `OSM_Parser/Properties/AssemblyInfo.cs`, commit, and push.
+2. Create and push an annotated tag:
+   ```bash
+   git tag -a v1.0.0 -m "Release v1.0.0"
+   git push origin v1.0.0
+   ```
+3. Trigger the release (run from the repository checkout with `gh` authenticated):
+   ```powershell
+   ./scripts/release.ps1 v1.0.0
+   ```
+   Add `-Watch` to wait for completion, or `-Draft` / `-Prerelease` to mark the release. The workflow builds the tagged commit for Linux and Windows, checks that the binary reports the tag's version, and publishes both archives on GitHub.
+
 ## How to use it
 
 1) Export osm data from https://www.openstreetmap.org
