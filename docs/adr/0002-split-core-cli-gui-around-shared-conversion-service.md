@@ -32,7 +32,7 @@ Reorganize the solution into four projects:
 
 ```text
 src/Osm2ValveMaps.Core/     class library: Osm, Geometry, Mapping, Exporting, Conversion
-src/Osm2ValveMaps.Cli/      console front end; AssemblyName remains osm2vmf
+src/Osm2ValveMaps.Cli/      console front end; AssemblyName remains osm2valvemaps
 src/Osm2ValveMaps.Gui/      Avalonia desktop front end
 tests/Osm2ValveMaps.Tests/  core, service, CLI, view-model, and headless UI tests
 ```
@@ -43,7 +43,7 @@ tests/Osm2ValveMaps.Tests/  core, service, CLI, view-model, and headless UI test
 2. **CLI** owns argument parsing, format-aware profile defaults (`.map` uses `hl1`
    and VMF uses `hl2` unless `--profile` is passed), usage/version text, stdout and
    stderr formatting, and exit codes. It builds `ConversionJob` records with the
-   resolved options and calls Core. Its invocation name `osm2vmf`, flags, output
+   resolved options and calls Core. Its invocation name `osm2valvemaps`, flags, output
    naming, and exit behavior stay compatible.
 3. **GUI** owns Avalonia views, view models, UI state, platform file pickers, and
    preview rendering. It builds every selected job with one explicit profile and
@@ -94,7 +94,7 @@ The full contract, dependencies, and workflow are described in
 
 ### Neutral
 
-- The CLI binary and invocation name remain `osm2vmf`; only project and namespace
+- The CLI binary and invocation name remain `osm2valvemaps`; only project and namespace
   names change.
 - `Osm2ValveMaps.Gui` refers to Core; Core never refers to the GUI. Shared UI types
   are deliberately not introduced for an application this small.

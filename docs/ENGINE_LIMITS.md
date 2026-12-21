@@ -20,9 +20,9 @@ Last checked: 2026-12-21.
 Notes:
 
 - "Side length at 30 u/m" divides the full span (two times the bound) by
-  `osm2vmf`'s fixed scale of 30 units per metre. 30 u/m is a tool default, not
-  an engine constant. At 39.37 u/m (exactly 1 inch per unit) the same spans
-  are about 208 m, 832 m, 6.66 km, and 1.66 km.
+  the default scale of 30 units per metre used by `osm2valvemaps`. 30 u/m is a
+  tool default, not an engine constant. At 39.37 u/m (exactly 1 inch per unit)
+  the same spans are about 208 m, 832 m, 6.66 km, and 1.66 km.
 - Edicts are runtime entity slots, not the number of entity blocks in the
   `.map`. Lights, spawn points, brush entities, and entities spawned by the
   game all share the same pool.

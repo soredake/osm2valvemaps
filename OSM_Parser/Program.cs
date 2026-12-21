@@ -329,7 +329,7 @@ public static class Program
 	{
 		writer.WriteLine("OpenStreetMap to Valve map converter: VMF (Source), Valve 220 .map, and OBJ.");
 		writer.WriteLine();
-		writer.WriteLine("Usage: osm2vmf <input.osm> [options]");
+		writer.WriteLine("Usage: osm2valvemaps <input.osm> [options]");
 		writer.WriteLine();
 		writer.WriteLine("Formats (default: VMF only):");
 		writer.WriteLine("  -obj                 export Wavefront OBJ and MTL");

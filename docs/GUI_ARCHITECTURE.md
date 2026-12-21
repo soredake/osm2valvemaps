@@ -3,7 +3,7 @@
 **Status:** Proposed for review · **Date:** 2026-12-21
 
 The GUI is a cross-platform desktop front end for the converter described in the
-[README](../README.md). It wraps the same conversion pipeline as the `osm2vmf` CLI
+[README](../README.md). It wraps the same conversion pipeline as the `osm2valvemaps` CLI
 in an Avalonia application and adds a read-only map preview, structured validation
 feedback, progress reporting, and cancellation.
 
@@ -26,7 +26,7 @@ Decisions are recorded separately:
 | F5 | Validate before writing: profile world limits, GoldSrc texture-name rules, material overrides, and output paths. | Show errors inline; a world-limit error offers the suggested scale. |
 | F6 | Export selected formats to an output directory, with progress and cancellation. | Default output directory is the input file's directory. Ask before overwriting existing files. |
 | F7 | Report per-file results (path and summary) and keep the full warning list accessible after export. | A failed or cancelled run cleans up temporary files. |
-| F8 | Keep CLI behavior and conversion semantics unchanged. | CLI flags, `osm2vmf` invocation name, format-aware profile defaults, output naming, and exit codes stay compatible. |
+| F8 | Keep CLI behavior and conversion semantics unchanged. | CLI flags, `osm2valvemaps` invocation name, format-aware profile defaults, output naming, and exit codes stay compatible. |
 
 ### Out of scope for v1
 
@@ -108,7 +108,7 @@ src/
     Geometry/
     Mapping/
     Osm/
-  Osm2ValveMaps.Cli/          # AssemblyName remains osm2vmf
+  Osm2ValveMaps.Cli/          # AssemblyName remains osm2valvemaps
   Osm2ValveMaps.Gui/
     Assets/
     Controls/
@@ -120,7 +120,7 @@ tests/
 ```
 
 The move from the current `OSM_Parser/` project is a behavior-preserving refactor. The
-CLI keeps its binary name `osm2vmf`, flags, output names, and exit-code behavior.
+CLI keeps its binary name `osm2valvemaps`, flags, output names, and exit-code behavior.
 
 ### Conversion service contract
 
@@ -303,7 +303,7 @@ Behavioral requirements of the service:
 
 - The solution includes the GUI project. CI restores, builds, and runs headless
   tests on the existing Linux and Windows matrix; the CLI build/publish/smoke steps
-  and manual release workflow continue to ship `osm2vmf` archives unchanged.
+  and manual release workflow continue to ship `osm2valvemaps` archives unchanged.
 - Add GUI publish profiles per runtime identifier (`win-x64`, `linux-x64`,
   `osx-x64`, `osx-arm64`) as a follow-up release slice. The GUI is self-contained so
   users do not need a separate .NET installation.

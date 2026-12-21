@@ -23,7 +23,7 @@ public class CliTests
 		{
 			Assert.Equal(0, exitCode);
 			Assert.Equal(string.Empty, stderr);
-			Assert.Contains("Usage: osm2vmf <input.osm> [options]", stdout);
+			Assert.Contains("Usage: osm2valvemaps <input.osm> [options]", stdout);
 			foreach (string expected in new[] { "--profile", "hl1", "cs16", "sven", "xash", "hl2", "--scale", "--rotation", "--wad" })
 				Assert.Contains(expected, stdout);
 		}

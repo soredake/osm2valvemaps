@@ -32,7 +32,7 @@ CI builds and smoke-tests pushes and pull requests. Publishing is a separate man
 ## How to use it
 
 1. Export OSM data from <https://www.openstreetmap.org>.
-2. Run `osm2vmf <input.osm> [options]` (no arguments or `--help` prints the full option list):
+2. Run `osm2valvemaps <input.osm> [options]` (no arguments or `--help` prints the full option list):
 
    | Option | Meaning |
    | --- | --- |
