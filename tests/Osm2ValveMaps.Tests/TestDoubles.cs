@@ -62,13 +62,22 @@ internal sealed class ControlledConversionService : IConversionService
 {
 	private readonly ConversionService _inner = new();
 
+	public bool BlockLoad { get; set; }
 	public bool BlockAnalysis { get; set; }
 	public bool BlockExport { get; set; }
+	public TaskCompletionSource LoadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	public TaskCompletionSource AnalysisStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	public TaskCompletionSource ExportStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-	public LoadedMap Load(string inputPath, CancellationToken ct = default, IProgress<ConversionProgress>? progress = null) =>
-		_inner.Load(inputPath, ct, progress);
+	public LoadedMap Load(string inputPath, CancellationToken ct = default, IProgress<ConversionProgress>? progress = null)
+	{
+		if (!BlockLoad)
+			return _inner.Load(inputPath, ct, progress);
+
+		LoadStarted.TrySetResult();
+		Task.Delay(Timeout.Infinite, ct).GetAwaiter().GetResult();
+		return _inner.Load(inputPath, ct, progress);
+	}
 
 	public ConversionAnalysis Analyze(
 		LoadedMap map,

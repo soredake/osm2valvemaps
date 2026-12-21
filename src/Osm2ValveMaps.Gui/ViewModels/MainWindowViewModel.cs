@@ -808,15 +808,15 @@ public partial class MainWindowViewModel : ObservableObject
 	{
 		if (IsLoading)
 		{
-			_loadCts?.Cancel();
 			StatusMessage = "Cancelling loading...";
+			_loadCts?.Cancel();
 			return;
 		}
 
 		if (IsExporting)
 		{
-			_exportCts?.Cancel();
 			StatusMessage = "Cancelling export...";
+			_exportCts?.Cancel();
 			return;
 		}
 

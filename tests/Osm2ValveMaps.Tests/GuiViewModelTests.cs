@@ -423,6 +423,28 @@ public class GuiViewModelTests
 	}
 
 	[Fact]
+	public async Task CancelActive_CancelsRunningLoad()
+	{
+		using var temp = new TempDirectory();
+		string input = temp.File("building.osm");
+		File.WriteAllText(input, TestHelpers.SimpleOsm);
+		var dialogs = new FakeDialogService { NextOpenPath = input };
+		var controlled = new ControlledConversionService { BlockLoad = true };
+		MainWindowViewModel viewModel = CreateViewModel(controlled, dialogs: dialogs);
+
+		Task openTask = viewModel.OpenFileCommand.ExecuteAsync(null);
+		await controlled.LoadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+		Assert.True(viewModel.IsLoading);
+
+		viewModel.CancelActiveCommand.Execute(null);
+		await openTask;
+
+		Assert.False(viewModel.IsLoading);
+		Assert.False(viewModel.HasMap);
+		Assert.Equal("Loading cancelled.", viewModel.StatusMessage);
+	}
+
+	[Fact]
 	public async Task CancelActive_CancelsRunningExport()
 	{
 		using var temp = new TempDirectory();
