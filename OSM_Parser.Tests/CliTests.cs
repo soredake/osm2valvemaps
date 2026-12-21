@@ -1,0 +1,315 @@
+using System.Globalization;
+
+namespace OSM_Parser.Tests;
+
+public class CliTests
+{
+	private static string WriteOsm(TempDirectory temp, string name = "building.osm", string? xml = null)
+	{
+		string path = temp.File(name);
+		File.WriteAllText(path, xml ?? TestHelpers.SimpleOsm);
+		return path;
+	}
+
+	[Fact]
+	public void NoArgumentsAndHelp_PrintUsage()
+	{
+		foreach ((int exitCode, string stdout, string stderr) in new[]
+		{
+			TestHelpers.RunCli(),
+			TestHelpers.RunCli("--help"),
+			TestHelpers.RunCli("-h")
+		})
+		{
+			Assert.Equal(0, exitCode);
+			Assert.Equal(string.Empty, stderr);
+			Assert.Contains("Usage: osm2vmf <input.osm> [options]", stdout);
+			foreach (string expected in new[] { "--profile", "hl1", "cs16", "sven", "xash", "hl2", "--scale", "--rotation", "--wad" })
+				Assert.Contains(expected, stdout);
+		}
+	}
+
+	[Fact]
+	public void Version_PrintsAssemblyVersion()
+	{
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli("--version");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal("1.0.0", stdout.Trim());
+		Assert.Equal(string.Empty, stderr);
+	}
+
+	[Fact]
+	public void InvalidArguments_ReturnNonZeroWithUsefulMessages()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		AssertCliError(TestHelpers.RunCli("--scale", "2"), "You must provide the input .osm file.");
+		AssertCliError(TestHelpers.RunCli(temp.File("missing.osm")), "Input file not found:");
+		AssertCliError(TestHelpers.RunCli(temp.File("map.txt")), "The input file must have an .osm extension.");
+		AssertCliError(TestHelpers.RunCli(osm, "--bogus"), "Unknown option: --bogus");
+		AssertCliError(TestHelpers.RunCli(osm, "--scale", "abc"), "Invalid --scale value 'abc'. Expected a finite number greater than zero.");
+		AssertCliError(TestHelpers.RunCli(osm, "--scale", "0"), "Invalid --scale value '0'. Expected a finite number greater than zero.");
+		AssertCliError(TestHelpers.RunCli(osm, "--scale"), "Option --scale requires a value.");
+		AssertCliError(TestHelpers.RunCli(osm, "--rotation", "NaN"), "Invalid --rotation value 'NaN'. Expected a finite number of degrees.");
+		AssertCliError(TestHelpers.RunCli(osm, "--profile", "quake"), "Unknown --profile 'quake'. Expected hl1, cs16, sven, xash, or hl2.");
+		AssertCliError(TestHelpers.RunCli(osm, "--map=yes"), "Option --map does not take a value.");
+		AssertCliError(TestHelpers.RunCli(osm, "-novmf"), "-novmf is only valid if -obj or -map is specified.");
+		AssertCliError(TestHelpers.RunCli(osm, "other.osm"), "Unexpected argument: other.osm");
+	}
+
+	[Fact]
+	public void InvalidXml_ReturnsErrorWithoutOutputs()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp, xml: "<osm version=\"0.6\"><way id=\"1\"></osm>");
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm);
+
+		Assert.Equal(1, exitCode);
+		Assert.Contains("error: ", stderr);
+		Assert.DoesNotContain("obj:", stdout);
+		Assert.False(File.Exists(temp.File("building.vmf")));
+	}
+
+	[Fact]
+	public void DefaultRun_ExportsVmfWithSourceProfile()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm);
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains("Buildings: 1", stdout);
+		Assert.Contains("vmf: 7 solids, 2 entities (hl2) -> ", stdout);
+		Assert.True(File.Exists(temp.File("building.vmf")));
+		Assert.False(File.Exists(temp.File("building.map")));
+		Assert.False(File.Exists(temp.File("building.obj")));
+		string vmf = File.ReadAllText(temp.File("building.vmf"));
+		Assert.Contains("\"classname\" \"info_player_start\"", vmf);
+		Assert.Contains("\"material\" \"tools/toolsskybox\"", vmf);
+	}
+
+	[Fact]
+	public void MapOnlyWithoutProfile_UsesGoldSrcDefaultWhileVmfUsesSourceDefault()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-map");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains("map: 7 brushes, 2 entities (hl1) -> ", stdout);
+		Assert.Contains("vmf: 7 solids, 2 entities (hl2) -> ", stdout);
+		string map = File.ReadAllText(temp.File("building.map"));
+		string vmf = File.ReadAllText(temp.File("building.vmf"));
+		Assert.StartsWith("// Game: Half-Life\n", map);
+		Assert.Contains("\"classname\" \"info_player_start\"", map);
+		Assert.Contains(" C1A0_LABW7 ", map);
+		Assert.Contains("\"material\" \"tools/toolsskybox\"", vmf);
+	}
+
+	[Theory]
+	[InlineData("hl1", "Half-Life", "info_player_start")]
+	[InlineData("cs16", "Counter-Strike", "info_player_deathmatch")]
+	[InlineData("sven", "Sven Co-op", "info_player_start")]
+	[InlineData("xash", "Half-Life", "info_player_start")]
+	[InlineData("hl2", "Half-Life 2", "info_player_start")]
+	public void ExplicitProfile_AcceptsAllFiveProfilesAndAppliesToMap(string profile, string gameTitle, string spawnClass)
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-map", "-novmf", "--profile", profile);
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains($"map: 7 brushes, 2 entities ({profile}) -> ", stdout);
+		string map = File.ReadAllText(temp.File("building.map"));
+		Assert.StartsWith($"// Game: {gameTitle}\n", map);
+		Assert.Contains($"\"classname\" \"{spawnClass}\"", map);
+		Assert.False(File.Exists(temp.File("building.vmf")));
+	}
+
+	[Fact]
+	public void ExplicitProfile_AppliesToEveryExportedFormat()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-map", "--profile", "cs16");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains("map: 7 brushes, 2 entities (cs16) -> ", stdout);
+		Assert.Contains("vmf: 7 solids, 2 entities (cs16) -> ", stdout);
+		string map = File.ReadAllText(temp.File("building.map"));
+		string vmf = File.ReadAllText(temp.File("building.vmf"));
+		Assert.StartsWith("// Game: Counter-Strike\n", map);
+		Assert.Contains("\"classname\" \"info_player_deathmatch\"", map);
+		Assert.DoesNotContain("\"classname\" \"info_player_start\"", map);
+		Assert.Contains("\"classname\" \"info_player_deathmatch\"", vmf);
+		Assert.Contains("\"material\" \"C1A0_LABW7\"", vmf);
+		Assert.DoesNotContain("\"material\" \"building_template/building_template007c\"", vmf);
+	}
+
+	[Fact]
+	public void InlineProfileValue_AppliesHl2MaterialPathsToMap()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "--profile=hl2", "-map");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains("map: 7 brushes, 2 entities (hl2) -> ", stdout);
+		Assert.Contains("vmf: 7 solids, 2 entities (hl2) -> ", stdout);
+		string map = File.ReadAllText(temp.File("building.map"));
+		Assert.StartsWith("// Game: Half-Life 2\n", map);
+		Assert.Contains(" building_template/building_template007c ", map);
+	}
+
+	[Fact]
+	public void ExplicitHl1Profile_AppliesGoldSrcMaterialsToVmf()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "--profile", "hl1");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains("vmf: 7 solids, 2 entities (hl1) -> ", stdout);
+		Assert.False(File.Exists(temp.File("building.map")));
+		string vmf = File.ReadAllText(temp.File("building.vmf"));
+		Assert.Contains("\"material\" \"C1A0_LABW7\"", vmf);
+		Assert.Contains("\"material\" \"SKY\"", vmf);
+		Assert.DoesNotContain("\"material\" \"building_template/building_template007c\"", vmf);
+	}
+
+	[Fact]
+	public void TargetAlias_IsAcceptedForBackwardCompatibility()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-map", "-novmf", "--target", "xash");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains("map: 7 brushes, 2 entities (xash) -> ", stdout);
+	}
+
+	[Fact]
+	public void ScaleLimitFailure_ReturnsErrorBeforeWritingAnyOutput()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-map", "-obj", "-novmf", "--scale", "50");
+
+		Assert.Equal(1, exitCode);
+		Assert.Contains("exceeds the hl1 world limit", stderr);
+		Assert.Contains("±4096", stderr);
+		Assert.Contains("--scale", stderr);
+		Assert.DoesNotContain("obj:", stdout);
+		Assert.DoesNotContain("map:", stdout);
+		Assert.False(File.Exists(temp.File("building.map")));
+		Assert.False(File.Exists(temp.File("building.obj")));
+		Assert.False(File.Exists(temp.File("building.mtl")));
+		Assert.False(File.Exists(temp.File("building.vmf")));
+	}
+
+	[Fact]
+	public void LargerProfile_AllowsScaleThatHl1Rejects()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-map", "-novmf", "--scale", "50", "--profile", "sven");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains("map: 7 brushes, 2 entities (sven) -> ", stdout);
+		string map = File.ReadAllText(temp.File("building.map"));
+		Assert.StartsWith("// Game: Sven Co-op\n", map);
+		Assert.Contains("\"classname\" \"info_player_start\"", map);
+	}
+
+	[Fact]
+	public void InvalidGoldSrcTextureOverride_FailsBeforeWritingOutput()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-map", "-novmf", "--wall", "THIS_NAME_IS_TOO_LONG");
+
+		Assert.Equal(1, exitCode);
+		Assert.Contains("longer than 15 characters", stderr);
+		Assert.DoesNotContain("map:", stdout);
+		Assert.False(File.Exists(temp.File("building.map")));
+	}
+
+	[Fact]
+	public void WadAndMaterialOverrides_ApplyToMapExport()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(
+			osm, "-map", "-novmf", "--scale=0.5", "--rotation=90", "--wad=halflife.wad", "--wall=MYWALL", "--roof=MYROOF");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		string map = File.ReadAllText(temp.File("building.map"));
+		Assert.Contains("\"wad\" \"halflife.wad\"", map);
+		Assert.Contains(" MYWALL ", map);
+		Assert.Contains(" MYROOF ", map);
+		Assert.Contains(" C1A0_LABFLRB ", map); // ceiling override not supplied, so the default remains
+	}
+
+	[Fact]
+	public void ObjExport_UppercaseExtensionAndScale_ProducesExpectedFiles()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp, "BUILDING.OSM");
+		string expectedObj = Path.ChangeExtension(osm, ".obj");
+		string expectedMtl = Path.ChangeExtension(osm, ".mtl");
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-obj", "-novmf", "--scale", "0.5");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains($"obj: 24 vertices, 6 faces -> {expectedObj}", stdout);
+		Assert.True(File.Exists(expectedObj));
+		Assert.True(File.Exists(expectedMtl));
+		Assert.False(File.Exists(osm + ".obj"));
+		Assert.False(File.Exists(Path.ChangeExtension(osm, ".vmf")));
+		Assert.False(File.Exists(Path.ChangeExtension(osm, ".map")));
+		string obj = File.ReadAllText(expectedObj);
+		Assert.StartsWith("mtllib BUILDING.mtl\n", obj);
+		Assert.Contains("o BUILDING\n", obj);
+		List<double[]> vertices = obj.Split('\n')
+			.Where(line => line.StartsWith("v ", StringComparison.Ordinal))
+			.Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..]
+				.Select(value => double.Parse(value, CultureInfo.InvariantCulture)).ToArray())
+			.ToList();
+		Assert.Equal(24, vertices.Count);
+		Assert.Equal(150.0, vertices.Max(vertex => vertex[1]), 6); // roof height: 10 m * 30 * 0.5
+		Assert.Equal(0.0, vertices.Min(vertex => vertex[1]), 6); // bottom at ground level
+		double expectedHalfExtent = 0.00005 * (6371000.0 * Math.PI / 180.0) * 0.5 * 30.0;
+		Assert.Equal(expectedHalfExtent, vertices.Max(vertex => vertex[0]), 4);
+		Assert.Equal(-expectedHalfExtent, vertices.Min(vertex => vertex[2]), 4);
+	}
+
+	private static void AssertCliError((int ExitCode, string Stdout, string Stderr) result, string expectedMessage)
+	{
+		Assert.Equal(1, result.ExitCode);
+		Assert.Contains(expectedMessage, result.Stderr);
+	}
+}
