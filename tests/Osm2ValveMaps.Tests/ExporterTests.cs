@@ -1,0 +1,353 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+using Osm2ValveMaps.Core;
+using Osm2ValveMaps.Cli;
+
+namespace Osm2ValveMaps.Tests;
+
+public class ExporterTests
+{
+	private static readonly Regex PlanePointRegex = new(
+		"""\(\s*([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s*\)""",
+		RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+	[Fact]
+	public void ObjExporter_WritesOutwardFacesWithRelativeMaterialLibrary()
+	{
+		using var temp = new TempDirectory();
+		string objPath = temp.File("building.obj");
+		MapLayout layout = TestHelpers.SimpleLayout(height: 10, minHeight: 4);
+		var options = new MapOptions { Target = MapTarget.Hl2 };
+
+		ObjExporter.ObjExportResult result = ObjExporter.Export(objPath, layout, options);
+
+		Assert.Equal(24, result.Vertices);
+		Assert.Equal(6, result.Faces);
+		Assert.Equal(1, result.Buildings);
+		Assert.True(File.Exists(temp.File("building.mtl")));
+		string obj = File.ReadAllText(objPath);
+		string mtl = File.ReadAllText(temp.File("building.mtl"));
+		Assert.StartsWith("mtllib building.mtl\n", obj);
+		Assert.Contains("o building\n", obj);
+		Assert.Contains("newmtl roof_mat", mtl);
+		Assert.Contains("newmtl wall_mat", mtl);
+
+		var vertices = new List<Vec3>();
+		var faces = new List<(string Material, int[] Indices)>();
+		string material = string.Empty;
+		foreach (string rawLine in obj.Split('\n'))
+		{
+			string line = rawLine.Trim();
+			if (line.StartsWith("usemtl ", StringComparison.Ordinal))
+			{
+				material = line["usemtl ".Length..];
+			}
+			else if (line.StartsWith("v ", StringComparison.Ordinal))
+			{
+				double[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..]
+					.Select(value => double.Parse(value, CultureInfo.InvariantCulture)).ToArray();
+				vertices.Add(new Vec3(parts[0], parts[1], parts[2]));
+			}
+			else if (line.StartsWith("f ", StringComparison.Ordinal))
+			{
+				int[] indices = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..]
+					.Select(value => int.Parse(value, CultureInfo.InvariantCulture) - 1).ToArray();
+				faces.Add((material, indices));
+			}
+		}
+
+		Assert.Equal(24, vertices.Count);
+		Assert.Equal(6, faces.Count);
+		var roofAndBottom = faces.Where(face => face.Material == "roof_mat").ToList();
+		Assert.Equal(2, roofAndBottom.Count);
+
+		foreach ((string faceMaterial, int[] indices) in faces)
+		{
+			Vec3 a = vertices[indices[0]];
+			Vec3 b = vertices[indices[1]];
+			Vec3 c = vertices[indices[2]];
+			Vec3 normal = Cross(b - a, c - a);
+			double centerX = indices.Average(index => vertices[index].X);
+			double centerZ = indices.Average(index => vertices[index].Z);
+
+			if (centerX == 150.0 && centerZ == 150.0)
+			{
+				// Horizontal face: +Y roof at height 300, or -Y underside at min_height 120.
+				if (normal.Y > 0)
+				{
+					Assert.Equal("roof_mat", faceMaterial);
+					Assert.All(indices, index => Assert.Equal(300.0, vertices[index].Y, 6));
+				}
+				else
+				{
+					Assert.Equal("roof_mat", faceMaterial);
+					Assert.All(indices, index => Assert.Equal(120.0, vertices[index].Y, 6));
+				}
+			}
+			else
+			{
+				Assert.Equal("wall_mat", faceMaterial);
+				// Walls point away from the building centre at (150, 150).
+				Assert.True(normal.X * (centerX - 150.0) + normal.Z * (centerZ - 150.0) > 0, "Wall normal should face outward.");
+			}
+		}
+
+		int roofFaces = faces.Count(face =>
+		{
+			Vec3 normal = Cross(vertices[face.Indices[1]] - vertices[face.Indices[0]], vertices[face.Indices[2]] - vertices[face.Indices[0]]);
+			return normal.Y > 0;
+		});
+		int bottomFaces = faces.Count(face =>
+		{
+			Vec3 normal = Cross(vertices[face.Indices[1]] - vertices[face.Indices[0]], vertices[face.Indices[2]] - vertices[face.Indices[0]]);
+			return normal.Y < 0;
+		});
+		Assert.Equal(1, roofFaces);
+		Assert.Equal(1, bottomFaces);
+	}
+
+	[Fact]
+	public void ObjExporter_HonorsScale()
+	{
+		using var temp = new TempDirectory();
+		MapLayout layout = TestHelpers.SimpleLayout();
+		var options = new MapOptions { Scale = 2.0, Target = MapTarget.Hl2 };
+
+		ObjExporter.Export(temp.File("scaled.obj"), layout, options);
+
+		string obj = File.ReadAllText(temp.File("scaled.obj"));
+		Assert.Contains("v 600 600 0\n", obj); // roof vertex: 10 m * 30 * 2
+		Assert.Contains("v 0 0 0\n", obj); // bottom vertex at the origin
+	}
+
+	[Fact]
+	public void MapExporter_Hl1_WritesValidBrushesEntitiesAndTextures()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.map");
+		MapLayout layout = TestHelpers.SimpleLayout(height: 10, minHeight: 4);
+		var options = new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" };
+
+		MapExporter.MapExportResult result = MapExporter.Export(path, layout, options);
+
+		Assert.Equal(7, result.Brushes); // one building brush + six shell brushes
+		Assert.Equal(2, result.Entities);
+		string map = File.ReadAllText(path);
+		Assert.StartsWith("// Game: Half-Life\n// Format: Valve\n", map);
+		Assert.Contains("\"wad\" \"halflife.wad\"", map);
+		Assert.Contains("\"classname\" \"worldspawn\"", map);
+		Assert.Contains("\"mapversion\" \"220\"", map);
+		Assert.Contains("\"skyname\" \"sky_day01_01\"", map);
+		Assert.Contains("\"classname\" \"light_environment\"", map);
+		Assert.Contains("\"classname\" \"info_player_start\"", map);
+		Assert.DoesNotContain("info_player_deathmatch", map);
+		foreach (string texture in new[] { "C1A0_LABW7", "C1A0_LABW7B", "C1A0_LABFLRB", "C1A0_LABFLR", "SKY" })
+			Assert.Contains(" " + texture + " ", map);
+
+		List<Vec3> points = ParsePlanePoints(map);
+		Assert.NotEmpty(points);
+		Assert.All(points, point =>
+		{
+			Assert.True(Math.Abs(point.X) <= 4096);
+			Assert.True(Math.Abs(point.Y) <= 4096);
+			Assert.True(Math.Abs(point.Z) <= 4096);
+		});
+		// Wall heights are scaled once: building spans 0..300, shell peaks near 392.
+		Assert.Contains(points, point => Math.Abs(point.Z - 300) < 1e-6);
+		Assert.Contains(points, point => Math.Abs(point.Z - 120) < 1e-6);
+		Assert.DoesNotContain(points, point => point.Z > 500);
+		Assert.Equal(36.0, GetSpawnOriginZ(map));
+	}
+
+	[Fact]
+	public void MapExporter_Cs16_UsesDeathmatchSpawnAndCounterStrikeHeader()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.map");
+		MapLayout layout = TestHelpers.SimpleLayout();
+		var options = new MapOptions { Target = MapTarget.Cs16 };
+
+		MapExporter.Export(path, layout, options);
+
+		string map = File.ReadAllText(path);
+		Assert.StartsWith("// Game: Counter-Strike\n", map);
+		Assert.Contains("\"classname\" \"info_player_deathmatch\"", map);
+		Assert.DoesNotContain("\"classname\" \"info_player_start\"", map);
+		Assert.Equal(36.0, GetSpawnOriginZ(map));
+	}
+
+	[Fact]
+	public void MapExporter_Hl2Profile_AllowsSourceMaterialPathsAndFeetSpawnOrigin()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.map");
+		MapLayout layout = TestHelpers.SimpleLayout();
+		var options = new MapOptions { Target = MapTarget.Hl2 };
+
+		MapExporter.Export(path, layout, options);
+
+		string map = File.ReadAllText(path);
+		Assert.StartsWith("// Game: Half-Life 2\n", map);
+		Assert.Contains(" building_template/building_template007c ", map);
+		Assert.Contains("\"classname\" \"info_player_start\"", map);
+		Assert.Equal(1.0, GetSpawnOriginZ(map));
+		Assert.All(ParsePlanePoints(map), point => Assert.True(Math.Abs(point.X) <= 16384 && Math.Abs(point.Z) <= 16384));
+	}
+
+	[Fact]
+	public void MapExporter_UsesMaterialOverrides()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.map");
+		MapLayout layout = TestHelpers.SimpleLayout();
+		var options = new MapOptions
+		{
+			Target = MapTarget.Hl1,
+			Materials = new MaterialOverrides { Wall = "MYWALL", Roof = "MYROOF", Ceiling = "MYFLOOR", Ground = "MYGROUND", Sky = "MYSKY" }
+		};
+
+		MapExporter.Export(path, layout, options);
+
+		string map = File.ReadAllText(path);
+		foreach (string texture in new[] { "MYWALL", "MYROOF", "MYFLOOR", "MYGROUND", "MYSKY" })
+			Assert.Contains(" " + texture + " ", map);
+	}
+
+	[Fact]
+	public void MapExporter_RejectsGoldSrcTextureNameLongerThan15Characters()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.map");
+		MapLayout layout = TestHelpers.SimpleLayout();
+		var options = new MapOptions
+		{
+			Target = MapTarget.Hl1,
+			Materials = new MaterialOverrides { Wall = "THIS_NAME_IS_TOO_LONG" }
+		};
+
+		Assert.Throws<ArgumentException>(() => MapExporter.Export(path, layout, options));
+		Assert.False(File.Exists(path));
+	}
+
+	[Fact]
+	public void MapExporter_WorldLimitFailure_LeavesNoOutputFile()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.map");
+		MapLayout layout = TestHelpers.SimpleLayout();
+		var options = new MapOptions { Target = MapTarget.Hl1, Scale = 20 };
+
+		MapLimitException error = Assert.Throws<MapLimitException>(() => MapExporter.Export(path, layout, options));
+
+		Assert.Contains("±4096", error.Message);
+		Assert.False(File.Exists(path));
+	}
+
+	[Fact]
+	public void VmfExporter_Hl2_WritesUniqueIdsEntitiesAndSourceMaterials()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.vmf");
+		MapLayout layout = TestHelpers.SimpleLayout(height: 10, minHeight: 4);
+		var options = new MapOptions { Target = MapTarget.Hl2 };
+
+		VmfExporter.VmfExportResult result = VmfExporter.Export(path, layout, options);
+
+		Assert.Equal(7, result.Solids); // one building solid + six shell solids
+		Assert.Equal(2, result.Entities);
+		string vmf = File.ReadAllText(path);
+		Assert.Contains("\"formatversion\" \"100\"", vmf);
+		Assert.Contains("\"id\" \"1\"\n\"classname\" \"worldspawn\"", vmf);
+		Assert.Contains("\"classname\" \"light_environment\"", vmf);
+		Assert.Contains("\"classname\" \"info_player_start\"", vmf);
+		Assert.Contains("\"material\" \"building_template/building_template007c\"", vmf);
+		Assert.Contains("\"material\" \"building_template/roof_template001a\"", vmf);
+		Assert.Contains("\"material\" \"concrete/concretefloor001a\"", vmf);
+		Assert.Contains("\"material\" \"concrete/concretefloor005a\"", vmf);
+		Assert.Contains("\"material\" \"tools/toolsskybox\"", vmf);
+
+		List<long> ids = Regex.Matches(vmf, "\"id\" \"([0-9]+)\"").Select(match => long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
+		Assert.Equal(10, ids.Count); // worldspawn + 7 solids + 2 entities
+		Assert.Equal(ids.Count, ids.Distinct().Count());
+
+		List<Vec3> points = ParsePlanePoints(vmf);
+		Assert.All(points, point =>
+		{
+			Assert.True(Math.Abs(point.X) <= 16384);
+			Assert.True(Math.Abs(point.Y) <= 16384);
+			Assert.True(Math.Abs(point.Z) <= 16384);
+		});
+		Assert.Contains(points, point => Math.Abs(point.Z - 300) < 1e-6);
+		Assert.Contains(points, point => Math.Abs(point.Z - 120) < 1e-6);
+		Assert.DoesNotContain(points, point => point.Z > 500);
+		Assert.Equal(1.0, GetSpawnOriginZ(vmf));
+	}
+
+	[Fact]
+	public void VmfExporter_Cs16Profile_UsesDeathmatchSpawnGoldSrcTexturesAndCentredSpawn()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.vmf");
+		MapLayout layout = TestHelpers.SimpleLayout();
+		var options = new MapOptions { Target = MapTarget.Cs16 };
+
+		VmfExporter.Export(path, layout, options);
+
+		string vmf = File.ReadAllText(path);
+		Assert.Contains("\"classname\" \"info_player_deathmatch\"", vmf);
+		Assert.DoesNotContain("\"classname\" \"info_player_start\"", vmf);
+		Assert.Contains("\"material\" \"C1A0_LABW7\"", vmf);
+		Assert.Contains("\"material\" \"SKY\"", vmf);
+		Assert.Equal(36.0, GetSpawnOriginZ(vmf));
+		Assert.All(ParsePlanePoints(vmf), point => Assert.True(Math.Abs(point.X) <= 4096 && Math.Abs(point.Z) <= 4096));
+	}
+
+	[Fact]
+	public void VmfExporter_Hl1Profile_EnforcesGoldSrcWorldLimit()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("building.vmf");
+		MapLayout layout = TestHelpers.SimpleLayout(maxX: 200, maxZ: 10);
+		var options = new MapOptions { Target = MapTarget.Hl1 };
+
+		MapLimitException error = Assert.Throws<MapLimitException>(() => VmfExporter.Export(path, layout, options));
+
+		Assert.Contains("VMF (hl1)", error.Message);
+		Assert.False(File.Exists(path));
+
+		// The same building is fine under the default Source (hl2) bounds.
+		VmfExporter.Export(path, layout, options.WithTarget(MapTarget.Hl2));
+		Assert.True(File.Exists(path));
+	}
+
+	private static Vec3 Cross(Vec3 a, Vec3 b)
+	{
+		return new Vec3(
+			a.Y * b.Z - a.Z * b.Y,
+			a.Z * b.X - a.X * b.Z,
+			a.X * b.Y - a.Y * b.X);
+	}
+
+	private static List<Vec3> ParsePlanePoints(string text)
+	{
+		var points = new List<Vec3>();
+		foreach (Match match in PlanePointRegex.Matches(text))
+		{
+			points.Add(new Vec3(
+				double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
+				double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture),
+				double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture)));
+		}
+		return points;
+	}
+
+	private static double GetSpawnOriginZ(string text)
+	{
+		Match match = Regex.Match(text, "\"classname\" \"info_player_(?:start|deathmatch)\"\\s*\\n\\s*\"origin\" \"([^\"]+)\"");
+		Assert.True(match.Success, "Spawn entity origin not found.");
+		string[] parts = match.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		Assert.Equal(3, parts.Length);
+		return double.Parse(parts[2], CultureInfo.InvariantCulture);
+	}
+}
