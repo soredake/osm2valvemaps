@@ -1,0 +1,91 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Osm2ValveMaps.Core;
+using Osm2ValveMaps.Gui.Controls;
+using Osm2ValveMaps.Gui.Services;
+using Osm2ValveMaps.Gui.ViewModels;
+using Osm2ValveMaps.Gui.Views;
+
+namespace Osm2ValveMaps.Tests;
+
+[CollectionDefinition(Name)]
+public sealed class HeadlessCollection : ICollectionFixture<HeadlessFixture>
+{
+	public const string Name = "Avalonia headless";
+}
+
+public sealed class HeadlessFixture : IDisposable
+{
+	public HeadlessUnitTestSession Session { get; } =
+		HeadlessUnitTestSession.GetOrStartForAssembly(typeof(TestAppBuilder).Assembly);
+
+	public void Dispose() => Session.Dispose();
+}
+
+[Collection(HeadlessCollection.Name)]
+public class GuiHeadlessTests
+{
+	private readonly HeadlessFixture _fixture;
+
+	public GuiHeadlessTests(HeadlessFixture fixture) => _fixture = fixture;
+
+	[Fact]
+	public async Task MainWindow_ConstructsAndRenders()
+	{
+		await _fixture.Session.Dispatch(() =>
+		{
+			var viewModel = new MainWindowViewModel(new ConversionService(), new FakeSettingsStore(), new FakeDialogService(), TimeSpan.Zero);
+			var window = new MainWindow
+			{
+				DataContext = viewModel,
+				Width = 1100,
+				Height = 760
+			};
+
+			window.Show();
+			Assert.NotNull(window.CaptureRenderedFrame());
+			window.Close();
+		}, CancellationToken.None);
+	}
+
+	[Fact]
+	public async Task MapPreviewControl_RendersAndHandlesPanAndZoom()
+	{
+		using var temp = new TempDirectory();
+		string input = temp.File("building.osm");
+		File.WriteAllText(input, TestHelpers.SimpleOsm);
+		var service = new ConversionService();
+		LoadedMap map = service.Load(input);
+		ConversionPreview preview = service.Analyze(map, new MapOptions()).Preview;
+
+		await _fixture.Session.Dispatch(() =>
+		{
+			var control = new MapPreviewControl
+			{
+				Preview = preview,
+				Width = 800,
+				Height = 600
+			};
+			var window = new Window
+			{
+				Content = control,
+				Width = 800,
+				Height = 600
+			};
+			window.Show();
+
+			Assert.NotNull(window.CaptureRenderedFrame());
+
+			window.MouseWheel(new Point(400, 300), new Vector(0, 1));
+			window.MouseDown(new Point(400, 300), MouseButton.Left);
+			window.MouseMove(new Point(460, 340));
+			window.MouseUp(new Point(460, 340), MouseButton.Left);
+			control.ResetView();
+
+			Assert.NotNull(window.CaptureRenderedFrame());
+			window.Close();
+		}, CancellationToken.None);
+	}
+}

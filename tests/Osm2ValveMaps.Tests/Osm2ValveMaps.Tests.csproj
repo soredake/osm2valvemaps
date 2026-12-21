@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -22,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Osm2ValveMaps.Core\Osm2ValveMaps.Core.csproj" />
     <ProjectReference Include="..\..\src\Osm2ValveMaps.Cli\Osm2ValveMaps.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Osm2ValveMaps.Gui\Osm2ValveMaps.Gui.csproj" />
   </ItemGroup>
 
 </Project>
