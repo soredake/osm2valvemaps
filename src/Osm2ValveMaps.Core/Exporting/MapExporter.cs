@@ -6,8 +6,10 @@ public static class MapExporter
 	private const string Skyname = "sky_day01_01";
 	private const double SourcePlayerSpawnHeight = 1.0; // Source player origin is at the feet.
 	private const double GoldSrcPlayerSpawnHeight = 36.0; // GoldSrc player hull is centred on the origin.
+	private const double MaximumCoordinateGridUnits = 1.0;
+	private const double ReferenceUnitsPerMeter = 30.0; // Preserve about 3.3 cm of coordinate detail at smaller scales.
 
-	public sealed record MapExportResult(int Brushes, int Entities);
+	public sealed record MapExportResult(int Brushes, int Entities, int PlaneDefinitions, int DiscardedDegenerateParts);
 
 	public static MapExportResult Export(string path, MapLayout layout, MapOptions options, CancellationToken cancellationToken = default)
 	{
@@ -22,6 +24,8 @@ public static class MapExporter
 		double unitsPerMeter = options.UnitsPerMeter;
 
 		int brushCount = 0;
+		int planeDefinitions = 0;
+		int discardedDegenerateParts = 0;
 		using StreamWriter sw = ExportHelpers.CreateWriter(path);
 
 		sw.Write($"// Game: {profile.GameTitle}\n");
@@ -37,31 +41,42 @@ public static class MapExporter
 			double h1 = building.MinHeight * unitsPerMeter;
 			double h2 = building.Height * unitsPerMeter;
 
-			foreach (Polygon part in building.Parts)
+			foreach (Polygon sourcePart in building.Parts)
 			{
-				sw.Write("\n{\n");
-				brushCount++;
-
-				for (int j = 0; j < part.Count; j++)
+				List<Polygon> parts = PrepareGoldSrcParts(sourcePart, unitsPerMeter);
+				if (parts.Count == 0)
 				{
-					Vec3 a = part.At(j);
-					Vec3 b = part.At(j + 1);
-					Vec3 v1 = ExportHelpers.ToMapCoordinates(a, building.MinHeight, unitsPerMeter);
-					Vec3 v2 = ExportHelpers.ToMapCoordinates(b, building.MinHeight, unitsPerMeter);
-					Vec3 v3 = ExportHelpers.ToMapCoordinates(b, building.Height, unitsPerMeter);
-					Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
-					WriteFace(sw, v1, v2, v3, palette.Wall, uaxis, new Vec3(0, 0, -1));
+					discardedDegenerateParts++;
+					continue;
 				}
 
-				// Top and bottom planes use fixed triangles on the horizontal planes z = h2 / h1.
-				WriteFace(sw,
-					new Vec3(0, 50, h2), new Vec3(50, 50, h2), new Vec3(50, 0, h2),
-					palette.Roof, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
-				WriteFace(sw,
-					new Vec3(0, 0, h1), new Vec3(50, 0, h1), new Vec3(50, 50, h1),
-					palette.Ceiling, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+				foreach (Polygon part in parts)
+				{
+					sw.Write("\n{\n");
+					brushCount++;
+					planeDefinitions += part.Count + 2;
 
-				sw.Write("}\n");
+					for (int j = 0; j < part.Count; j++)
+					{
+						Vec3 a = part.At(j);
+						Vec3 b = part.At(j + 1);
+						Vec3 v1 = ExportHelpers.ToMapCoordinates(a, building.MinHeight, unitsPerMeter);
+						Vec3 v2 = ExportHelpers.ToMapCoordinates(b, building.MinHeight, unitsPerMeter);
+						Vec3 v3 = ExportHelpers.ToMapCoordinates(b, building.Height, unitsPerMeter);
+						Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+						WriteFace(sw, v1, v2, v3, palette.Wall, uaxis, new Vec3(0, 0, -1));
+					}
+
+					// Top and bottom planes use fixed triangles on the horizontal planes z = h2 / h1.
+					WriteFace(sw,
+						new Vec3(0, 50, h2), new Vec3(50, 50, h2), new Vec3(50, 0, h2),
+						palette.Roof, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+					WriteFace(sw,
+						new Vec3(0, 0, h1), new Vec3(50, 0, h1), new Vec3(50, 50, h1),
+						palette.Ceiling, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+
+					sw.Write("}\n");
+				}
 			}
 		}
 
@@ -72,6 +87,7 @@ public static class MapExporter
 			string material = i == 1 ? palette.Ground : palette.Sky;
 			WriteBoxSolid(sw, boxes[i].Min, boxes[i].Max, material);
 			brushCount++;
+			planeDefinitions += 6;
 		}
 
 		sw.Write("}\n"); // end world
@@ -93,7 +109,89 @@ public static class MapExporter
 		sw.Write("\"angles\" \"0 0 0\"\n");
 		sw.Write("}\n");
 
-		return new MapExportResult(brushCount, 2);
+		return new MapExportResult(brushCount, 2, planeDefinitions, discardedDegenerateParts);
+	}
+
+	private static List<Polygon> PrepareGoldSrcParts(Polygon part, double unitsPerMeter)
+	{
+		Polygon? snapped = SimplifyGoldSrcPart(part, unitsPerMeter);
+		if (snapped is null)
+			return [];
+
+		IReadOnlyList<Polygon> candidates = snapped.IsConvex()
+			? [snapped]
+			: ConvexPartitioner.Partition(snapped);
+		var result = new List<Polygon>(candidates.Count);
+		foreach (Polygon candidate in candidates)
+		{
+			Polygon? cleaned = SimplifyGoldSrcPart(candidate, unitsPerMeter);
+			if (cleaned is null)
+				continue;
+
+			if (cleaned.IsConvex())
+				result.Add(cleaned);
+			else
+				result.AddRange(ConvexPartitioner.Partition(cleaned));
+		}
+
+		return result;
+	}
+
+	private static Polygon? SimplifyGoldSrcPart(Polygon part, double unitsPerMeter)
+	{
+		double gridUnits = Math.Min(MaximumCoordinateGridUnits, unitsPerMeter / ReferenceUnitsPerMeter);
+		double minimumWallAltitude = gridUnits * 0.5;
+		var vertices = new List<Vec3>(part.Count);
+		foreach (Vec3 vertex in part.Vertices)
+		{
+			Vec3 snappedVertex = new(
+				SnapToGrid(vertex.X, unitsPerMeter, gridUnits),
+				0,
+				SnapToGrid(vertex.Z, unitsPerMeter, gridUnits));
+			if (vertices.Count == 0 || Vec3.DistanceXZ(vertices[^1], snappedVertex) * unitsPerMeter > 1e-6)
+				vertices.Add(snappedVertex);
+		}
+
+		if (vertices.Count > 1 && Vec3.DistanceXZ(vertices[0], vertices[^1]) * unitsPerMeter <= 1e-6)
+			vertices.RemoveAt(vertices.Count - 1);
+
+		bool removed;
+		do
+		{
+			removed = false;
+			for (int i = 0; i < vertices.Count && vertices.Count >= 3; i++)
+			{
+				Vec3 previous = vertices[(i - 1 + vertices.Count) % vertices.Count];
+				Vec3 current = vertices[i];
+				Vec3 next = vertices[(i + 1) % vertices.Count];
+				double baselineLength = Vec3.DistanceXZ(previous, next) * unitsPerMeter;
+				double altitude = baselineLength <= 1e-6
+					? 0
+					: Math.Abs(Geometry2D.Area(previous, current, next)) * unitsPerMeter * unitsPerMeter / baselineLength;
+				if (altitude <= minimumWallAltitude)
+				{
+					vertices.RemoveAt(i);
+					removed = true;
+					break;
+				}
+			}
+		}
+		while (removed && vertices.Count >= 3);
+
+		if (vertices.Count < 3)
+			return null;
+
+		Polygon simplified = new Polygon(vertices.ToArray()).EnsureCcw();
+		return Math.Abs(simplified.SignedArea()) * unitsPerMeter * unitsPerMeter > minimumWallAltitude * minimumWallAltitude
+			? simplified
+			: null;
+	}
+
+	private static double SnapToGrid(double localMeters, double unitsPerMeter, double gridUnits)
+	{
+		double mapUnits = localMeters * unitsPerMeter;
+		double snappedUnits = Math.Round(mapUnits / gridUnits, MidpointRounding.AwayFromZero) * gridUnits;
+		return snappedUnits / unitsPerMeter;
 	}
 
 	private static void WriteFace(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, string material, Vec3 uaxis, Vec3 vaxis)

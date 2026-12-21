@@ -200,10 +200,13 @@ public sealed class ConversionService : IConversionService
 				{
 					MapExporter.MapExportResult result = MapExporter.Export(tempPath, layout, job.Options, ct);
 					File.Move(tempPath, fullPath, overwrite: true);
+					string discarded = result.DiscardedDegenerateParts == 0
+						? string.Empty
+						: $", omitted {result.DiscardedDegenerateParts} degenerate part(s)";
 					return new ConversionFileResult(
 						ExportFormat.Map,
 						resultPath,
-						$"{result.Brushes} brushes, {result.Entities} entities ({job.Options.TargetProfile.Name})");
+						$"{result.Brushes} brushes, {result.PlaneDefinitions} plane definitions, {result.Entities} entities ({job.Options.TargetProfile.Name}){discarded}");
 				}
 				case ExportFormat.Vmf:
 				{

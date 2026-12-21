@@ -162,6 +162,14 @@ Compiler side (Sven Co-op SDK):
   limits.
 - Compiler texinfo limit: 32,737 (raised from 8,192).
 - Compiler light names: 256 (from 64); light styles: 256 (from 32).
+- Final BSP lump caps are not a guarantee that a source map fits every compiler's
+  stage-specific limits. Sven's CSG can report internal `MAX_INTERNAL_MAP_PLANES`;
+  HLBSP can report the internal `MAX_WVERTS` working-buffer limit, the final
+  `MAX_MAP_VERTS` lump limit, or `MAX_MAP_CLIPNODES` for collision hulls. These
+  depend on generated geometry and are distinct budgets. Scale changes coordinate
+  bounds and may change compiler splits, but it does not remove source features.
+  For plane, vertex, or clipnode failures, reduce the OSM area or footprint detail;
+  consider compiling a smaller region.
 - The Hammer editor's coordinate boundary was raised to ±131,072, and the
   custom compiler's `largemap_aware` flag is what tells the engine to use the
   wider coordinate types.

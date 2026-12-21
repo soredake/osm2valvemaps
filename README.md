@@ -78,7 +78,7 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    GoldSrc texture overrides are limited to 15 characters (the engine's WAD texture name limit). Coordinates are validated against the selected profile's world limit before any file is written; if the map is too large the error suggests a smaller `--scale`. Sven Co-op maps larger than ±4096 need `largemap_aware` in `liblist.gam`, and Xash3D FWGS maps larger than ±4096 need Big World support.
 
 3. Open the generated `.vmf` in Hammer 4.x / Hammer++, the `.map` in VHE 3.x, J.A.C.K., or TrenchBroom, or the `.obj` in a 3D editor. The exporters add a sky/ground shell, a `light_environment`, and a player spawn; Counter-Strike `func_buyzone` entities are not generated yet. Only building footprints and heights are read from OSM (no multipolygon holes, roads, or terrain).
-4. Compile and run the map with your game's tools. The `.map` files use stock GoldSrc texture names when the `hl1`/`cs16`/`sven`/`xash` profile is selected; set `--wad halflife.wad` (or your WAD list) in the worldspawn if your compiler expects it.
+4. Compile and run the map with your game's tools. The `.map` files use stock GoldSrc texture names when the `hl1`/`cs16`/`sven`/`xash` profile is selected; set `--wad halflife.wad` (or your WAD list) in the worldspawn if your compiler expects it. Dense regions can still hit compiler plane, vertex, or collision-hull limits even when coordinates fit. Scale changes bounds and may change compiler splits, but does not remove source features; for complexity-limit failures, reduce the OSM area or building detail. See [engine limits](docs/ENGINE_LIMITS.md).
 
 ## Development
 

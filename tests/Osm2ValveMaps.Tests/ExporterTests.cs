@@ -133,6 +133,8 @@ public class ExporterTests
 
 		Assert.Equal(7, result.Brushes); // one building brush + six shell brushes
 		Assert.Equal(2, result.Entities);
+		Assert.Equal(42, result.PlaneDefinitions); // six building faces plus six six-sided shell brushes
+		Assert.Equal(0, result.DiscardedDegenerateParts);
 		string map = File.ReadAllText(path);
 		Assert.StartsWith("// Game: Half-Life\n// Format: Valve\n", map);
 		Assert.Contains("\"wad\" \"halflife.wad\"", map);
@@ -158,6 +160,58 @@ public class ExporterTests
 		Assert.Contains(points, point => Math.Abs(point.Z - 120) < 1e-6);
 		Assert.DoesNotContain(points, point => point.Z > 500);
 		Assert.Equal(36.0, GetSpawnOriginZ(map));
+	}
+
+	[Theory]
+	[InlineData(1.0)]
+	[InlineData(0.1)]
+	public void MapExporter_RemovesBoundaryVerticesBelowGoldSrcPrecisionThreshold(double scale)
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("nearly-collinear.map");
+		var footprint = new Polygon(new[]
+		{
+			new Vec3(0, 0, 0),
+			new Vec3(10, 0, 0),
+			new Vec3(10, 0, 10),
+			new Vec3(5, 0, 10.001),
+			new Vec3(0, 0, 10)
+		}).EnsureCcw();
+		var building = new OsmBuilding(1, new long[] { 1, 2, 3, 4, 5 }, 10, 0, 0, false);
+		MapLayout layout = TestHelpers.Layout(new PlacedBuilding(building, footprint, new[] { footprint }));
+
+		MapExporter.Export(path, layout, new MapOptions { Target = MapTarget.Sven, Scale = scale });
+
+		string map = File.ReadAllText(path);
+		int wallFaces = map.Split(" C1A0_LABW7 ", StringSplitOptions.None).Length - 1;
+		Assert.Equal(4, wallFaces);
+	}
+
+	[Theory]
+	[InlineData(1.0)]
+	[InlineData(0.1)]
+	public void MapExporter_PreservesBoundaryVertexAboveGoldSrcPrecisionThreshold(double scale)
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("preserved-corner.map");
+		var footprint = new Polygon(new[]
+		{
+			new Vec3(0, 0, 0),
+			new Vec3(10, 0, 0),
+			new Vec3(10, 0, 10),
+			new Vec3(5, 0, 10.02),
+			new Vec3(0, 0, 10)
+		}).EnsureCcw();
+		var building = new OsmBuilding(1, new long[] { 1, 2, 3, 4, 5 }, 10, 0, 0, false);
+		MapLayout layout = TestHelpers.Layout(new PlacedBuilding(building, footprint, new[] { footprint }));
+
+		MapExporter.MapExportResult result = MapExporter.Export(path, layout, new MapOptions { Target = MapTarget.Sven, Scale = scale });
+
+		string map = File.ReadAllText(path);
+		int wallFaces = map.Split(" C1A0_LABW7 ", StringSplitOptions.None).Length - 1;
+		Assert.Equal(5, wallFaces);
+		Assert.Equal(43, result.PlaneDefinitions);
+		Assert.Equal(0, result.DiscardedDegenerateParts);
 	}
 
 	[Fact]

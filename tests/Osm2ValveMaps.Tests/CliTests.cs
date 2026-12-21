@@ -106,7 +106,7 @@ public class CliTests
 
 		Assert.Equal(0, exitCode);
 		Assert.Equal(string.Empty, stderr);
-		Assert.Contains("map: 7 brushes, 2 entities (hl1) -> ", stdout);
+		Assert.Contains("map: 7 brushes, 42 plane definitions, 2 entities (hl1) -> ", stdout);
 		Assert.Contains("vmf: 7 solids, 2 entities (hl2) -> ", stdout);
 		string map = File.ReadAllText(temp.File("building.map"));
 		string vmf = File.ReadAllText(temp.File("building.vmf"));
@@ -131,7 +131,7 @@ public class CliTests
 
 		Assert.Equal(0, exitCode);
 		Assert.Equal(string.Empty, stderr);
-		Assert.Contains($"map: 7 brushes, 2 entities ({profile}) -> ", stdout);
+		Assert.Contains($"map: 7 brushes, 42 plane definitions, 2 entities ({profile}) -> ", stdout);
 		string map = File.ReadAllText(temp.File("building.map"));
 		Assert.StartsWith($"// Game: {gameTitle}\n", map);
 		Assert.Contains($"\"classname\" \"{spawnClass}\"", map);
@@ -148,7 +148,7 @@ public class CliTests
 
 		Assert.Equal(0, exitCode);
 		Assert.Equal(string.Empty, stderr);
-		Assert.Contains("map: 7 brushes, 2 entities (cs16) -> ", stdout);
+		Assert.Contains("map: 7 brushes, 42 plane definitions, 2 entities (cs16) -> ", stdout);
 		Assert.Contains("vmf: 7 solids, 2 entities (cs16) -> ", stdout);
 		string map = File.ReadAllText(temp.File("building.map"));
 		string vmf = File.ReadAllText(temp.File("building.vmf"));
@@ -170,7 +170,7 @@ public class CliTests
 
 		Assert.Equal(0, exitCode);
 		Assert.Equal(string.Empty, stderr);
-		Assert.Contains("map: 7 brushes, 2 entities (hl2) -> ", stdout);
+		Assert.Contains("map: 7 brushes, 42 plane definitions, 2 entities (hl2) -> ", stdout);
 		Assert.Contains("vmf: 7 solids, 2 entities (hl2) -> ", stdout);
 		string map = File.ReadAllText(temp.File("building.map"));
 		Assert.StartsWith("// Game: Half-Life 2\n", map);
@@ -205,7 +205,7 @@ public class CliTests
 
 		Assert.Equal(0, exitCode);
 		Assert.Equal(string.Empty, stderr);
-		Assert.Contains("map: 7 brushes, 2 entities (xash) -> ", stdout);
+		Assert.Contains("map: 7 brushes, 42 plane definitions, 2 entities (xash) -> ", stdout);
 	}
 
 	[Fact]
@@ -238,7 +238,7 @@ public class CliTests
 
 		Assert.Equal(0, exitCode);
 		Assert.Equal(string.Empty, stderr);
-		Assert.Contains("map: 7 brushes, 2 entities (sven) -> ", stdout);
+		Assert.Contains("map: 7 brushes, 42 plane definitions, 2 entities (sven) -> ", stdout);
 		string map = File.ReadAllText(temp.File("building.map"));
 		Assert.StartsWith("// Game: Sven Co-op\n", map);
 		Assert.Contains("\"classname\" \"info_player_start\"", map);

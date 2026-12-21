@@ -62,6 +62,7 @@ public sealed class CompilationService : ICompilationService
 				PrepareGoldSrcSource(plan.SourcePath, stagedSource, plan);
 			}
 
+			int mapPlaneDefinitions = sourceFamily ? 0 : CountMapPlaneDefinitions(stagedSource);
 			string stagedBsp = Path.Combine(stagingDirectory, stem + ".bsp");
 			Dictionary<CompileStage, string> toolPaths = plan.Tools.ToDictionary(tool => tool.Stage, tool => tool.ExecutablePath);
 			List<PlannedStage> plannedStages = BuildStageList(plan);
@@ -123,6 +124,20 @@ public sealed class CompilationService : ICompilationService
 					string message = tail.Length == 0
 						? $"{stage.DisplayName} failed with exit code {run.ExitCode}."
 						: $"{stage.DisplayName} failed with exit code {run.ExitCode}:\n{tail}";
+					if (stage.Stage == CompileStage.Csg && run.Output.Contains("MAX_INTERNAL_MAP_PLANES", StringComparison.OrdinalIgnoreCase))
+					{
+						message += $"\nThe MAP has {mapPlaneDefinitions} face plane definitions. Reduce the map area or simplify building footprints; changing scale alone is not a reliable fix for this geometry limit.";
+					}
+					else if (run.Output.Contains("MAX_MAP_CLIPNODES", StringComparison.OrdinalIgnoreCase))
+					{
+						message += $"\nThe BSP compiler reached its collision-hull clipnode limit while processing a MAP with {mapPlaneDefinitions} source face plane definitions. Reduce the geographic area or simplify building footprints; changing scale alone is not a reliable fix for this geometry limit.";
+					}
+					else if (run.Output.Contains("MAX_WVERTS", StringComparison.OrdinalIgnoreCase)
+						|| run.Output.Contains("MAX_MAP_VERTS", StringComparison.OrdinalIgnoreCase))
+					{
+						message += $"\nThe compiler reached its generated vertex limit while processing a MAP with {mapPlaneDefinitions} source face plane definitions. Reduce the geographic area or simplify building footprints; scale may change BSP splits but does not remove source faces.";
+					}
+
 					issues.Add(new ConversionIssue(IssueSeverity.Error, "compile.failed", message, "compile"));
 					return new CompilationResult(false, null, stages, issues);
 				}
@@ -345,6 +360,18 @@ public sealed class CompilationService : ICompilationService
 		}
 
 		return null;
+	}
+
+	private static int CountMapPlaneDefinitions(string path)
+	{
+		int count = 0;
+		foreach (string line in File.ReadLines(path))
+		{
+			if (line.TrimStart().StartsWith('('))
+				count++;
+		}
+
+		return count;
 	}
 
 	private static string BuildOutputTail(string output)
