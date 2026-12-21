@@ -20,6 +20,7 @@ public partial class MainWindowViewModel : ObservableObject
 	];
 
 	private readonly IConversionService _service;
+	private readonly ICompilationService _compiler;
 	private readonly ISettingsStore _settingsStore;
 	private readonly IDialogService _dialogs;
 	private readonly TimeSpan _analysisDebounce;
@@ -33,6 +34,7 @@ public partial class MainWindowViewModel : ObservableObject
 	private int _exportVersion;
 	private List<ConversionIssue> _analysisVisibleIssues = [];
 	private List<ConversionIssue> _exportIssues = [];
+	private List<ConversionIssue> _compileIssues = [];
 	private bool _suppressSettings;
 	private Task _currentAnalysisTask = Task.CompletedTask;
 
@@ -81,6 +83,24 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial bool MaterialsExpanded { get; set; }
 
 	[ObservableProperty]
+	public partial bool CompileAfterExport { get; set; }
+
+	[ObservableProperty]
+	public partial string ToolsPath { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string GameDirectory { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string MapsDirectory { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial bool RunVisibility { get; set; } = true;
+
+	[ObservableProperty]
+	public partial bool RunLighting { get; set; } = true;
+
+	[ObservableProperty]
 	public partial string OutputDirectory { get; set; } = string.Empty;
 
 	[ObservableProperty]
@@ -105,6 +125,9 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial bool IsExporting { get; set; }
 
 	[ObservableProperty]
+	public partial bool IsCompiling { get; set; }
+
+	[ObservableProperty]
 	public partial double ProgressValue { get; set; }
 
 	[ObservableProperty]
@@ -113,12 +136,13 @@ public partial class MainWindowViewModel : ObservableObject
 	[ObservableProperty]
 	public partial ConversionPreview? Preview { get; set; }
 
-	public bool IsBusy => IsLoading || IsAnalyzing || IsExporting;
-	public bool CanOpen => !IsLoading && !IsExporting;
-	public bool CanEditSettings => !IsLoading && !IsExporting;
+	public bool IsBusy => IsLoading || IsAnalyzing || IsExporting || IsCompiling;
+	public bool CanOpen => !IsLoading && !IsExporting && !IsCompiling;
+	public bool CanEditSettings => !IsLoading && !IsExporting && !IsCompiling;
 	public bool HasMap => _loadedMap is not null;
 	public bool ShowNoMap => _loadedMap is null;
 	public bool HasSelectedFormat => ExportVmf || ExportMap || ExportObj;
+	public bool HasCompileSource => SupportsVmf ? ExportVmf : ExportMap;
 	public bool HasPreview => Preview is not null;
 	public bool ShowEmptyPreview => Preview is null;
 	public bool HasIssues => Issues.Count > 0;
@@ -128,6 +152,7 @@ public partial class MainWindowViewModel : ObservableObject
 	public bool HasOutputDirectory => !string.IsNullOrWhiteSpace(OutputDirectory);
 	public bool CanResetOverwriteMemory => _settings.RememberOverwrite.HasValue;
 	public bool CanExport => HasMap && !IsBusy && HasSelectedFormat && HasOutputDirectory
+		&& (!CompileAfterExport || HasCompileSource)
 		&& !_analysisVisibleIssues.Any(issue => issue.Severity == IssueSeverity.Error)
 		&& !_exportIssues.Any(issue => issue.Severity == IssueSeverity.Error);
 
@@ -148,9 +173,11 @@ public partial class MainWindowViewModel : ObservableObject
 		? "Open an OSM file first."
 		: !HasSelectedFormat
 			? "Select at least one export format."
-			: !HasOutputDirectory
-				? "Choose an output directory."
-				: "Export the selected formats to the output directory.";
+			: CompileAfterExport && !HasCompileSource
+				? $"Compiling for profile '{SelectedProfile.Name}' requires the {(SupportsVmf ? "VMF" : "MAP")} format."
+				: !HasOutputDirectory
+					? "Choose an output directory."
+					: "Export the selected formats to the output directory.";
 
 	private bool IsObjOnly => !ExportVmf && !ExportMap && ExportObj;
 
@@ -158,9 +185,11 @@ public partial class MainWindowViewModel : ObservableObject
 		IConversionService service,
 		ISettingsStore settingsStore,
 		IDialogService dialogs,
-		TimeSpan? analysisDebounce = null)
+		TimeSpan? analysisDebounce = null,
+		ICompilationService? compiler = null)
 	{
 		_service = service ?? throw new ArgumentNullException(nameof(service));
+		_compiler = compiler ?? new CompilationService();
 		_settingsStore = settingsStore ?? throw new ArgumentNullException(nameof(settingsStore));
 		_dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
 		_analysisDebounce = analysisDebounce ?? TimeSpan.FromMilliseconds(250);
@@ -181,6 +210,12 @@ public partial class MainWindowViewModel : ObservableObject
 			CeilingMaterial = _settings.Ceiling ?? string.Empty;
 			GroundMaterial = _settings.Ground ?? string.Empty;
 			SkyMaterial = _settings.Sky ?? string.Empty;
+			CompileAfterExport = _settings.CompileAfterExport;
+			ToolsPath = _settings.ToolsDirectory ?? string.Empty;
+			GameDirectory = _settings.GameDirectory ?? string.Empty;
+			MapsDirectory = _settings.MapsDirectory ?? string.Empty;
+			RunVisibility = _settings.RunVisibility;
+			RunLighting = _settings.RunLighting;
 			SelectedProfile = AllProfiles.FirstOrDefault(option => option.Target == _settings.Profile) ?? AllProfiles[0];
 			normalized = NormalizeFormatsForProfile(preferPrimary: false);
 		}
@@ -301,6 +336,22 @@ public partial class MainWindowViewModel : ObservableObject
 	partial void OnCeilingMaterialChanged(string value) => OnSettingChanged();
 	partial void OnGroundMaterialChanged(string value) => OnSettingChanged();
 	partial void OnSkyMaterialChanged(string value) => OnSettingChanged();
+	partial void OnCompileAfterExportChanged(bool value) => OnCompileSettingChanged();
+	partial void OnToolsPathChanged(string value) => OnCompileSettingChanged();
+	partial void OnGameDirectoryChanged(string value) => OnCompileSettingChanged();
+	partial void OnMapsDirectoryChanged(string value) => OnCompileSettingChanged();
+	partial void OnRunVisibilityChanged(bool value) => OnCompileSettingChanged();
+	partial void OnRunLightingChanged(bool value) => OnCompileSettingChanged();
+
+	private void OnCompileSettingChanged()
+	{
+		if (_suppressSettings)
+			return;
+
+		SaveSettings();
+		_compileIssues = [];
+		RebuildIssues();
+	}
 
 	private void OnSettingChanged()
 	{
@@ -320,6 +371,7 @@ public partial class MainWindowViewModel : ObservableObject
 	partial void OnIsLoadingChanged(bool value) => NotifyState();
 	partial void OnIsAnalyzingChanged(bool value) => NotifyState();
 	partial void OnIsExportingChanged(bool value) => NotifyState();
+	partial void OnIsCompilingChanged(bool value) => NotifyState();
 
 	private void SaveSettings()
 	{
@@ -338,6 +390,12 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.Ceiling = NormalizeOptional(CeilingMaterial);
 		_settings.Ground = NormalizeOptional(GroundMaterial);
 		_settings.Sky = NormalizeOptional(SkyMaterial);
+		_settings.CompileAfterExport = CompileAfterExport;
+		_settings.ToolsDirectory = NormalizeOptional(ToolsPath);
+		_settings.GameDirectory = NormalizeOptional(GameDirectory);
+		_settings.MapsDirectory = NormalizeOptional(MapsDirectory);
+		_settings.RunVisibility = RunVisibility;
+		_settings.RunLighting = RunLighting;
 		_settingsStore.Save(_settings);
 	}
 
@@ -346,7 +404,7 @@ public partial class MainWindowViewModel : ObservableObject
 	[RelayCommand]
 	private async Task OpenFileAsync()
 	{
-		if (IsLoading || IsExporting)
+		if (IsLoading || IsExporting || IsCompiling)
 			return;
 
 		string? path;
@@ -465,6 +523,7 @@ public partial class MainWindowViewModel : ObservableObject
 		_analysisCts = cts;
 		int sequence = ++_analysisVersion;
 		_exportIssues = [];
+		_compileIssues = [];
 		RebuildIssues();
 
 		IsAnalyzing = true;
@@ -600,7 +659,7 @@ public partial class MainWindowViewModel : ObservableObject
 	[RelayCommand]
 	private async Task BrowseOutputDirectoryAsync()
 	{
-		if (IsExporting)
+		if (IsExporting || IsCompiling)
 			return;
 
 		try
@@ -610,6 +669,38 @@ public partial class MainWindowViewModel : ObservableObject
 			{
 				OutputDirectory = directory;
 				StatusMessage = $"Output directory set to {directory}.";
+			}
+		}
+		catch (Exception ex)
+		{
+			AddUiError("dialog.failed", $"Could not open the folder picker: {ex.Message}");
+		}
+	}
+
+	[RelayCommand]
+	private Task BrowseToolsDirectoryAsync() => BrowseDirectoryAsync(
+		ToolsPath, "Compiler tools directory", value => ToolsPath = value);
+
+	[RelayCommand]
+	private Task BrowseGameDirectoryAsync() => BrowseDirectoryAsync(
+		GameDirectory, "Game directory", value => GameDirectory = value);
+
+	[RelayCommand]
+	private Task BrowseMapsDirectoryAsync() => BrowseDirectoryAsync(
+		MapsDirectory, "Maps output directory", value => MapsDirectory = value);
+
+	private async Task BrowseDirectoryAsync(string currentDirectory, string settingName, Action<string> apply)
+	{
+		if (IsExporting || IsCompiling)
+			return;
+
+		try
+		{
+			string? directory = await _dialogs.PickDirectoryAsync(currentDirectory);
+			if (!string.IsNullOrWhiteSpace(directory))
+			{
+				apply(directory);
+				StatusMessage = $"{settingName} set to {directory}.";
 			}
 		}
 		catch (Exception ex)
@@ -643,6 +734,43 @@ public partial class MainWindowViewModel : ObservableObject
 			return;
 		}
 
+		CompilationPlan? compilePlan = null;
+		if (CompileAfterExport)
+		{
+			if (!HasCompileSource)
+			{
+				_compileIssues =
+				[
+					new ConversionIssue(IssueSeverity.Error, "compile.source-format",
+						$"Compiling for profile '{SelectedProfile.Name}' requires the {(SupportsVmf ? "VMF" : "MAP")} format to be selected.")
+				];
+				RebuildIssues();
+				StatusMessage = "Compile setup failed. Check the issues panel for details.";
+				return;
+			}
+
+			string sourceStem = Path.GetFileNameWithoutExtension(InputPath);
+			string compileSourcePath = Path.Combine(outputDirectory, sourceStem + (SupportsVmf ? ".vmf" : ".map"));
+			var compileOptions = new CompileOptions
+			{
+				ToolsDirectory = NormalizeOptional(ToolsPath),
+				GameDirectory = NormalizeOptional(GameDirectory),
+				MapsDirectory = NormalizeOptional(MapsDirectory),
+				RunVisibility = RunVisibility,
+				RunLighting = RunLighting
+			};
+			CompilePlanResult planResult = _compiler.Plan(options, compileSourcePath, compileOptions);
+			if (planResult.Plan is null)
+			{
+				_compileIssues = planResult.Issues.ToList();
+				RebuildIssues();
+				StatusMessage = "Compile setup failed. Check the issues panel for details.";
+				return;
+			}
+
+			compilePlan = planResult.Plan;
+		}
+
 		var existingFiles = new List<string>();
 		foreach (ConversionJob job in jobs)
 		{
@@ -655,6 +783,9 @@ public partial class MainWindowViewModel : ObservableObject
 					existingFiles.Add(mtlPath);
 			}
 		}
+
+		if (compilePlan is not null && File.Exists(compilePlan.OutputBspPath))
+			existingFiles.Add(compilePlan.OutputBspPath);
 
 		if (existingFiles.Count > 0)
 		{
@@ -701,6 +832,7 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 
 		_exportIssues = [];
+		_compileIssues = [];
 		Results.Clear();
 		OnResultsChanged();
 		RebuildIssues();
@@ -715,6 +847,7 @@ public partial class MainWindowViewModel : ObservableObject
 		NotifyState();
 
 		int progressFinished = 0;
+		int compileProgressFinished = 0;
 		try
 		{
 			var progress = new Progress<ConversionProgress>(p =>
@@ -744,28 +877,91 @@ public partial class MainWindowViewModel : ObservableObject
 			_exportIssues = result.Issues.ToList();
 			RebuildIssues();
 
-			if (result.Succeeded)
-				StatusMessage = $"Exported {result.Files.Count} file{(result.Files.Count == 1 ? string.Empty : "s")} to {outputDirectory}.";
-			else
+			if (!result.Succeeded)
+			{
 				StatusMessage = "Export failed. Check the issues panel for details.";
+				return;
+			}
+
+			StatusMessage = $"Exported {result.Files.Count} file{(result.Files.Count == 1 ? string.Empty : "s")} to {outputDirectory}.";
+			if (compilePlan is null)
+				return;
+
+			IsCompiling = true;
+			IsProgressIndeterminate = true;
+			ProgressValue = 0;
+			NotifyState();
+			StatusMessage = $"Compiling {Path.GetFileName(compilePlan.SourcePath)} with {compilePlan.ToolchainName}...";
+			var compileProgress = new Progress<ConversionProgress>(p =>
+			{
+				if (Volatile.Read(ref compileProgressFinished) == 0
+					&& !cts.IsCancellationRequested
+					&& sequence == _exportVersion && IsCompiling)
+					OnProgress(p);
+			});
+			CompilationResult compileResult = await Task.Run(
+				() => _compiler.Compile(compilePlan, cts.Token, compileProgress),
+				cts.Token);
+			Interlocked.Exchange(ref compileProgressFinished, 1);
+
+			if (sequence != _exportVersion || cts.IsCancellationRequested)
+			{
+				StatusMessage = "Compilation cancelled.";
+				return;
+			}
+
+			ProgressValue = 100.0;
+			IsProgressIndeterminate = false;
+			if (compileResult.Succeeded && compileResult.OutputPath is not null)
+			{
+				int ranStages = compileResult.Stages.Count(stage => !stage.Skipped);
+				Results.Add(new ResultItem
+				{
+					FormatLabel = "BSP",
+					Summary = $"{compilePlan.ToolchainName} ({compilePlan.Profile.Name}) — {ranStages} stage{(ranStages == 1 ? string.Empty : "s")}",
+					Path = compileResult.OutputPath,
+					IsBsp = true
+				});
+				OnResultsChanged();
+				StatusMessage = $"Exported {result.Files.Count} file{(result.Files.Count == 1 ? string.Empty : "s")} and compiled {Path.GetFileName(compileResult.OutputPath)} with {compilePlan.ToolchainName}.";
+			}
+			else
+			{
+				_compileIssues = compileResult.Issues.ToList();
+				if (_compileIssues.All(issue => issue.Severity != IssueSeverity.Error))
+					_compileIssues.Add(new ConversionIssue(IssueSeverity.Error, "compile.failed", "Compilation failed without producing a BSP file."));
+				RebuildIssues();
+				StatusMessage = "Compilation failed. Check the issues panel for details.";
+			}
 		}
 		catch (OperationCanceledException)
 		{
-			StatusMessage = "Export cancelled.";
+			StatusMessage = IsCompiling ? "Compilation cancelled." : "Export cancelled.";
 		}
 		catch (Exception ex)
 		{
-			_exportIssues.Add(new ConversionIssue(IssueSeverity.Error, "export.failed", $"Export failed: {ex.Message}", Field: "outputPath"));
-			RebuildIssues();
-			StatusMessage = $"Export failed: {ex.Message}";
+			if (IsCompiling)
+			{
+				_compileIssues.Add(new ConversionIssue(IssueSeverity.Error, "compile.failed", $"Compilation failed: {ex.Message}", Field: "outputPath"));
+				RebuildIssues();
+				StatusMessage = $"Compilation failed: {ex.Message}";
+			}
+			else
+			{
+				_exportIssues.Add(new ConversionIssue(IssueSeverity.Error, "export.failed", $"Export failed: {ex.Message}", Field: "outputPath"));
+				RebuildIssues();
+				StatusMessage = $"Export failed: {ex.Message}";
+			}
 		}
 		finally
 		{
 			Interlocked.Exchange(ref progressFinished, 1);
+			Interlocked.Exchange(ref compileProgressFinished, 1);
 			if (sequence == _exportVersion)
 			{
 				_exportCts = null;
 				IsExporting = false;
+				IsCompiling = false;
 				IsProgressIndeterminate = false;
 				NotifyState();
 			}
@@ -810,6 +1006,13 @@ public partial class MainWindowViewModel : ObservableObject
 		{
 			StatusMessage = "Cancelling loading...";
 			_loadCts?.Cancel();
+			return;
+		}
+
+		if (IsCompiling)
+		{
+			StatusMessage = "Cancelling compilation...";
+			_exportCts?.Cancel();
 			return;
 		}
 
@@ -878,7 +1081,7 @@ public partial class MainWindowViewModel : ObservableObject
 	private void RebuildIssues()
 	{
 		Issues.Clear();
-		foreach (ConversionIssue issue in _analysisVisibleIssues.Concat(_exportIssues))
+		foreach (ConversionIssue issue in _analysisVisibleIssues.Concat(_exportIssues).Concat(_compileIssues))
 			Issues.Add(CreateIssueItem(issue));
 		OnPropertyChanged(nameof(HasIssues));
 		OnPropertyChanged(nameof(ShowNoIssues));
@@ -927,6 +1130,7 @@ public partial class MainWindowViewModel : ObservableObject
 		OnPropertyChanged(nameof(HasMap));
 		OnPropertyChanged(nameof(ShowNoMap));
 		OnPropertyChanged(nameof(HasSelectedFormat));
+		OnPropertyChanged(nameof(HasCompileSource));
 		OnPropertyChanged(nameof(HasPreview));
 		OnPropertyChanged(nameof(ShowEmptyPreview));
 		OnPropertyChanged(nameof(HasOutputDirectory));

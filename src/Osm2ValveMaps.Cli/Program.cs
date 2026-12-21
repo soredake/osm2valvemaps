@@ -123,6 +123,49 @@ public static class Program
 		string mapPath = Path.ChangeExtension(options.InputPath, ".map");
 		string vmfPath = Path.ChangeExtension(options.InputPath, ".vmf");
 
+		CompilationService compilationService = new();
+		CompilationPlan? compilePlan = null;
+		if (options.Compile)
+		{
+			// Without an explicit --profile, compiling follows the primary exported format.
+			MapTarget compileTarget = options.RequestedProfile ?? (options.ExportMap ? MapTarget.Hl1 : MapTarget.Hl2);
+			TargetProfile compileProfile = TargetProfile.From(compileTarget);
+			bool compileFromVmf = compileProfile.Family == EngineFamily.Source;
+			string compileSourcePath = compileFromVmf ? vmfPath : mapPath;
+			if (compileFromVmf && !options.ExportVmf)
+			{
+				stderr.WriteLine($"error: Compiling for profile '{compileProfile.Name}' requires VMF output. Do not pass -novmf with --compile.");
+				return 1;
+			}
+
+			if (!compileFromVmf && !options.ExportMap)
+			{
+				stderr.WriteLine($"error: Compiling for profile '{compileProfile.Name}' requires MAP output. Pass -map with --compile.");
+				return 1;
+			}
+
+			CompileOptions compileOptions = new()
+			{
+				ToolsDirectory = options.ToolsDirectory,
+				GameDirectory = options.GameDirectory,
+				MapsDirectory = options.MapsDirectory,
+				RunVisibility = !options.NoVis,
+				RunLighting = !options.NoRad,
+			};
+			CompilePlanResult planResult = compilationService.Plan(options.Map.WithTarget(compileTarget), compileSourcePath, compileOptions);
+			if (planResult.Plan is null)
+			{
+				foreach (ConversionIssue issue in planResult.Issues)
+				{
+					stderr.WriteLine($"error: {issue.Message}");
+				}
+
+				return 1;
+			}
+
+			compilePlan = planResult.Plan;
+		}
+
 		var jobs = new List<ConversionJob>();
 		if (options.ExportObj)
 			jobs.Add(new ConversionJob(ExportFormat.Obj, options.Map, objPath));
@@ -151,6 +194,20 @@ public static class Program
 					_ => file.Format.ToString().ToLowerInvariant()
 				};
 				stdout.WriteLine($"{prefix}: {file.Summary} -> {file.Path}");
+			}
+
+			if (compilePlan is not null)
+			{
+				stdout.WriteLine($"compile: {compilePlan.ToolchainName} ({compilePlan.Profile.Name}) -> {compilePlan.OutputBspPath}");
+				CompilationResult compileResult = compilationService.Compile(compilePlan, progress: new CompileProgressWriter(stdout));
+				ConversionIssue? compileFailure = compileResult.Issues.FirstOrDefault(issue => issue.Severity == IssueSeverity.Error);
+				if (compileFailure is not null)
+				{
+					stderr.WriteLine($"error: {compileFailure.Message}");
+					return 1;
+				}
+
+				stdout.WriteLine($"bsp: {compileResult.OutputPath}");
 			}
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -242,6 +299,36 @@ public static class Program
 						return false;
 					cli.Map.Wad = wadText;
 					break;
+				case "--compile":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.Compile = true;
+					break;
+				case "--tools":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string toolsText, out error))
+						return false;
+					cli.ToolsDirectory = toolsText;
+					break;
+				case "--game-dir":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string gameDirText, out error))
+						return false;
+					cli.GameDirectory = gameDirText;
+					break;
+				case "--maps-dir":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string mapsDirText, out error))
+						return false;
+					cli.MapsDirectory = mapsDirText;
+					break;
+				case "--no-vis":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.NoVis = true;
+					break;
+				case "--no-rad":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.NoRad = true;
+					break;
 				case "--wall":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string wallText, out error))
 						return false;
@@ -281,6 +368,12 @@ public static class Program
 					cli.InputPath = argument;
 					break;
 			}
+		}
+
+		if (!cli.Compile && (cli.NoVis || cli.NoRad || cli.ToolsDirectory is not null || cli.GameDirectory is not null || cli.MapsDirectory is not null))
+		{
+			error = "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad) require --compile.";
+			return false;
 		}
 
 		options = cli;
@@ -335,8 +428,17 @@ public static class Program
 		writer.WriteLine("  --ceiling <name>     building underside texture/material override");
 		writer.WriteLine("  --ground <name>      ground slab texture/material override");
 		writer.WriteLine("  --sky <name>         sky/skybox texture or material override");
+		writer.WriteLine("  --compile            compile the exported map into a BSP with the target compiler");
+		writer.WriteLine("  --tools <dir>        compiler directory (SDHLT, Sven Co-op SDK compilers, or Source bin)");
+		writer.WriteLine("  --game-dir <dir>     game/mod directory (required for hl2; used for WADs/maps for GoldSrc)");
+		writer.WriteLine("  --maps-dir <dir>     directory for the compiled BSP (default: game maps folder or source directory)");
+		writer.WriteLine("  --no-vis             skip the VIS/VVIS stage");
+		writer.WriteLine("  --no-rad             skip the RAD/VRAD stage");
 		writer.WriteLine("  -h, --help           show this help");
 		writer.WriteLine("  --version            print the program version");
+		writer.WriteLine();
+		writer.WriteLine("Compiling uses the exported .map for GoldSrc profiles and the exported .vmf for hl2.");
+		writer.WriteLine("--tools and --game-dir are auto-detected from Steam libraries when omitted.");
 		writer.WriteLine();
 		writer.WriteLine("Profiles:");
 		writer.WriteLine("  hl1   Half-Life          world ±4096    spawn info_player_start");
@@ -350,12 +452,27 @@ public static class Program
 		writer.WriteLine("The hl2 profile uses Source material paths (VMF defaults) and Source spawn height.");
 	}
 
+	private sealed class CompileProgressWriter(TextWriter stdout) : IProgress<ConversionProgress>
+	{
+		public void Report(ConversionProgress value)
+		{
+			if (value.Phase != ConversionPhase.Completed)
+				stdout.WriteLine($"compile: {value.Message}");
+		}
+	}
+
 	private sealed class CliOptions
 	{
 		public string? InputPath { get; set; }
 		public bool ExportVmf { get; set; } = true;
 		public bool ExportObj { get; set; }
 		public bool ExportMap { get; set; }
+		public bool Compile { get; set; }
+		public bool NoVis { get; set; }
+		public bool NoRad { get; set; }
+		public string? ToolsDirectory { get; set; }
+		public string? GameDirectory { get; set; }
+		public string? MapsDirectory { get; set; }
 		public MapTarget? RequestedProfile { get; set; }
 		public MapOptions Map { get; } = new();
 	}

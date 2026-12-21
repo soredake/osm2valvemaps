@@ -1,0 +1,391 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Osm2ValveMaps.Core;
+
+/// <summary>Runs a resolved compiler toolchain against an exported .map or .vmf and deploys the resulting BSP.</summary>
+public sealed class CompilationService : ICompilationService
+{
+	private const string CompilationDirectoryName = "compile";
+
+	private static readonly Regex WadKeyRegex = new("\"wad\"\\s+\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+	private readonly IProcessRunner _processRunner;
+
+	public CompilationService(IProcessRunner? processRunner = null)
+	{
+		_processRunner = processRunner ?? new SystemProcessRunner();
+	}
+
+	public CompilePlanResult Plan(MapOptions mapOptions, string sourcePath, CompileOptions options)
+	{
+		return ToolchainResolver.Resolve(mapOptions, sourcePath, options);
+	}
+
+	public CompilationResult Compile(CompilationPlan plan, CancellationToken ct = default, IProgress<ConversionProgress>? progress = null)
+	{
+		ArgumentNullException.ThrowIfNull(plan);
+		ct.ThrowIfCancellationRequested();
+
+		List<ConversionIssue> issues = [];
+		List<CompileStageResult> stages = [];
+		if (!File.Exists(plan.SourcePath))
+		{
+			issues.Add(new ConversionIssue(
+				IssueSeverity.Error,
+				"compile.source-missing",
+				$"The source map file was not found: '{plan.SourcePath}'.",
+				"source"));
+			return new CompilationResult(false, null, stages, issues);
+		}
+
+		string stagingDirectory = Path.Combine(
+			Path.GetTempPath(),
+			"osm2valvemaps",
+			CompilationDirectoryName,
+			Guid.NewGuid().ToString("N"));
+		string? temporaryDestination = null;
+		try
+		{
+			Directory.CreateDirectory(stagingDirectory);
+
+			bool sourceFamily = plan.Family == EngineFamily.Source;
+			string sourceFileName = Path.GetFileName(plan.SourcePath);
+			string stem = Path.GetFileNameWithoutExtension(plan.SourcePath);
+			string stagedSource = Path.Combine(stagingDirectory, sourceFileName);
+			if (sourceFamily)
+			{
+				File.Copy(plan.SourcePath, stagedSource, overwrite: true);
+			}
+			else
+			{
+				PrepareGoldSrcSource(plan.SourcePath, stagedSource, plan);
+			}
+
+			string stagedBsp = Path.Combine(stagingDirectory, stem + ".bsp");
+			Dictionary<CompileStage, string> toolPaths = plan.Tools.ToDictionary(tool => tool.Stage, tool => tool.ExecutablePath);
+			List<PlannedStage> plannedStages = BuildStageList(plan);
+			int enabledCount = plannedStages.Count(stage => !stage.Skipped);
+			int stageIndex = 0;
+
+			foreach (PlannedStage stage in plannedStages)
+			{
+				ct.ThrowIfCancellationRequested();
+				if (stage.Skipped)
+				{
+					stages.Add(new CompileStageResult(stage.Stage, stage.DisplayName, "", 0, Skipped: true, ""));
+					continue;
+				}
+
+				stageIndex++;
+				if (!toolPaths.TryGetValue(stage.Stage, out string? executable))
+				{
+					issues.Add(new ConversionIssue(
+						IssueSeverity.Error,
+						"compile.tools-missing",
+						$"No compiler executable was resolved for the {stage.DisplayName} stage.",
+						"tools"));
+					return new CompilationResult(false, null, stages, issues);
+				}
+
+				progress?.Report(new ConversionProgress(
+					ConversionPhase.Compiling,
+					$"{plan.ToolchainName}: {stage.DisplayName} ({stageIndex}/{enabledCount})",
+					stageIndex - 1,
+					enabledCount));
+
+				IReadOnlyList<string> arguments = BuildArguments(
+					plan,
+					stage.Stage,
+					executable,
+					sourceFileName,
+					stem + ".map",
+					stem + ".vmf",
+					stem + ".bsp",
+					stem);
+				ProcessRunResult run = _processRunner.Run(executable, arguments, stagingDirectory, ct);
+				stages.Add(new CompileStageResult(stage.Stage, stage.DisplayName, executable, run.ExitCode, Skipped: false, run.Output));
+
+				if (!run.Started)
+				{
+					string detail = string.IsNullOrWhiteSpace(run.Output) ? "" : $": {run.Output.Trim()}";
+					issues.Add(new ConversionIssue(
+						IssueSeverity.Error,
+						"compile.start-failed",
+						$"Could not start {stage.DisplayName} ({executable}){detail}",
+						"tools"));
+					return new CompilationResult(false, null, stages, issues);
+				}
+
+				if (run.ExitCode != 0)
+				{
+					string tail = BuildOutputTail(run.Output);
+					string message = tail.Length == 0
+						? $"{stage.DisplayName} failed with exit code {run.ExitCode}."
+						: $"{stage.DisplayName} failed with exit code {run.ExitCode}:\n{tail}";
+					issues.Add(new ConversionIssue(IssueSeverity.Error, "compile.failed", message, "compile"));
+					return new CompilationResult(false, null, stages, issues);
+				}
+			}
+
+			if (!File.Exists(stagedBsp))
+			{
+				issues.Add(new ConversionIssue(
+					IssueSeverity.Error,
+					"compile.output-missing",
+					$"The compiler finished without producing a BSP file ('{stem}.bsp').",
+					"compile"));
+				return new CompilationResult(false, null, stages, issues);
+			}
+
+			string destinationDirectory = Path.GetDirectoryName(plan.OutputBspPath) ?? Environment.CurrentDirectory;
+			Directory.CreateDirectory(destinationDirectory);
+			temporaryDestination = Path.Combine(destinationDirectory, $".{stem}.{Guid.NewGuid():N}.tmp.bsp");
+			File.Copy(stagedBsp, temporaryDestination, overwrite: true);
+			File.Move(temporaryDestination, plan.OutputBspPath, overwrite: true);
+			temporaryDestination = null;
+
+			progress?.Report(new ConversionProgress(ConversionPhase.Completed, "Compilation complete.", enabledCount, enabledCount));
+			return new CompilationResult(true, plan.OutputBspPath, stages, issues);
+		}
+		catch (OperationCanceledException)
+		{
+			throw;
+		}
+		finally
+		{
+			if (temporaryDestination is not null)
+			{
+				TryDeleteFile(temporaryDestination);
+			}
+
+			TryDeleteDirectory(stagingDirectory);
+		}
+	}
+
+	private sealed record PlannedStage(CompileStage Stage, string DisplayName, bool Skipped);
+
+	private static List<PlannedStage> BuildStageList(CompilationPlan plan)
+	{
+		if (plan.Family == EngineFamily.Source)
+		{
+			return
+			[
+				new PlannedStage(CompileStage.Vbsp, "VBSP", false),
+				new PlannedStage(CompileStage.Vvis, "VVIS", !plan.RunVisibility),
+				new PlannedStage(CompileStage.Vrad, "VRAD", !plan.RunLighting),
+			];
+		}
+
+		return
+		[
+			new PlannedStage(CompileStage.Csg, "CSG", false),
+			new PlannedStage(CompileStage.Bsp, "BSP", false),
+			new PlannedStage(CompileStage.Vis, "VIS", !plan.RunVisibility),
+			new PlannedStage(CompileStage.Rad, "RAD", !plan.RunLighting),
+		];
+	}
+
+	private static IReadOnlyList<string> BuildArguments(
+		CompilationPlan plan,
+		CompileStage stage,
+		string executable,
+		string mapFileName,
+		string stagedMapFileName,
+		string stagedVmfFileName,
+		string bspFileName,
+		string mapBase)
+	{
+		List<string> arguments = [];
+		switch (stage)
+		{
+			case CompileStage.Csg:
+				arguments.Add("-nowadtextures");
+				if (plan.Target == MapTarget.Xash && IsSdhltExecutable(executable))
+				{
+					arguments.Add("-worldextent");
+					arguments.Add("65536");
+				}
+
+				arguments.Add(stagedMapFileName);
+				break;
+			case CompileStage.Bsp:
+			case CompileStage.Vis:
+			case CompileStage.Rad:
+				arguments.Add(mapBase);
+				break;
+			case CompileStage.Vbsp:
+				arguments.Add("-game");
+				arguments.Add(plan.GameDirectory ?? "");
+				arguments.Add(stagedVmfFileName);
+				break;
+			case CompileStage.Vvis:
+			case CompileStage.Vrad:
+				arguments.Add("-game");
+				arguments.Add(plan.GameDirectory ?? "");
+				arguments.Add(bspFileName);
+				break;
+		}
+
+		_ = mapFileName;
+		return arguments;
+	}
+
+	private static bool IsSdhltExecutable(string executablePath)
+	{
+		return Path.GetFileNameWithoutExtension(executablePath).ToUpperInvariant().StartsWith("SDHL", StringComparison.Ordinal);
+	}
+
+	private static void PrepareGoldSrcSource(string sourcePath, string stagedPath, CompilationPlan plan)
+	{
+		string text = File.ReadAllText(sourcePath);
+		Match match = WadKeyRegex.Match(text);
+		List<string> wads = [];
+		HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+
+		if (match.Success)
+		{
+			foreach (string entry in match.Groups[1].Value.Split(';'))
+			{
+				string resolved = ResolveWadEntry(entry, plan.WadSearchDirectories);
+				if (resolved.Length > 0 && seen.Add(resolved))
+				{
+					wads.Add(resolved);
+				}
+			}
+		}
+
+		foreach (string autoWad in plan.AutoWads)
+		{
+			string full = Path.GetFullPath(autoWad);
+			if (seen.Add(full))
+			{
+				wads.Add(full);
+			}
+		}
+
+		if (match.Success)
+		{
+			string replacement = $"\"wad\" \"{string.Join(";", wads)}\"";
+			text = text[..match.Index] + replacement + text[(match.Index + match.Length)..];
+		}
+
+		File.WriteAllText(stagedPath, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+	}
+
+	private static string ResolveWadEntry(string entry, IReadOnlyList<string> searchDirectories)
+	{
+		string trimmed = entry.Trim();
+		if (trimmed.Length == 0)
+		{
+			return "";
+		}
+
+		string normalized = trimmed.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+		try
+		{
+			if (Path.IsPathRooted(normalized))
+			{
+				return Path.GetFullPath(normalized);
+			}
+
+			foreach (string directory in searchDirectories)
+			{
+				string candidate = Path.GetFullPath(Path.Combine(directory, normalized));
+				if (File.Exists(candidate))
+				{
+					return candidate;
+				}
+			}
+
+			string fileName = Path.GetFileName(normalized);
+			foreach (string directory in searchDirectories)
+			{
+				string? found = FindFileIgnoringCase(directory, fileName);
+				if (found is not null)
+				{
+					return found;
+				}
+			}
+		}
+		catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+		{
+			// Leave malformed entries untouched for the compiler to report.
+		}
+
+		return trimmed;
+	}
+
+	private static string? FindFileIgnoringCase(string directory, string fileName)
+	{
+		try
+		{
+			if (!Directory.Exists(directory))
+			{
+				return null;
+			}
+
+			string direct = Path.Combine(directory, fileName);
+			if (File.Exists(direct))
+			{
+				return Path.GetFullPath(direct);
+			}
+
+			foreach (string file in Directory.EnumerateFiles(directory))
+			{
+				if (string.Equals(Path.GetFileName(file), fileName, StringComparison.OrdinalIgnoreCase))
+				{
+					return Path.GetFullPath(file);
+				}
+			}
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			// Unreadable directories are skipped.
+		}
+
+		return null;
+	}
+
+	private static string BuildOutputTail(string output)
+	{
+		string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		if (lines.Length == 0)
+		{
+			return "";
+		}
+
+		int start = Math.Max(0, lines.Length - 12);
+		return string.Join("\n", lines[start..]);
+	}
+
+	private static void TryDeleteFile(string path)
+	{
+		try
+		{
+			if (File.Exists(path))
+			{
+				File.Delete(path);
+			}
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			// Best-effort cleanup.
+		}
+	}
+
+	private static void TryDeleteDirectory(string path)
+	{
+		try
+		{
+			if (Directory.Exists(path))
+			{
+				Directory.Delete(path, recursive: true);
+			}
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			// Best-effort cleanup.
+		}
+	}
+}

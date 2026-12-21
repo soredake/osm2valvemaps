@@ -51,13 +51,15 @@ public sealed class ResultItem
 	private static readonly IBrush VmfBrush = new SolidColorBrush(Color.FromRgb(96, 165, 250));
 	private static readonly IBrush MapBrush = new SolidColorBrush(Color.FromRgb(52, 211, 153));
 	private static readonly IBrush ObjBrush = new SolidColorBrush(Color.FromRgb(251, 191, 36));
+	private static readonly IBrush BspBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252));
 
 	public string FormatLabel { get; init; } = string.Empty;
 	public string Summary { get; init; } = string.Empty;
 	public string Path { get; init; } = string.Empty;
 	public ExportFormat Format { get; init; }
+	public bool IsBsp { get; init; }
 
-	public IBrush FormatBrush => Format switch
+	public IBrush FormatBrush => IsBsp ? BspBrush : Format switch
 	{
 		ExportFormat.Vmf => VmfBrush,
 		ExportFormat.Map => MapBrush,

@@ -20,6 +20,7 @@ public enum ConversionPhase
 	Partitioning,
 	Validating,
 	Exporting,
+	Compiling,
 	Completed
 }
 

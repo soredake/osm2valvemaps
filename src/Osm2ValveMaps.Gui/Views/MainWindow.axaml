@@ -62,7 +62,7 @@
                         IsEnabled="{Binding IsBusy}"
                         MinWidth="84"
                         Margin="0,0,8,0"
-                        ToolTip.Tip="Cancel the current load, analysis, or export" />
+                        ToolTip.Tip="Cancel the current load, analysis, export, or compile" />
 
                 <Button Grid.Column="4"
                         Classes="accent"
@@ -105,7 +105,7 @@
                     </Border>
 
                     <StackPanel Spacing="12" IsEnabled="{Binding CanEditSettings}">
-                        <TextBlock Text="EXPORT SETTINGS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Text="EXPORT &amp; COMPILE SETTINGS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" />
 
                         <Border Background="{StaticResource CardBrush}"
                                 BorderBrush="{StaticResource BorderBrush}"
@@ -208,6 +208,60 @@
                                        Foreground="{StaticResource MutedBrush}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
+
+                        <Border Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Compile to BSP" FontWeight="SemiBold" FontSize="13" />
+                                <CheckBox Content="Compile after export"
+                                          IsChecked="{Binding CompileAfterExport, Mode=TwoWay}" />
+                                <TextBlock Text="GoldSrc profiles compile the exported .map; hl2 compiles the exported .vmf. Compilation uses the exported formats, so the primary format for the profile must be selected."
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Compiler tools directory" FontSize="12" />
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding ToolsPath, Mode=TwoWay}"
+                                                 PlaceholderText="Auto-detect from Steam"
+                                                 Margin="0,0,6,0" />
+                                        <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseToolsDirectoryCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Game directory (contains gameinfo.txt for hl2)" FontSize="12" />
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding GameDirectory, Mode=TwoWay}"
+                                                 PlaceholderText="Auto-detect from Steam"
+                                                 Margin="0,0,6,0" />
+                                        <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseGameDirectoryCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="BSP output directory" FontSize="12" />
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding MapsDirectory, Mode=TwoWay}"
+                                                 PlaceholderText="Game maps folder or export folder"
+                                                 Margin="0,0,6,0" />
+                                        <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseMapsDirectoryCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <CheckBox Content="Run VIS / VVIS" IsChecked="{Binding RunVisibility, Mode=TwoWay}" />
+                                    <CheckBox Content="Run RAD / VRAD" IsChecked="{Binding RunLighting, Mode=TwoWay}" />
+                                </StackPanel>
+                                <TextBlock Text="Leave paths empty to auto-detect from Steam. The BSP is placed in the BSP output directory, the game's maps folder, or beside the exported file."
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
 
                         <Border Background="{StaticResource CardBrush}"
                                 BorderBrush="{StaticResource BorderBrush}"
@@ -326,7 +380,7 @@
                             BorderThickness="1,0,0,0"
                             Padding="12,0,0,0">
                         <Grid RowDefinitions="Auto,*">
-                            <TextBlock Grid.Row="0" Text="Exported files" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <TextBlock Grid.Row="0" Text="Output files" FontWeight="SemiBold" Margin="0,0,0,6" />
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="No files exported in this session yet."

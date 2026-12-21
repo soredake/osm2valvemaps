@@ -17,6 +17,12 @@ public sealed class AppSettings
 	public string? Ceiling { get; set; }
 	public string? Ground { get; set; }
 	public string? Sky { get; set; }
+	public bool CompileAfterExport { get; set; }
+	public string? ToolsDirectory { get; set; }
+	public string? GameDirectory { get; set; }
+	public string? MapsDirectory { get; set; }
+	public bool RunVisibility { get; set; } = true;
+	public bool RunLighting { get; set; } = true;
 
 	/// <summary>null = ask every time, true = always overwrite, false = never overwrite.</summary>
 	public bool? RememberOverwrite { get; set; }
