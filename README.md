@@ -30,17 +30,40 @@ CI builds and smoke-tests pushes and pull requests. Publishing is a separate man
 
 ## How to use it
 
-1) Export osm data from https://www.openstreetmap.org
-2) Execute `osm2vmf.exe` with path to file as argument
-   > Optional arguments:
-   
-   > -obj
-   
-   > -map
-   
-   > -novmf
-4) Open created vmf file in ![image](https://github.com/user-attachments/assets/96d5bbf6-34f0-47c3-8577-c854db78d86c)VHE 4.x or ![image](https://github.com/user-attachments/assets/95d9c550-520d-48b2-8923-0da71804f6fa)Hammer++ 
-   (map file in ![image](https://github.com/user-attachments/assets/c3b2e32e-eded-494b-837b-ef144b07eb3b)VHE 3.x, ![image](https://github.com/user-attachments/assets/71d5471b-6cd6-4ef6-a343-0df2e563fed4)JACK or ![image](https://github.com/user-attachments/assets/33ad1dc7-1290-42da-b682-f72f1b63c686)TrenchBroom)
+1. Export OSM data from <https://www.openstreetmap.org>.
+2. Run `osm2vmf <input.osm> [options]` (no arguments or `--help` prints the full option list):
 
-4) Add some entities
-5) Compile and run map
+   | Option | Meaning |
+   | --- | --- |
+   | `-obj` | Export Wavefront OBJ and MTL. |
+   | `-map` | Export a Valve 220 `.map`. |
+   | `-novmf` | Do not export VMF (use with `-obj` or `-map`). |
+   | `--profile <name>` | Target `hl1`, `cs16`, `sven`, `xash`, or `hl2`. Applies to every exported format. |
+   | `--scale <factor>` | Multiply the default 30 Hammer units per metre (default `1.0`). |
+   | `--rotation <degrees>` | Rotate the projected map counter-clockwise (default `0`). |
+   | `--wad <value>` | Value written to the `.map` worldspawn `"wad"` key. |
+   | `--wall`, `--roof`, `--ceiling`, `--ground`, `--sky <name>` | Override a texture or material name. |
+
+   Without `--profile`, `.map` uses the `hl1` profile and VMF uses `hl2`.
+
+   | Profile | Game | World limit | Spawn entity | Default textures/materials |
+   | --- | --- | --- | --- | --- |
+   | `hl1` | Half-Life | ±4096 | `info_player_start` | GoldSrc stock WAD names (`SKY`, `C1A0_*`) |
+   | `cs16` | Counter-Strike 1.6 | ±4096 | `info_player_deathmatch` | GoldSrc stock WAD names (`SKY`, `C1A0_*`) |
+   | `sven` | Sven Co-op | ±131072 | `info_player_start` | GoldSrc stock WAD names (`SKY`, `C1A0_*`) |
+   | `xash` | Xash3D FWGS | ±16384 | `info_player_start` | GoldSrc stock WAD names (`SKY`, `C1A0_*`) |
+   | `hl2` | Half-Life 2 | ±16384 | `info_player_start` | Source VMF materials (`building_template/*`, `tools/toolsskybox`) |
+
+   GoldSrc texture overrides are limited to 15 characters (the engine's WAD texture name limit). Coordinates are validated against the selected profile's world limit before any file is written; if the map is too large the error suggests a smaller `--scale`. Sven Co-op maps larger than ±4096 need `largemap_aware` in `liblist.gam`, and Xash3D FWGS maps larger than ±4096 need Big World support.
+
+3. Open the generated `.vmf` in Hammer 4.x / Hammer++, the `.map` in VHE 3.x, J.A.C.K., or TrenchBroom, or the `.obj` in a 3D editor. The exporters add a sky/ground shell, a `light_environment`, and a player spawn; Counter-Strike `func_buyzone` entities are not generated yet. Only building footprints and heights are read from OSM (no multipolygon holes, roads, or terrain).
+4. Compile and run the map with your game's tools. The `.map` files use stock GoldSrc texture names when the `hl1`/`cs16`/`sven`/`xash` profile is selected; set `--wad halflife.wad` (or your WAD list) in the worldspawn if your compiler expects it.
+
+## Development
+
+```bash
+dotnet build OSM_Parser.sln --configuration Release
+dotnet test OSM_Parser.sln --configuration Release
+```
+
+The xUnit tests in `OSM_Parser.Tests` cover OSM parsing, measurement tags, convex partitioning, projection, shell bounds, each exporter, and the CLI. CI restores, builds, runs the tests, smoke-tests the published binary, and packages Linux/Windows archives.
