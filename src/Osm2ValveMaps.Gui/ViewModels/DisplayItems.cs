@@ -58,6 +58,7 @@ public sealed class ResultItem
 	public string Path { get; init; } = string.Empty;
 	public ExportFormat Format { get; init; }
 	public bool IsBsp { get; init; }
+	public MapTarget? Target { get; init; }
 
 	public IBrush FormatBrush => IsBsp ? BspBrush : Format switch
 	{

@@ -100,6 +100,16 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   experimental `delta.lst` player origin range ±32,768 (modded CS, not vanilla).
 - [ReAPI CSSDK const.h](https://github.com/rehlds/ReAPI/blob/master/reapi/include/cssdk/common/const.h)
   — Counter-Strike edict and network constants.
+- [SteamDB: Half-Life launch configuration](https://steamdb.info/app/70/config/)
+  — `hl.exe` and the `+map` startup argument used by the game launcher.
+- [SteamDB: Counter-Strike launch configuration](https://steamdb.info/app/10/config/)
+  — `hl.exe -game cstrike`; the map can be started with `+map <name>`.
+- [Fandom: Half-Life console commands (Russian)](https://halflife.fandom.com/ru/wiki/%D0%9A%D0%BE%D0%BD%D1%81%D0%BE%D0%BB%D1%8C%D0%BD%D1%8B%D0%B5_%D0%BA%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D1%8B)
+  — community reference for GoldSrc console/startup commands.
+- [SourceRuns: Half-Life maps](https://wiki.sourceruns.org/Half-Life-Maps.html)
+  — community reference for map names and starting Half-Life maps.
+- [TWHL: Tips for Beginner Mappers](https://twhl.info/wiki/page/Tutorial:_Tips_for_Beginner_Mappers)
+  — practical GoldSrc mapping guidance.
 
 ## Sven Co-op
 
@@ -108,6 +118,8 @@ anti-bot page; open those links in a browser when a direct fetch fails.
 - [Sven Co-op 5.03 change log](https://wiki.svencoop.com/Change_log/5.03) and
   [5.18 change log](https://wiki.svencoop.com/Change_log/5.18) — follow-up
   engine and compiler changes.
+- [SteamDB: Sven Co-op launch configuration](https://steamdb.info/app/225840/config/)
+  — identifies `svencoop.exe` as the Windows executable and `svencoop.sh` on Linux.
 - [Sven Co-op manual changelog](https://svencoop.com/manual/changelog.html) —
   official manual changelog.
 - [Sven Co-op FGD](https://wiki.svencoop.com/Mapping/Sven_Co-op_FGD) — entity
@@ -156,6 +168,8 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   displacement surface budgets for Source.
 - [VDC Command Line Options](https://developer.valvesoftware.com/wiki/Command_Line_Options)
   — Source engine and tool flags.
+- [SteamDB: Half-Life 2 launch configuration](https://steamdb.info/app/220/config/)
+  — identifies `hl2.exe` and the `-game hl2` launch argument.
 
 ## Compilers, editors, and tools
 

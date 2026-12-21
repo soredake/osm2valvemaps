@@ -28,7 +28,7 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="16,12">
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
                 <Button Grid.Column="0"
                         Classes="accent"
                         Content="Open OSM..."
@@ -65,6 +65,13 @@
                         ToolTip.Tip="Cancel the current load, analysis, export, or compile" />
 
                 <Button Grid.Column="4"
+                        Content="Launch map"
+                        Command="{Binding LaunchCompiledMapCommand}"
+                        IsEnabled="{Binding HasCompiledMap}"
+                        Margin="0,0,8,0"
+                        ToolTip.Tip="{Binding LaunchButtonHint}" />
+
+                <Button Grid.Column="5"
                         Classes="accent"
                         Content="Export"
                         Command="{Binding ExportCommand}"
@@ -233,7 +240,7 @@
                                     </Grid>
                                 </StackPanel>
                                 <StackPanel Spacing="3">
-                                    <TextBlock Text="Game directory (contains gameinfo.txt for hl2)" FontSize="12" />
+                                    <TextBlock Text="Game directory (HL2 needs gameinfo.txt; Xash uses this folder for -game)" FontSize="12" />
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBox Grid.Column="0"
                                                  Text="{Binding GameDirectory, Mode=TwoWay}"
@@ -257,6 +264,35 @@
                                     <CheckBox Content="Run RAD / VRAD" IsChecked="{Binding RunLighting, Mode=TwoWay}" />
                                 </StackPanel>
                                 <TextBlock Text="Leave paths empty to auto-detect from Steam. The BSP is placed in the BSP output directory, the game's maps folder, or beside the exported file."
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Launch compiled map" FontWeight="SemiBold" FontSize="13" />
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Steam common directory" FontSize="12" />
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding GameCommonDirectory, Mode=TwoWay}"
+                                                 PlaceholderText="C:\Program Files (x86)\Steam\steamapps\common"
+                                                 Margin="0,0,6,0" />
+                                        <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseGameCommonDirectoryCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Game executable override (optional)" FontSize="12" />
+                                    <TextBox Text="{Binding GameExecutablePath, Mode=TwoWay}"
+                                             PlaceholderText="Auto-detect from the selected profile" />
+                                </StackPanel>
+                                <TextBlock Text="Launch map runs the newest compiled BSP with +map. For Steam games, compile into that game's maps folder. For Xash3D, set Game directory to its game folder (for example valve) and set the executable override if xash3d is not beside it."
                                            FontSize="11"
                                            Foreground="{StaticResource MutedBrush}"
                                            TextWrapping="Wrap" />

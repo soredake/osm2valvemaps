@@ -10,13 +10,17 @@ public class GuiViewModelTests
 	private static MainWindowViewModel CreateViewModel(
 		IConversionService? service = null,
 		FakeSettingsStore? store = null,
-		FakeDialogService? dialogs = null) =>
-		new(service ?? new ConversionService(), store ?? new FakeSettingsStore(), dialogs ?? new FakeDialogService(), TimeSpan.Zero);
+		FakeDialogService? dialogs = null,
+		ICompilationService? compiler = null,
+		IGameLauncher? gameLauncher = null) =>
+		new(service ?? new ConversionService(), store ?? new FakeSettingsStore(), dialogs ?? new FakeDialogService(), TimeSpan.Zero, compiler, gameLauncher);
 
 	private static async Task<(MainWindowViewModel ViewModel, FakeDialogService Dialogs, FakeSettingsStore Store, TempDirectory Temp, string Input)> OpenSimpleAsync(
 		IConversionService? service = null,
 		AppSettings? settings = null,
-		FakeDialogService? dialogs = null)
+		FakeDialogService? dialogs = null,
+		ICompilationService? compiler = null,
+		IGameLauncher? gameLauncher = null)
 	{
 		var temp = new TempDirectory();
 		string input = temp.File("building.osm");
@@ -24,9 +28,17 @@ public class GuiViewModelTests
 		dialogs ??= new FakeDialogService();
 		dialogs.NextOpenPath = input;
 		var store = new FakeSettingsStore(settings);
-		MainWindowViewModel viewModel = CreateViewModel(service, store, dialogs);
+		MainWindowViewModel viewModel = CreateViewModel(service, store, dialogs, compiler, gameLauncher);
 		await viewModel.OpenFileCommand.ExecuteAsync(null);
 		return (viewModel, dialogs, store, temp, input);
+	}
+
+	[Fact]
+	public void Defaults_UseRequestedSteamCommonDirectory()
+	{
+		Assert.Equal(AppSettings.DefaultGameCommonDirectory(), new AppSettings().GameCommonDirectory);
+		if (OperatingSystem.IsWindows())
+			Assert.Equal(@"C:\Program Files (x86)\Steam\steamapps\common", new AppSettings().GameCommonDirectory);
 	}
 
 	[Fact]
@@ -442,6 +454,66 @@ public class GuiViewModelTests
 		Assert.False(viewModel.IsLoading);
 		Assert.False(viewModel.HasMap);
 		Assert.Equal("Loading cancelled.", viewModel.StatusMessage);
+	}
+
+	[Fact]
+	public async Task CompileAfterExport_AddsBspAndLaunchUsesCompiledProfileAndOverrides()
+	{
+		using var temp = new TempDirectory();
+		string common = Path.Combine(temp.Path, "Steam", "steamapps", "common");
+		Directory.CreateDirectory(common);
+		string executable = Path.Combine(temp.Path, "custom", "hl.exe");
+		Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+		File.WriteAllText(executable, "placeholder");
+		var launcher = new RecordingGameLauncher();
+		var settings = new AppSettings
+		{
+			Profile = MapTarget.Cs16,
+			ExportVmf = false,
+			ExportMap = true,
+			CompileAfterExport = true,
+			GameCommonDirectory = common,
+			GameDirectory = Path.Combine(common, "Half-Life", "cstrike"),
+			GameExecutablePath = executable
+		};
+		(MainWindowViewModel viewModel, _, _, TempDirectory openedTemp, _) = await OpenSimpleAsync(
+			settings: settings,
+			compiler: new FakeCompilationService(),
+			gameLauncher: launcher);
+		using (openedTemp)
+		{
+			await viewModel.ExportCommand.ExecuteAsync(null);
+
+			Assert.True(viewModel.HasCompiledMap);
+			Assert.Contains(viewModel.Results, item => item.IsBsp && item.Target == MapTarget.Cs16);
+			viewModel.SelectedProfile = MainWindowViewModel.AllProfiles.Single(profile => profile.Target == MapTarget.Hl2);
+			viewModel.LaunchCompiledMapCommand.Execute(null);
+			Assert.Equal(MapTarget.Cs16, launcher.Target);
+			Assert.Equal(common, launcher.CommonDirectory);
+			Assert.Equal(settings.GameDirectory, launcher.GameDirectory);
+			Assert.Equal(executable, launcher.ExecutableOverride);
+			Assert.EndsWith("building.bsp", launcher.BspPath!, StringComparison.OrdinalIgnoreCase);
+			Assert.Contains("Launched", viewModel.StatusMessage);
+		}
+	}
+
+	[Fact]
+	public async Task LaunchCompiledMap_ReportsLaunchErrors()
+	{
+		using var temp = new TempDirectory();
+		var launcher = new RecordingGameLauncher { ThrowOnLaunch = true };
+		(MainWindowViewModel viewModel, _, _, TempDirectory openedTemp, _) = await OpenSimpleAsync(
+			settings: new AppSettings { CompileAfterExport = true, GameCommonDirectory = temp.Path },
+			compiler: new FakeCompilationService(),
+			gameLauncher: launcher);
+		using (openedTemp)
+		{
+			await viewModel.ExportCommand.ExecuteAsync(null);
+			viewModel.LaunchCompiledMapCommand.Execute(null);
+
+			Assert.Contains(viewModel.Issues, item => item.Code == "launch.failed");
+			Assert.Contains("fake launch failure", viewModel.StatusMessage);
+		}
 	}
 
 	[Fact]

@@ -5,6 +5,17 @@ namespace Osm2ValveMaps.Gui.Services;
 /// <summary>User preferences persisted between GUI sessions.</summary>
 public sealed class AppSettings
 {
+	public static string DefaultGameCommonDirectory()
+	{
+		if (OperatingSystem.IsWindows())
+			return @"C:\Program Files (x86)\Steam\steamapps\common";
+
+		string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+		return OperatingSystem.IsMacOS()
+			? Path.Combine(home, "Library", "Application Support", "Steam", "steamapps", "common")
+			: Path.Combine(home, ".local", "share", "Steam", "steamapps", "common");
+	}
+
 	public MapTarget Profile { get; set; } = MapTarget.Hl2;
 	public bool ExportVmf { get; set; } = true;
 	public bool ExportMap { get; set; }
@@ -21,6 +32,8 @@ public sealed class AppSettings
 	public string? ToolsDirectory { get; set; }
 	public string? GameDirectory { get; set; }
 	public string? MapsDirectory { get; set; }
+	public string GameCommonDirectory { get; set; } = DefaultGameCommonDirectory();
+	public string? GameExecutablePath { get; set; }
 	public bool RunVisibility { get; set; } = true;
 	public bool RunLighting { get; set; } = true;
 

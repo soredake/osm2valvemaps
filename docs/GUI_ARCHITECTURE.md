@@ -27,21 +27,23 @@ Decisions are recorded separately:
 | F6 | Export selected formats to an output directory, with progress and cancellation. | Default output directory is the input file's directory. Ask before overwriting existing files. |
 | F7 | Report per-file results (path and summary) and keep the full warning list accessible after export. | A failed or cancelled run cleans up temporary files. |
 | F8 | Keep CLI behavior and conversion semantics unchanged. | CLI flags, `osm2valvemaps` invocation name, format-aware profile defaults, output naming, and exit codes stay compatible. |
+| F9 | Optionally compile the exported MAP/VMF with the selected profile's compiler toolchain. | Compiler tools, game directory, BSP output directory, VIS, and RAD settings are configurable and persisted. |
+| F10 | Launch the newest compiled BSP in its target game. | Pass the BSP basename with `+map`; find common Steam installs by profile, allow common-folder/game-folder/executable overrides, and show launch errors in the issues panel. |
 
 ### Out of scope for v1
 
 - Editing OSM data, map geometry, or entities.
-- Reading or editing WAD files, compiling maps, or launching a game or compiler.
+- Editing WAD files, editing map geometry/entities, 3D rendering, or replacing a full map editor.
 - 3D rendering or a replacement for Hammer, J.A.C.K., or TrenchBroom.
 - Projects, batch conversion queues, or multi-document tabs.
 - Telemetry, online services, or automatic update checks.
 
-### Assumptions to confirm
+### Accepted scope decisions
 
-1. A read-only 2D preview plus an export form is enough for v1; editing is a later feature.
-2. A single explicit profile selector (initially `hl2`, matching the default VMF export) is clearer in the GUI than the CLI's format-aware defaults.
-3. Windows and Linux desktop builds are the first packaging targets. The code and CI build on all platforms, but macOS packaging and signing can follow.
-4. One input map and one conversion at a time is sufficient.
+1. The GUI remains read-only for map geometry and entities; it provides preview, export, optional compilation, and game launch, but no 3D editor.
+2. A single explicit profile selector (initially `hl2`, matching the default VMF export) applies to all selected formats allowed by that profile.
+3. Windows and Linux desktop builds are the first packaging targets. The code stays cross-platform; macOS packaging and signing can follow.
+4. One input map and one conversion at a time is sufficient. The latest compiled BSP can be launched in the matching target game.
 
 ### Non-functional requirements
 
@@ -361,3 +363,7 @@ Behavioral requirements of the service:
 4. Existing files prompt for confirmation before export. The dialog offers a
    **Remember my choice** option, and Settings can reset the remembered choice. Output
    defaults to the input file's directory.
+5. After compilation, **Launch map** starts the newest BSP with the target game's
+   `+map` command. Steam `common` and executable paths are editable. Xash3D uses the
+   configured game directory for its `-game` argument and working directory; the
+   executable can be overridden because Xash3D is installed separately from Steam.

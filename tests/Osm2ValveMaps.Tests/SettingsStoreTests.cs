@@ -42,6 +42,14 @@ public class SettingsStoreTests
 			Ceiling = "CEIL_X",
 			Ground = "GROUND_X",
 			Sky = "SKY_X",
+			CompileAfterExport = true,
+			ToolsDirectory = "tools",
+			GameDirectory = "game",
+			MapsDirectory = "maps",
+			GameCommonDirectory = "steam-common",
+			GameExecutablePath = "hl.exe",
+			RunVisibility = false,
+			RunLighting = false,
 			RememberOverwrite = false
 		};
 
@@ -60,6 +68,14 @@ public class SettingsStoreTests
 		Assert.Equal(settings.Ceiling, loaded.Ceiling);
 		Assert.Equal(settings.Ground, loaded.Ground);
 		Assert.Equal(settings.Sky, loaded.Sky);
+		Assert.Equal(settings.CompileAfterExport, loaded.CompileAfterExport);
+		Assert.Equal(settings.ToolsDirectory, loaded.ToolsDirectory);
+		Assert.Equal(settings.GameDirectory, loaded.GameDirectory);
+		Assert.Equal(settings.MapsDirectory, loaded.MapsDirectory);
+		Assert.Equal(settings.GameCommonDirectory, loaded.GameCommonDirectory);
+		Assert.Equal(settings.GameExecutablePath, loaded.GameExecutablePath);
+		Assert.Equal(settings.RunVisibility, loaded.RunVisibility);
+		Assert.Equal(settings.RunLighting, loaded.RunLighting);
 		Assert.Equal(settings.RememberOverwrite, loaded.RememberOverwrite);
 	}
 

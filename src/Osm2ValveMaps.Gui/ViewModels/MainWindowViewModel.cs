@@ -95,6 +95,12 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial string MapsDirectory { get; set; } = string.Empty;
 
 	[ObservableProperty]
+	public partial string GameCommonDirectory { get; set; } = AppSettings.DefaultGameCommonDirectory();
+
+	[ObservableProperty]
+	public partial string GameExecutablePath { get; set; } = string.Empty;
+
+	[ObservableProperty]
 	public partial bool RunVisibility { get; set; } = true;
 
 	[ObservableProperty]
@@ -186,10 +192,12 @@ public partial class MainWindowViewModel : ObservableObject
 		ISettingsStore settingsStore,
 		IDialogService dialogs,
 		TimeSpan? analysisDebounce = null,
-		ICompilationService? compiler = null)
+		ICompilationService? compiler = null,
+		IGameLauncher? gameLauncher = null)
 	{
 		_service = service ?? throw new ArgumentNullException(nameof(service));
 		_compiler = compiler ?? new CompilationService();
+		_gameLauncher = gameLauncher ?? new GameLaunchService();
 		_settingsStore = settingsStore ?? throw new ArgumentNullException(nameof(settingsStore));
 		_dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
 		_analysisDebounce = analysisDebounce ?? TimeSpan.FromMilliseconds(250);
@@ -214,6 +222,10 @@ public partial class MainWindowViewModel : ObservableObject
 			ToolsPath = _settings.ToolsDirectory ?? string.Empty;
 			GameDirectory = _settings.GameDirectory ?? string.Empty;
 			MapsDirectory = _settings.MapsDirectory ?? string.Empty;
+			GameCommonDirectory = string.IsNullOrWhiteSpace(_settings.GameCommonDirectory)
+				? AppSettings.DefaultGameCommonDirectory()
+				: _settings.GameCommonDirectory;
+			GameExecutablePath = _settings.GameExecutablePath ?? string.Empty;
 			RunVisibility = _settings.RunVisibility;
 			RunLighting = _settings.RunLighting;
 			SelectedProfile = AllProfiles.FirstOrDefault(option => option.Target == _settings.Profile) ?? AllProfiles[0];
@@ -340,6 +352,8 @@ public partial class MainWindowViewModel : ObservableObject
 	partial void OnToolsPathChanged(string value) => OnCompileSettingChanged();
 	partial void OnGameDirectoryChanged(string value) => OnCompileSettingChanged();
 	partial void OnMapsDirectoryChanged(string value) => OnCompileSettingChanged();
+	partial void OnGameCommonDirectoryChanged(string value) => SaveSettings();
+	partial void OnGameExecutablePathChanged(string value) => SaveSettings();
 	partial void OnRunVisibilityChanged(bool value) => OnCompileSettingChanged();
 	partial void OnRunLightingChanged(bool value) => OnCompileSettingChanged();
 
@@ -394,6 +408,10 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.ToolsDirectory = NormalizeOptional(ToolsPath);
 		_settings.GameDirectory = NormalizeOptional(GameDirectory);
 		_settings.MapsDirectory = NormalizeOptional(MapsDirectory);
+		_settings.GameCommonDirectory = string.IsNullOrWhiteSpace(GameCommonDirectory)
+			? AppSettings.DefaultGameCommonDirectory()
+			: GameCommonDirectory.Trim();
+		_settings.GameExecutablePath = NormalizeOptional(GameExecutablePath);
 		_settings.RunVisibility = RunVisibility;
 		_settings.RunLighting = RunLighting;
 		_settingsStore.Save(_settings);
@@ -689,6 +707,10 @@ public partial class MainWindowViewModel : ObservableObject
 	private Task BrowseMapsDirectoryAsync() => BrowseDirectoryAsync(
 		MapsDirectory, "Maps output directory", value => MapsDirectory = value);
 
+	[RelayCommand]
+	private Task BrowseGameCommonDirectoryAsync() => BrowseDirectoryAsync(
+		GameCommonDirectory, "Steam common directory", value => GameCommonDirectory = value);
+
 	private async Task BrowseDirectoryAsync(string currentDirectory, string settingName, Action<string> apply)
 	{
 		if (IsExporting || IsCompiling)
@@ -920,7 +942,8 @@ public partial class MainWindowViewModel : ObservableObject
 					FormatLabel = "BSP",
 					Summary = $"{compilePlan.ToolchainName} ({compilePlan.Profile.Name}) — {ranStages} stage{(ranStages == 1 ? string.Empty : "s")}",
 					Path = compileResult.OutputPath,
-					IsBsp = true
+					IsBsp = true,
+					Target = compilePlan.Target
 				});
 				OnResultsChanged();
 				StatusMessage = $"Exported {result.Files.Count} file{(result.Files.Count == 1 ? string.Empty : "s")} and compiled {Path.GetFileName(compileResult.OutputPath)} with {compilePlan.ToolchainName}.";
@@ -1119,6 +1142,8 @@ public partial class MainWindowViewModel : ObservableObject
 	{
 		OnPropertyChanged(nameof(HasResults));
 		OnPropertyChanged(nameof(ShowNoResults));
+		OnPropertyChanged(nameof(HasCompiledMap));
+		OnPropertyChanged(nameof(LaunchButtonHint));
 		NotifyState();
 	}
 

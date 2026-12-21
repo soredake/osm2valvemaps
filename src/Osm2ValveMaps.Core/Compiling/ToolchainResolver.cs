@@ -217,9 +217,9 @@ internal static class ToolchainResolver
 			{
 				destinationDirectory = Path.Combine(effectiveGameDir, "maps");
 			}
-			else if (explicitGameFull is not null && family == EngineFamily.GoldSrc)
+			else if (effectiveGameDir is not null && family == EngineFamily.GoldSrc)
 			{
-				destinationDirectory = Path.Combine(explicitGameFull, "maps");
+				destinationDirectory = Path.Combine(effectiveGameDir, "maps");
 			}
 			else
 			{

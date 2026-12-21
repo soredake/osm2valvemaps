@@ -38,6 +38,8 @@ Run `osm2valvemaps-gui` (or `osm2valvemaps-gui.exe` on Windows) from the release
 - Output defaults to the input file's directory.
 - Existing files prompt for confirmation. Tick **Remember my choice** in the dialog to skip later prompts; reset it any time under **Overwrite prompt → Reset remembered choice**.
 - Settings are stored in `%APPDATA%/osm2valvemaps/gui-settings.json` on Windows (`~/.config/osm2valvemaps/gui-settings.json` on Linux).
+- Turn on **Compile after export** to run the selected profile's compiler and produce a BSP. After a successful compile, **Launch map** opens that compiled BSP in the target game with `+map <name>`.
+- Launch detects Half-Life (`Half-Life/hl.exe`), Counter-Strike 1.6 (`Half-Life/hl.exe -game cstrike`), Sven Co-op (`Sven Co-op/svencoop.exe`), and Half-Life 2 (`Half-Life 2/hl2.exe`) under the configured Steam common directory. The default on Windows is `C:\Program Files (x86)\Steam\steamapps\common`; set a different common directory or executable path in **Launch compiled map** when needed. For Xash3D, set **Game directory** to its game folder (such as `valve`) and configure the executable path if the engine is not beside that folder.
 - Windows and Linux x64 builds are packaged first. The code is cross-platform and macOS packaging is planned.
 
 The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps.Gui`.
@@ -57,6 +59,11 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `--rotation <degrees>` | Rotate the projected map counter-clockwise (default `0`). |
    | `--wad <value>` | Value written to the `.map` worldspawn `"wad"` key. |
    | `--wall`, `--roof`, `--ceiling`, `--ground`, `--sky <name>` | Override a texture or material name. |
+   | `--compile` | Compile the exported profile format to BSP. |
+   | `--tools <dir>` | Override compiler tools directory (otherwise auto-detected). |
+   | `--game-dir <dir>` | Override game directory (otherwise auto-detected where supported). |
+   | `--maps-dir <dir>` | Override compiled BSP output directory. |
+   | `--no-vis`, `--no-rad` | Skip visibility or lighting stages during compilation. |
 
    Without `--profile`, `.map` uses the `hl1` profile and VMF uses `hl2`.
 
