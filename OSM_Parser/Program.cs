@@ -31,6 +31,12 @@ namespace OSM_Parser
 				return;
 			}
 
+			if (args[0] == "--version")
+			{
+				Console.WriteLine(typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "unknown");
+				return;
+			}
+
 			string filename = args[0];
 			bool exportVMF = true;
 			bool exportOBJ = false;
@@ -105,6 +111,7 @@ namespace OSM_Parser
 			Console.WriteLine("\t-obj: export as .OBJ");
 			Console.WriteLine("\t-map: export as GoldSrc .MAP");
 			Console.WriteLine("\t-novmf: do not export as .VMF");
+			Console.WriteLine("\t--version: print the program version");
 		}
 
 		public static void ExportOBJ(string filename, OsmChunk map)
