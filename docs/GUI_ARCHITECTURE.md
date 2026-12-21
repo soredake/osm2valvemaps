@@ -1,6 +1,6 @@
 # Desktop GUI architecture
 
-**Status:** Proposed for review · **Date:** 2026-12-21
+**Status:** Accepted and implemented · **Date:** 2026-12-21
 
 The GUI is a cross-platform desktop front end for the converter described in the
 [README](../README.md). It wraps the same conversion pipeline as the `osm2valvemaps` CLI
@@ -332,26 +332,28 @@ Behavioral requirements of the service:
 
 1. **Extract Core and CLI.** Move existing modules into `Osm2ValveMaps.Core`,
    introduce `ConversionService` load/analyze/convert, port the CLI to it, and add
-   service tests for validation, atomic writes, and the 104 existing tests. No
-   behavior change.
+   service tests for validation, atomic writes, and the existing tests. No
+   behavior change. **Implemented.**
 2. **Avalonia shell and export workflow.** Create the GUI project, main window,
    settings panel, file pickers, background load/analyze/export, progress, cancel,
-   warnings, overwrite confirmation, and headless smoke test.
+   warnings, overwrite confirmation, and headless smoke test. **Implemented.**
 3. **Map preview and validation UX.** Add the Core preview read model, custom-drawn
    viewport with pan/zoom/fit, shell/buildings/spawn/light markers, suggested-scale
-   action, and view-model tests for the full state machine.
+   action, and view-model tests for the full state machine. **Implemented.**
 4. **Packaging and release hardening.** Add GUI publish profiles, artifact names,
    multi-OS CI/headless tests, and platform packaging/signing follow-ups; update the
-   README and accept the ADRs once reviewed.
+   README and accept the ADRs once reviewed. **Implemented for Windows and Linux;
+   macOS packaging and signing remain a follow-up.**
 
-## Open questions for review
+## Resolved review decisions
 
-1. Is the v1 scope agreed: exporter controls, validation, and read-only 2D preview,
-   with no editing or 3D view?
-2. Should the GUI start with profile `hl2` and VMF selected, with a single explicit
-   profile applied to all selected formats (rather than reproducing the CLI's
-   format-aware defaults)?
-3. Should Windows and Linux be the first packaged targets, leaving macOS packaging and
-   signing to a later release slice while keeping the code cross-platform from day one?
-4. Is confirming overwrite in the GUI (and defaulting output to the input directory)
-   the right export behavior?
+1. v1 is limited to exporter controls, validation, and a read-only 2D preview; it has
+   no editing or 3D view.
+2. The GUI starts with profile `hl2` and VMF selected, and applies that single explicit
+   profile to every selected format. It does not reproduce the CLI's format-aware
+   defaults.
+3. Windows and Linux are the first packaged targets. macOS packaging and signing are
+   deferred while the code stays cross-platform.
+4. Existing files prompt for confirmation before export. The dialog offers a
+   **Remember my choice** option, and Settings can reset the remembered choice. Output
+   defaults to the input file's directory.

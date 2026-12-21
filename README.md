@@ -1,23 +1,23 @@
-# [OpenStreetMap](www.openstreetmap.org) to [Valve Map Format](https://developer.valvesoftware.com/wiki/Valve_Map_Format) converter
+# [OpenStreetMap](https://www.openstreetmap.org) to [Valve Map Format](https://developer.valvesoftware.com/wiki/Valve_Map_Format) converter
 
 ![Screenshot](res/Screenshot.png)
 
-This is a console program that imports [*.osm XML](https://wiki.openstreetmap.org/wiki/OSM_XML) text file, and exports [vmf](https://developer.valvesoftware.com/wiki/VMF_(Valve_Map_Format)), [obj](https://en.wikipedia.org/wiki/Wavefront_.obj_file) and [map](https://developer.valvesoftware.com/wiki/MAP_(file_format)) .
-Currently, it uses information only about buildings.
+This project imports an [*.osm XML](https://wiki.openstreetmap.org/wiki/OSM_XML) text file and exports [vmf](https://developer.valvesoftware.com/wiki/VMF_(Valve_Map_Format)), [obj](https://en.wikipedia.org/wiki/Wavefront_.obj_file), and [map](https://developer.valvesoftware.com/wiki/MAP_(file_format)) files. It includes a cross-platform desktop GUI and a command-line converter.
 
 Since only convex polygons can be used in vmf/map, the program uses the [polygon decomposition algorithm created by Mark Bayazit](https://mpen.ca/406/bayazit).
+Currently, it uses information only about buildings.
 
 ## Documentation
 
 - [Engine and map limits](docs/ENGINE_LIMITS.md) — coordinate bounds, BSP lump limits, and entity budgets for Half-Life 1, Counter-Strike 1.6, Sven Co-op, Xash3D FWGS, and Half-Life 2.
 - [Links and references](docs/LINKS.md) — categorized primary sources for formats, engines, compilers, and limits.
-- [GUI architecture](docs/GUI_ARCHITECTURE.md) — proposed desktop GUI design, core/CLI/GUI boundaries, and delivery plan; decisions are recorded in [docs/adr/](docs/adr/README.md).
+- [GUI architecture](docs/GUI_ARCHITECTURE.md) — desktop GUI design, core/CLI/GUI boundaries, and delivery plan; decisions are recorded in [docs/adr/](docs/adr/README.md).
 
 ## Releasing
 
 CI builds and smoke-tests pushes and pull requests. Publishing is a separate manual `Release` workflow, triggered by `scripts/release.ps1` through the GitHub CLI (`gh`).
 
-1. Bump the assembly version in `OSM_Parser/Properties/AssemblyInfo.cs`, commit, and push.
+1. Bump the assembly version in `src/Osm2ValveMaps.Cli/Properties/AssemblyInfo.cs`, commit, and push.
 2. Create and push an annotated tag:
    ```bash
    git tag -a v1.0.0 -m "Release v1.0.0"
@@ -28,6 +28,18 @@ CI builds and smoke-tests pushes and pull requests. Publishing is a separate man
    ./scripts/release.ps1 v1.0.0
    ```
    Add `-Watch` to wait for completion, or `-Draft` / `-Prerelease` to mark the release. The workflow builds the tagged commit for Linux and Windows, checks that the binary reports the tag's version, and publishes both archives on GitHub.
+
+## Desktop GUI
+
+Run `osm2valvemaps-gui` (or `osm2valvemaps-gui.exe` on Windows) from the release archive. The GUI opens an `.osm` file, shows a read-only 2D preview of the projected buildings and generated shell, validates the selected profile and textures, reports warnings, and exports VMF, MAP, and OBJ files.
+
+- The GUI starts with the `hl2` profile and VMF selected. The selected profile applies to every checked format, unlike the CLI's format-aware defaults.
+- Output defaults to the input file's directory.
+- Existing files prompt for confirmation. Tick **Remember my choice** in the dialog to skip later prompts; reset it any time under **Overwrite prompt → Reset remembered choice**.
+- Settings are stored in `%APPDATA%/osm2valvemaps/gui-settings.json` on Windows (`~/.config/osm2valvemaps/gui-settings.json` on Linux).
+- Windows and Linux x64 builds are packaged first. The code is cross-platform and macOS packaging is planned.
+
+The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps.Gui`.
 
 ## How to use it
 
@@ -63,8 +75,9 @@ CI builds and smoke-tests pushes and pull requests. Publishing is a separate man
 ## Development
 
 ```bash
-dotnet build OSM_Parser.sln --configuration Release
-dotnet test OSM_Parser.sln --configuration Release
+dotnet build Osm2ValveMaps.sln --configuration Release
+dotnet test Osm2ValveMaps.sln --configuration Release
+dotnet run --project src/Osm2ValveMaps.Gui
 ```
 
-The xUnit tests in `OSM_Parser.Tests` cover OSM parsing, measurement tags, convex partitioning, projection, shell bounds, each exporter, and the CLI. CI restores, builds, runs the tests, smoke-tests the published binary, and packages Linux/Windows archives.
+The xUnit tests in `tests/Osm2ValveMaps.Tests` cover OSM parsing, measurement tags, convex partitioning, projection, shell bounds, each exporter, the CLI, the shared conversion service, GUI view-model behavior, settings persistence, and headless Avalonia rendering. CI restores, builds, runs the tests, smoke-tests the published CLI binary, and packages Linux/Windows archives containing both the CLI and GUI.
