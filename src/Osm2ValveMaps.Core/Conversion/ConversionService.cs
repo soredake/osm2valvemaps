@@ -47,23 +47,23 @@ public sealed class ConversionService : IConversionService
 		TargetProfile profile = options.TargetProfile;
 		ShellGeometry shell = ComputePreviewShell(layout, options, profile, issues);
 		var warnings = map.Map.Warnings.Concat(layout.Warnings).ToList();
-		if (map.Map.SkippedBuildings + layout.SkippedBuildings > 0)
+		int skippedBuildings = map.Map.SkippedBuildings + layout.SkippedBuildings;
+		if (skippedBuildings > 0)
 		{
 			issues.Add(new ConversionIssue(
 				IssueSeverity.Warning,
 				MapWarningCode,
-				$"{map.Map.SkippedBuildings + layout.SkippedBuildings} building(s) were skipped."));
+				$"{skippedBuildings} building(s) were skipped."));
 		}
 		foreach (string warning in warnings)
 			issues.Add(new ConversionIssue(IssueSeverity.Warning, MapWarningCode, warning));
 
 		progress?.Report(new ConversionProgress(ConversionPhase.Validating, "Checking limits and materials..."));
-		ValidateProfile(layout, options, profile, "Export", issues, addIssues: true);
 		ct.ThrowIfCancellationRequested();
 
 		ConversionPreview preview = BuildPreview(layout, options, shell, profile);
 		progress?.Report(new ConversionProgress(ConversionPhase.Completed, "Analysis complete.", 1, 1));
-		return new ConversionAnalysis(options, preview, issues, warnings, layout.SkippedBuildings, layout);
+		return new ConversionAnalysis(options, preview, issues, warnings, skippedBuildings, layout);
 	}
 
 	public ConversionResult Convert(
