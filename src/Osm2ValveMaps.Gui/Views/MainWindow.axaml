@@ -1,0 +1,364 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Osm2ValveMaps.Gui.ViewModels"
+        xmlns:controls="using:Osm2ValveMaps.Gui.Controls"
+        x:Class="Osm2ValveMaps.Gui.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="osm2valvemaps"
+        Width="1360"
+        Height="880"
+        MinWidth="1040"
+        MinHeight="680"
+        Background="#0B1118"
+        Foreground="#E6EDF3">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="PanelBrush" Color="#111922" />
+        <SolidColorBrush x:Key="CardBrush" Color="#16212C" />
+        <SolidColorBrush x:Key="BorderBrush" Color="#263647" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#93A4B8" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+    </Window.Resources>
+
+    <Grid RowDefinitions="Auto,*" ColumnDefinitions="370,*">
+
+        <!-- Toolbar -->
+        <Border Grid.Row="0" Grid.ColumnSpan="2"
+                Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="16,12">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+                <Button Grid.Column="0"
+                        Classes="accent"
+                        Content="Open OSM..."
+                        Command="{Binding OpenFileCommand}"
+                        IsEnabled="{Binding CanOpen}"
+                        MinWidth="120"
+                        ToolTip.Tip="Choose an OpenStreetMap .osm file" />
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0" MaxWidth="300">
+                    <TextBlock Text="{Binding InputFileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding InputPath}" />
+                    <TextBlock Text="VMF · Valve 220 MAP · OBJ" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="20,0">
+                    <TextBlock Text="{Binding StatusMessage}"
+                               HorizontalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding StatusMessage}" />
+                    <ProgressBar Value="{Binding ProgressValue}"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 IsIndeterminate="{Binding IsProgressIndeterminate}"
+                                 IsVisible="{Binding IsBusy}"
+                                 Height="4"
+                                 Margin="0,6,0,0" />
+                </StackPanel>
+
+                <Button Grid.Column="3"
+                        Content="Cancel"
+                        Command="{Binding CancelActiveCommand}"
+                        IsEnabled="{Binding IsBusy}"
+                        MinWidth="84"
+                        Margin="0,0,8,0"
+                        ToolTip.Tip="Cancel the current load, analysis, or export" />
+
+                <Button Grid.Column="4"
+                        Classes="accent"
+                        Content="Export"
+                        Command="{Binding ExportCommand}"
+                        IsEnabled="{Binding CanExport}"
+                        MinWidth="110"
+                        ToolTip.Tip="{Binding ExportButtonHint}" />
+            </Grid>
+        </Border>
+
+        <!-- Settings sidebar -->
+        <Border Grid.Row="1" Grid.Column="0"
+                Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="16" Spacing="14">
+
+                    <TextBlock Text="MAP" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" />
+                    <Border Background="{StaticResource CardBrush}"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding InputFileName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding MapDetails}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap"
+                                       LineHeight="18"
+                                       IsVisible="{Binding HasMap}" />
+                            <TextBlock Text="No OSM file loaded. Use Open OSM... to pick one."
+                                       FontSize="12"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap"
+                                       IsVisible="{Binding ShowNoMap}" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Spacing="12" IsEnabled="{Binding CanEditSettings}">
+                        <TextBlock Text="EXPORT SETTINGS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" />
+
+                        <Border Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,8">
+                            <StackPanel Spacing="2">
+                                <CheckBox Content="VMF (.vmf)" IsChecked="{Binding ExportVmf, Mode=TwoWay}" />
+                                <CheckBox Content="MAP — Valve 220 (.map)" IsChecked="{Binding ExportMap, Mode=TwoWay}" />
+                                <CheckBox Content="OBJ + MTL (.obj)" IsChecked="{Binding ExportObj, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Target profile" FontWeight="SemiBold" FontSize="13" />
+                            <ComboBox ItemsSource="{Binding ProfileOptions}"
+                                      SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch" />
+                            <TextBlock Text="{Binding ProfileDescription}"
+                                       FontSize="11"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding ProfileNote}"
+                                       FontSize="11"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,*">
+                            <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,6,0">
+                                <TextBlock Text="Scale" FontWeight="SemiBold" FontSize="13" />
+                                <TextBox Text="{Binding ScaleText, Mode=TwoWay}" PlaceholderText="1" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4" Margin="6,0,0,0">
+                                <TextBlock Text="Rotation (degrees)" FontWeight="SemiBold" FontSize="13" />
+                                <TextBox Text="{Binding RotationText, Mode=TwoWay}" PlaceholderText="0" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Scale 1 = 30 units per metre. Rotation turns the map counter-clockwise."
+                                   FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   TextWrapping="Wrap" />
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="WAD files (for .map)" FontWeight="SemiBold" FontSize="13" />
+                            <TextBox Text="{Binding Wad, Mode=TwoWay}" PlaceholderText="halflife.wad;cstrike.wad" />
+                        </StackPanel>
+
+                        <Expander Header="Material overrides"
+                                  IsExpanded="{Binding MaterialsExpanded, Mode=TwoWay}"
+                                  HorizontalAlignment="Stretch">
+                            <StackPanel Spacing="6" Margin="0,8,0,2">
+                                <TextBlock Text="Leave a field empty to use the profile defaults."
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Wall" FontSize="12" />
+                                    <TextBox Text="{Binding WallMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Roof" FontSize="12" />
+                                    <TextBox Text="{Binding RoofMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Ceiling / bottom" FontSize="12" />
+                                    <TextBox Text="{Binding CeilingMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Ground" FontSize="12" />
+                                    <TextBox Text="{Binding GroundMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Sky" FontSize="12" />
+                                    <TextBox Text="{Binding SkyMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Output directory" FontWeight="SemiBold" FontSize="13" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding OutputDirectory, Mode=TwoWay}"
+                                         PlaceholderText="Same folder as the input file"
+                                         Margin="0,0,6,0" />
+                                <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseOutputDirectoryCommand}" />
+                            </Grid>
+                            <TextBlock Text="Defaults to the folder of the opened OSM file."
+                                       FontSize="11"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <Border Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Overwrite prompt" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Text="{Binding OverwriteMemoryText}"
+                                           FontSize="12"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
+                                <Button Content="Reset remembered choice"
+                                        Command="{Binding ResetRememberedOverwriteCommand}"
+                                        IsEnabled="{Binding CanResetOverwriteMemory}"
+                                        HorizontalAlignment="Left"
+                                        Margin="0,2,0,0"
+                                        ToolTip.Tip="Forget the remembered overwrite answer and ask again next time." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Preview and bottom panels -->
+        <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="*,240" Background="#0D141C">
+
+            <Grid Grid.Row="0">
+                <controls:MapPreviewControl Preview="{Binding Preview}" />
+
+                <StackPanel HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            MaxWidth="460"
+                            Margin="24"
+                            Spacing="8"
+                            IsVisible="{Binding ShowEmptyPreview}">
+                    <TextBlock Text="No map loaded"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Open an .osm file to see a read-only 2D preview of projected buildings, the computed shell, and spawn and light positions."
+                               Foreground="{StaticResource MutedBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Border HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Margin="12"
+                        Background="#D9111922"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="10,6"
+                        IsVisible="{Binding HasPreview}"
+                        IsHitTestVisible="False">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="■ Building" Foreground="#38A3C9" FontSize="12" />
+                        <TextBlock Text="■ Outer shell" Foreground="#4A90D9" FontSize="12" />
+                        <TextBlock Text="■ Clear area" Foreground="#7F9EB5" FontSize="12" />
+                        <TextBlock Text="● Spawn" Foreground="#4ADE80" FontSize="12" />
+                        <TextBlock Text="● Light" Foreground="#FACC15" FontSize="12" />
+                        <TextBlock Text="Drag to pan · Wheel to zoom · Double-click to fit" Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Grid.Row="1"
+                    Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="0,1,0,0">
+                <Grid ColumnDefinitions="*,360" Margin="14,10">
+
+                    <Grid Grid.Column="0" RowDefinitions="Auto,*" Margin="0,0,12,0">
+                        <TextBlock Grid.Row="0" Text="Issues and warnings" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="No issues. The current settings can be exported."
+                                           FontSize="12"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding ShowNoIssues}" />
+                                <ItemsControl ItemsSource="{Binding Issues}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:IssueItem">
+                                            <Border Background="{StaticResource CardBrush}"
+                                                    BorderBrush="{StaticResource BorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="6"
+                                                    Padding="8,6"
+                                                    Margin="0,0,0,6">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Text="{Binding SeverityLabel}"
+                                                               Foreground="{Binding SeverityBrush}"
+                                                               FontSize="11"
+                                                               FontWeight="Bold" />
+                                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12" />
+                                                    <Button Content="{Binding SuggestedScaleLabel}"
+                                                            Command="{Binding ApplySuggestedScaleCommand}"
+                                                            IsVisible="{Binding HasSuggestedScale}"
+                                                            HorizontalAlignment="Left"
+                                                            Padding="10,4"
+                                                            FontSize="12" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <Border Grid.Column="1"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1,0,0,0"
+                            Padding="12,0,0,0">
+                        <Grid RowDefinitions="Auto,*">
+                            <TextBlock Grid.Row="0" Text="Exported files" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="No files exported in this session yet."
+                                               FontSize="12"
+                                               Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               IsVisible="{Binding ShowNoResults}" />
+                                    <ItemsControl ItemsSource="{Binding Results}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ResultItem">
+                                                <Border Background="{StaticResource CardBrush}"
+                                                        BorderBrush="{StaticResource BorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="6"
+                                                        Padding="8,6"
+                                                        Margin="0,0,0,6">
+                                                    <StackPanel Spacing="3">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock Text="{Binding FormatLabel}"
+                                                                       Foreground="{Binding FormatBrush}"
+                                                                       FontWeight="Bold"
+                                                                       FontSize="12" />
+                                                            <TextBlock Text="{Binding Summary}"
+                                                                       FontSize="12"
+                                                                       Foreground="{StaticResource MutedBrush}" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Path}"
+                                                                   FontSize="11"
+                                                                   TextWrapping="Wrap"
+                                                                   ToolTip.Tip="{Binding Path}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
