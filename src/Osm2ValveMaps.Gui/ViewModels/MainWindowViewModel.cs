@@ -315,14 +315,18 @@ public partial class MainWindowViewModel : ObservableObject
 		NotifyState();
 
 		LoadedMap? loaded = null;
+		int progressFinished = 0;
 		try
 		{
 			var progress = new Progress<ConversionProgress>(p =>
 			{
-				if (ReferenceEquals(_loadCts, cts))
+				if (Volatile.Read(ref progressFinished) == 0
+					&& !cts.IsCancellationRequested
+					&& ReferenceEquals(_loadCts, cts))
 					OnProgress(p);
 			});
 			loaded = await Task.Run(() => _service.Load(path, cts.Token, progress), cts.Token);
+			Interlocked.Exchange(ref progressFinished, 1);
 		}
 		catch (OperationCanceledException)
 		{
@@ -337,6 +341,7 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 		finally
 		{
+			Interlocked.Exchange(ref progressFinished, 1);
 			if (ReferenceEquals(_loadCts, cts))
 				_loadCts = null;
 			cts.Dispose();
@@ -346,6 +351,8 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 
 		_loadedMap = loaded;
+		ProgressValue = 100.0;
+		IsProgressIndeterminate = false;
 		OnPropertyChanged(nameof(HasMap));
 		MapDetails = BuildMapDetails(loaded);
 		NotifyState();
@@ -386,6 +393,7 @@ public partial class MainWindowViewModel : ObservableObject
 
 	private async Task RunAnalysisAsync(int sequence, CancellationTokenSource cts, bool useDebounce)
 	{
+		int progressFinished = 0;
 		try
 		{
 			if (useDebounce && _analysisDebounce > TimeSpan.Zero)
@@ -396,7 +404,9 @@ public partial class MainWindowViewModel : ObservableObject
 			LoadedMap map = _loadedMap ?? throw new InvalidOperationException("No map is loaded.");
 			var progress = new Progress<ConversionProgress>(p =>
 			{
-				if (sequence == _analysisVersion && IsAnalyzing)
+				if (Volatile.Read(ref progressFinished) == 0
+					&& !cts.IsCancellationRequested
+					&& sequence == _analysisVersion && IsAnalyzing)
 					OnProgress(p);
 			});
 			ConversionAnalysis analysis = await Task.Run(
@@ -406,6 +416,7 @@ public partial class MainWindowViewModel : ObservableObject
 			if (sequence != _analysisVersion)
 				return;
 
+			Interlocked.Exchange(ref progressFinished, 1);
 			ApplyAnalysis(analysis);
 		}
 		catch (OperationCanceledException)
@@ -419,6 +430,7 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 		finally
 		{
+			Interlocked.Exchange(ref progressFinished, 1);
 			cts.Dispose();
 			if (sequence == _analysisVersion)
 			{
@@ -435,6 +447,8 @@ public partial class MainWindowViewModel : ObservableObject
 		_analysisVisibleIssues = analysis.Issues.Where(IsIssueRelevant).ToList();
 		Preview = analysis.Preview;
 		RebuildIssues();
+		ProgressValue = 100.0;
+		IsProgressIndeterminate = false;
 
 		int errors = _analysisVisibleIssues.Count(issue => issue.Severity == IssueSeverity.Error);
 		int warnings = _analysisVisibleIssues.Count(issue => issue.Severity == IssueSeverity.Warning);
@@ -613,17 +627,21 @@ public partial class MainWindowViewModel : ObservableObject
 		StatusMessage = "Exporting...";
 		NotifyState();
 
+		int progressFinished = 0;
 		try
 		{
 			var progress = new Progress<ConversionProgress>(p =>
 			{
-				if (sequence == _exportVersion && IsExporting)
+				if (Volatile.Read(ref progressFinished) == 0
+					&& !cts.IsCancellationRequested
+					&& sequence == _exportVersion && IsExporting)
 					OnProgress(p);
 			});
 			var request = new ConversionRequest(jobs, OverwriteExisting: true);
 			ConversionResult result = await Task.Run(
 				() => _service.Convert(_loadedMap, request, cts.Token, progress),
 				cts.Token);
+			Interlocked.Exchange(ref progressFinished, 1);
 
 			if (sequence != _exportVersion || cts.IsCancellationRequested)
 			{
@@ -631,6 +649,8 @@ public partial class MainWindowViewModel : ObservableObject
 				return;
 			}
 
+			ProgressValue = 100.0;
+			IsProgressIndeterminate = false;
 			foreach (ConversionFileResult file in result.Files)
 				Results.Add(CreateResultItem(file));
 			OnResultsChanged();
@@ -654,6 +674,7 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 		finally
 		{
+			Interlocked.Exchange(ref progressFinished, 1);
 			if (sequence == _exportVersion)
 			{
 				_exportCts = null;
