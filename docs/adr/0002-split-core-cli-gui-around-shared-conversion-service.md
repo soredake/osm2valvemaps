@@ -46,8 +46,9 @@ tests/Osm2ValveMaps.Tests/  core, service, CLI, view-model, and headless UI test
    resolved options and calls Core. Its invocation name `osm2valvemaps`, flags, output
    naming, and exit behavior stay compatible.
 3. **GUI** owns Avalonia views, view models, UI state, platform file pickers, and
-   preview rendering. It builds every selected job with one explicit profile and
-   calls the same conversion service. It never calls exporters or validation helpers
+   preview rendering. It builds every allowed selected job with one explicit profile
+   (VMF only for `hl2`, MAP only for GoldSrc profiles, OBJ for any profile) and calls
+   the same conversion service. It never calls exporters or validation helpers
    directly.
 4. **Expected validation failures** (world limit exceeded, invalid GoldSrc texture
    name, output exists without overwrite permission) are returned as structured

@@ -31,9 +31,10 @@ CI builds and smoke-tests pushes and pull requests. Publishing is a separate man
 
 ## Desktop GUI
 
-Run `osm2valvemaps-gui` (or `osm2valvemaps-gui.exe` on Windows) from the release archive. The GUI opens an `.osm` file, shows a read-only 2D preview of the projected buildings and generated shell, validates the selected profile and textures, reports warnings, and exports VMF, MAP, and OBJ files.
+Run `osm2valvemaps-gui` (or `osm2valvemaps-gui.exe` on Windows) from the release archive. The GUI opens an `.osm` file, shows a read-only 2D preview of the projected buildings and generated shell, validates the selected profile and textures, reports warnings, and exports the formats supported by the selected target.
 
-- The GUI starts with the `hl2` profile and VMF selected. The selected profile applies to every checked format, unlike the CLI's format-aware defaults.
+- The GUI starts with the `hl2` profile and VMF selected. VMF is available only with `hl2` (Source); MAP is available only with the GoldSrc profiles (`hl1`, `cs16`, `sven`, `xash`); OBJ works with any profile. Switching between Source and GoldSrc automatically unchecks the incompatible format and selects the family's primary format.
+- The selected profile applies to every allowed checked format, unlike the CLI's format-aware defaults.
 - Output defaults to the input file's directory.
 - Existing files prompt for confirmation. Tick **Remember my choice** in the dialog to skip later prompts; reset it any time under **Overwrite prompt → Reset remembered choice**.
 - Settings are stored in `%APPDATA%/osm2valvemaps/gui-settings.json` on Windows (`~/.config/osm2valvemaps/gui-settings.json` on Linux).

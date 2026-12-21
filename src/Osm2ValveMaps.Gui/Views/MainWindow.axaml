@@ -113,9 +113,18 @@
                                 CornerRadius="8"
                                 Padding="12,8">
                             <StackPanel Spacing="2">
-                                <CheckBox Content="VMF (.vmf)" IsChecked="{Binding ExportVmf, Mode=TwoWay}" />
-                                <CheckBox Content="MAP — Valve 220 (.map)" IsChecked="{Binding ExportMap, Mode=TwoWay}" />
+                                <CheckBox Content="VMF (.vmf)"
+                                          IsChecked="{Binding ExportVmf, Mode=TwoWay}"
+                                          IsEnabled="{Binding SupportsVmf}" />
+                                <CheckBox Content="MAP — Valve 220 (.map)"
+                                          IsChecked="{Binding ExportMap, Mode=TwoWay}"
+                                          IsEnabled="{Binding SupportsMap}" />
                                 <CheckBox Content="OBJ + MTL (.obj)" IsChecked="{Binding ExportObj, Mode=TwoWay}" />
+                                <TextBlock Text="VMF is for hl2 (Source). MAP is for GoldSrc profiles. OBJ works with any profile."
+                                           Margin="0,4,0,2"
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 

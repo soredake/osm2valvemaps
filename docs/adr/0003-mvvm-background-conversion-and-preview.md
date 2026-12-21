@@ -54,7 +54,10 @@ custom control rendering can draw 2D scenes without a browser or 3D engine.
 
 4. **Use one explicit profile in the GUI.** A single profile selector
    (`hl1`, `cs16`, `sven`, `xash`, `hl2`, starting at `hl2` to match the CLI's default
-   VMF export) applies to every selected format and to the preview and validation.
+   VMF export) applies to every allowed format and to the preview and validation.
+   Engine-appropriate formats are enforced: VMF is offered only for `hl2` (Source),
+   MAP (Valve 220) only for GoldSrc profiles, and OBJ for any profile; switching
+   profile family swaps an incompatible format for the family's primary format.
    The CLI keeps its format-aware defaults (`.map` uses `hl1`, VMF uses `hl2` unless
    `--profile` is given). The GUI does not offer an ambiguous "Auto" mode where the
    preview would have two different shells.

@@ -21,7 +21,7 @@ Decisions are recorded separately:
 | --- | --- | --- |
 | F1 | Open one `.osm` file from a native file picker. | Drag-and-drop is optional. Load off the UI thread. |
 | F2 | Show what was loaded: OSM version, bounds, node/building counts, skipped buildings, derived bounds, and parser warnings. | Reuses the warnings produced by `OsmReader`. |
-| F3 | Configure export: formats (VMF, MAP, OBJ), profile (`hl1`, `cs16`, `sven`, `xash`, `hl2`), scale, rotation, WAD value, and material overrides. | The GUI uses one explicit profile for every selected format. |
+| F3 | Configure export: formats (VMF, MAP, OBJ), profile (`hl1`, `cs16`, `sven`, `xash`, `hl2`), scale, rotation, WAD value, and material overrides. | The GUI uses one explicit profile; VMF is offered only for `hl2` (Source), MAP only for GoldSrc profiles, and OBJ for any profile. |
 | F4 | Preview the projected buildings, computed shell, player spawn, and light position in a pan/zoom 2D viewport. | Read-only; no editing or 3D rendering. |
 | F5 | Validate before writing: profile world limits, GoldSrc texture-name rules, material overrides, and output paths. | Show errors inline; a world-limit error offers the suggested scale. |
 | F6 | Export selected formats to an output directory, with progress and cancellation. | Default output directory is the input file's directory. Ask before overwriting existing files. |
@@ -218,7 +218,10 @@ Behavioral requirements of the service:
   from the main window.
 - **Settings panel:** format checkboxes (VMF, MAP, OBJ), profile selector, scale and
   rotation inputs, WAD text field, collapsible material overrides, output directory.
-  Controls are disabled while exporting and validated with clear inline messages.
+  VMF is enabled only for `hl2` (Source); MAP is enabled only for GoldSrc profiles;
+  OBJ is always available. Switching profile family unchecks the incompatible format
+  and selects the family's primary format. Controls are disabled while exporting and
+  validated with clear inline messages.
 - **Map preview control:** custom Avalonia control, pan by drag, zoom with wheel
   around the pointer, Fit button. Draws grid/scale, outer shell, clear inner area,
   building footprints (optionally shaded by height), spawn marker, and light marker,
@@ -350,8 +353,9 @@ Behavioral requirements of the service:
 1. v1 is limited to exporter controls, validation, and a read-only 2D preview; it has
    no editing or 3D view.
 2. The GUI starts with profile `hl2` and VMF selected, and applies that single explicit
-   profile to every selected format. It does not reproduce the CLI's format-aware
-   defaults.
+   profile to every allowed selected format. VMF is limited to `hl2` (Source), MAP to
+   GoldSrc profiles, and OBJ is available for any profile. The GUI does not reproduce
+   the CLI's format-aware defaults.
 3. Windows and Linux are the first packaged targets. macOS packaging and signing are
    deferred while the code stays cross-platform.
 4. Existing files prompt for confirmation before export. The dialog offers a

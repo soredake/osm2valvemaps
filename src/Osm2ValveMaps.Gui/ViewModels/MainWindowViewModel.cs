@@ -139,7 +139,11 @@ public partial class MainWindowViewModel : ObservableObject
 	};
 
 	public string ProfileDescription => SelectedProfile.Description;
-	public string ProfileNote => $"Profile '{SelectedProfile.Name}' is used for every selected format.";
+	public bool SupportsVmf => SelectedProfile.Target == MapTarget.Hl2;
+	public bool SupportsMap => !SupportsVmf;
+	public string ProfileNote => SupportsVmf
+		? $"Profile '{SelectedProfile.Name}' is used for VMF and OBJ exports; MAP (Valve 220) is for GoldSrc profiles."
+		: $"Profile '{SelectedProfile.Name}' is used for MAP and OBJ exports; VMF is for the hl2 (Source) profile.";
 	public string ExportButtonHint => !HasMap
 		? "Open an OSM file first."
 		: !HasSelectedFormat
@@ -162,6 +166,7 @@ public partial class MainWindowViewModel : ObservableObject
 		_analysisDebounce = analysisDebounce ?? TimeSpan.FromMilliseconds(250);
 		_settings = _settingsStore.Load() ?? new AppSettings();
 
+		bool normalized = false;
 		_suppressSettings = true;
 		try
 		{
@@ -177,18 +182,42 @@ public partial class MainWindowViewModel : ObservableObject
 			GroundMaterial = _settings.Ground ?? string.Empty;
 			SkyMaterial = _settings.Sky ?? string.Empty;
 			SelectedProfile = AllProfiles.FirstOrDefault(option => option.Target == _settings.Profile) ?? AllProfiles[0];
+			normalized = NormalizeFormatsForProfile(preferPrimary: false);
 		}
 		finally
 		{
 			_suppressSettings = false;
 		}
+
+		if (normalized)
+			SaveSettings();
 	}
 
 	/// <summary>Waits for the most recently started analysis (used by tests and callers that need to observe completion).</summary>
 	public Task WaitForAnalysisAsync() => _currentAnalysisTask;
 
-	partial void OnExportVmfChanged(bool value) => OnFormatChanged();
-	partial void OnExportMapChanged(bool value) => OnFormatChanged();
+	partial void OnExportVmfChanged(bool value)
+	{
+		if (!_suppressSettings && value && !SupportsVmf)
+		{
+			ExportVmf = false;
+			return;
+		}
+
+		OnFormatChanged();
+	}
+
+	partial void OnExportMapChanged(bool value)
+	{
+		if (!_suppressSettings && value && !SupportsMap)
+		{
+			ExportMap = false;
+			return;
+		}
+
+		OnFormatChanged();
+	}
+
 	partial void OnExportObjChanged(bool value) => OnFormatChanged();
 
 	private void OnFormatChanged()
@@ -201,9 +230,67 @@ public partial class MainWindowViewModel : ObservableObject
 
 	partial void OnSelectedProfileChanged(ProfileOption value)
 	{
+		OnPropertyChanged(nameof(SupportsVmf));
+		OnPropertyChanged(nameof(SupportsMap));
 		OnPropertyChanged(nameof(ProfileDescription));
 		OnPropertyChanged(nameof(ProfileNote));
+		if (_suppressSettings)
+			return;
+
+		_suppressSettings = true;
+		try
+		{
+			NormalizeFormatsForProfile(preferPrimary: true);
+		}
+		finally
+		{
+			_suppressSettings = false;
+		}
+
 		OnSettingChanged();
+	}
+
+	/// <summary>
+	/// Keeps format choices compatible with the selected engine family: VMF is a Source format (hl2),
+	/// while Valve 220 MAP is for GoldSrc profiles. OBJ works with any profile.
+	/// </summary>
+	private bool NormalizeFormatsForProfile(bool preferPrimary)
+	{
+		bool changed = false;
+		bool replacedIncompatible = false;
+
+		if (SupportsVmf)
+		{
+			if (ExportMap)
+			{
+				ExportMap = false;
+				changed = true;
+				replacedIncompatible = true;
+			}
+
+			if (!ExportVmf && (preferPrimary || replacedIncompatible || !ExportObj))
+			{
+				ExportVmf = true;
+				changed = true;
+			}
+		}
+		else
+		{
+			if (ExportVmf)
+			{
+				ExportVmf = false;
+				changed = true;
+				replacedIncompatible = true;
+			}
+
+			if (!ExportMap && (preferPrimary || replacedIncompatible || !ExportObj))
+			{
+				ExportMap = true;
+				changed = true;
+			}
+		}
+
+		return changed;
 	}
 
 	partial void OnScaleTextChanged(string value) => OnSettingChanged();

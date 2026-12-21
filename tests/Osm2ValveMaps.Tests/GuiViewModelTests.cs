@@ -138,24 +138,111 @@ public class GuiViewModelTests
 	}
 
 	[Fact]
-	public async Task Export_ExplicitCounterStrikeProfile_AppliesToEverySelectedFormat()
+	public void ProfileSwitch_ReplacesIncompatibleFormatAndKeepsObjectExport()
+	{
+		MainWindowViewModel viewModel = CreateViewModel();
+		viewModel.ExportObj = true;
+		viewModel.SelectedProfile = viewModel.ProfileOptions.Single(option => option.Target == MapTarget.Sven);
+
+		Assert.False(viewModel.SupportsVmf);
+		Assert.True(viewModel.SupportsMap);
+		Assert.False(viewModel.ExportVmf);
+		Assert.True(viewModel.ExportMap);
+		Assert.True(viewModel.ExportObj);
+		Assert.Contains("VMF is for the hl2", viewModel.ProfileNote);
+
+		viewModel.ExportVmf = true;
+		Assert.False(viewModel.ExportVmf);
+		viewModel.ExportMap = false;
+		Assert.False(viewModel.ExportVmf);
+		Assert.False(viewModel.ExportMap);
+
+		viewModel.SelectedProfile = viewModel.ProfileOptions.Single(option => option.Target == MapTarget.Hl2);
+
+		Assert.True(viewModel.SupportsVmf);
+		Assert.False(viewModel.SupportsMap);
+		Assert.True(viewModel.ExportVmf);
+		Assert.False(viewModel.ExportMap);
+		Assert.True(viewModel.ExportObj);
+		Assert.Contains("MAP (Valve 220) is for GoldSrc", viewModel.ProfileNote);
+
+		viewModel.ExportMap = true;
+		Assert.False(viewModel.ExportMap);
+	}
+
+	[Theory]
+	[InlineData(MapTarget.Sven, true, false, false, false, true)]
+	[InlineData(MapTarget.Cs16, true, false, false, false, true)]
+	[InlineData(MapTarget.Hl2, false, true, false, true, false)]
+	public void Settings_IncompatibleFormat_IsReplacedByProfileFamilyFormat(
+		MapTarget profile,
+		bool savedVmf,
+		bool savedMap,
+		bool savedObj,
+		bool expectedVmf,
+		bool expectedMap)
+	{
+		var store = new FakeSettingsStore(new AppSettings
+		{
+			Profile = profile,
+			ExportVmf = savedVmf,
+			ExportMap = savedMap,
+			ExportObj = savedObj
+		});
+
+		MainWindowViewModel viewModel = CreateViewModel(store: store);
+
+		Assert.Equal(expectedVmf, viewModel.ExportVmf);
+		Assert.Equal(expectedMap, viewModel.ExportMap);
+		Assert.Equal(savedObj, viewModel.ExportObj);
+		Assert.Equal(expectedVmf, store.Current.ExportVmf);
+		Assert.Equal(expectedMap, store.Current.ExportMap);
+	}
+
+	[Theory]
+	[InlineData(MapTarget.Sven)]
+	[InlineData(MapTarget.Hl2)]
+	public void Settings_ValidObjOnlySelection_IsPreserved(MapTarget profile)
+	{
+		var store = new FakeSettingsStore(new AppSettings
+		{
+			Profile = profile,
+			ExportVmf = false,
+			ExportMap = false,
+			ExportObj = true
+		});
+
+		MainWindowViewModel viewModel = CreateViewModel(store: store);
+
+		Assert.False(viewModel.ExportVmf);
+		Assert.False(viewModel.ExportMap);
+		Assert.True(viewModel.ExportObj);
+		Assert.Equal(0, store.SaveCount);
+	}
+
+	[Fact]
+	public async Task Export_CounterStrikeProfile_UsesMapAndNormalizesLegacyVmfSelection()
 	{
 		var settings = new AppSettings { Profile = MapTarget.Cs16, ExportVmf = true, ExportMap = true };
 		(MainWindowViewModel viewModel, _, _, TempDirectory temp, _) = await OpenSimpleAsync(settings: settings);
 		using (temp)
 		{
-			Assert.Contains("every selected format", viewModel.ProfileNote);
+			Assert.False(viewModel.SupportsVmf);
+			Assert.True(viewModel.SupportsMap);
+			Assert.False(viewModel.ExportVmf);
+			Assert.True(viewModel.ExportMap);
+			Assert.Contains("VMF is for the hl2", viewModel.ProfileNote);
+
 			await viewModel.ExportCommand.ExecuteAsync(null);
 
-			Assert.Equal(2, viewModel.Results.Count);
-			Assert.All(viewModel.Results, result => Assert.Contains("(cs16)", result.Summary));
-			string vmf = File.ReadAllText(Path.Combine(temp.Path, "building.vmf"));
+			ResultItem result = Assert.Single(viewModel.Results);
+			Assert.Equal("MAP", result.FormatLabel);
+			Assert.Contains("(cs16)", result.Summary);
+			Assert.False(File.Exists(Path.Combine(temp.Path, "building.vmf")));
+			Assert.False(File.Exists(Path.Combine(temp.Path, "building.obj")));
 			string map = File.ReadAllText(Path.Combine(temp.Path, "building.map"));
-			Assert.Contains("\"classname\" \"info_player_deathmatch\"", vmf);
-			Assert.Contains("\"material\" \"C1A0_LABW7\"", vmf);
 			Assert.Contains("// Game: Counter-Strike", map);
 			Assert.Contains("\"classname\" \"info_player_deathmatch\"", map);
-			Assert.False(File.Exists(Path.Combine(temp.Path, "building.obj")));
 		}
 	}
 
