@@ -246,7 +246,8 @@ internal static class ToolchainResolver
 				effectiveGameDir,
 				toolchain.Name,
 				options.RunVisibility,
-				options.RunLighting),
+				options.RunLighting,
+				options.Threads),
 			issues);
 	}
 

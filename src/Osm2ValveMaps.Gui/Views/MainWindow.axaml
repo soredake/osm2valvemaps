@@ -288,6 +288,11 @@
                                     <CheckBox Content="Run VIS / VVIS" IsChecked="{Binding RunVisibility, Mode=TwoWay}" />
                                     <CheckBox Content="Run RAD / VRAD" IsChecked="{Binding RunLighting, Mode=TwoWay}" />
                                 </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Compiler threads" FontSize="12" />
+                                    <TextBox Text="{Binding CompileThreadsText, Mode=TwoWay}"
+                                             PlaceholderText="All available logical processors" />
+                                </StackPanel>
                                 <TextBlock Text="Leave paths empty to auto-detect from Steam. The BSP is placed in the BSP output directory, the game's maps folder, or beside the exported file."
                                            FontSize="11"
                                            Foreground="{StaticResource MutedBrush}"

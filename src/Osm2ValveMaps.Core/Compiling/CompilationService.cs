@@ -212,7 +212,7 @@ public sealed class CompilationService : ICompilationService
 		string bspFileName,
 		string mapBase)
 	{
-		List<string> arguments = [];
+		List<string> arguments = ["-threads", plan.EffectiveThreads.ToString(CultureInfo.InvariantCulture)];
 		switch (stage)
 		{
 			case CompileStage.Csg:
@@ -230,14 +230,6 @@ public sealed class CompilationService : ICompilationService
 				arguments.Add(mapBase);
 				break;
 			case CompileStage.Vis:
-				if (plan.Target == MapTarget.Sven)
-				{
-					// Keep Sven's CPU-heavy VIS stage from consuming every available logical processor.
-					int threadLimit = Math.Max(1, Environment.ProcessorCount / 2);
-					arguments.Add("-threads");
-					arguments.Add(threadLimit.ToString(CultureInfo.InvariantCulture));
-				}
-
 				arguments.Add(mapBase);
 				break;
 			case CompileStage.Vbsp:

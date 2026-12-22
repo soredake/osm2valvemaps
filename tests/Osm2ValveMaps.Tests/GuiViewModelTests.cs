@@ -517,6 +517,82 @@ public class GuiViewModelTests
 	}
 
 	[Fact]
+	public async Task CompileAfterExport_BlankThreadsUsesAllAvailableProcessors()
+	{
+		var compiler = new FakeCompilationService();
+		var settings = new AppSettings
+		{
+			Profile = MapTarget.Cs16,
+			ExportVmf = false,
+			ExportMap = true,
+			CompileAfterExport = true,
+			CompileThreadsText = string.Empty
+		};
+		(MainWindowViewModel viewModel, _, _, TempDirectory openedTemp, _) = await OpenSimpleAsync(
+			settings: settings,
+			compiler: compiler);
+		using (openedTemp)
+		{
+			await viewModel.ExportCommand.ExecuteAsync(null);
+
+			Assert.NotNull(compiler.LastOptions);
+			Assert.Equal(0, compiler.LastOptions!.Threads);
+			Assert.Equal(Math.Max(1, Environment.ProcessorCount), compiler.LastOptions.EffectiveThreads);
+			Assert.Equal(Math.Max(1, Environment.ProcessorCount), compiler.LastPlan!.EffectiveThreads);
+		}
+	}
+
+	[Fact]
+	public async Task CompileAfterExport_PassesConfiguredThreadsToCompilerPlan()
+	{
+		var compiler = new FakeCompilationService();
+		var settings = new AppSettings
+		{
+			Profile = MapTarget.Cs16,
+			ExportVmf = false,
+			ExportMap = true,
+			CompileAfterExport = true,
+			CompileThreadsText = " 4 "
+		};
+		(MainWindowViewModel viewModel, _, _, TempDirectory openedTemp, _) = await OpenSimpleAsync(
+			settings: settings,
+			compiler: compiler);
+		using (openedTemp)
+		{
+			await viewModel.ExportCommand.ExecuteAsync(null);
+
+			Assert.NotNull(compiler.LastOptions);
+			Assert.Equal(4, compiler.LastOptions!.Threads);
+			Assert.Equal(4, compiler.LastPlan!.EffectiveThreads);
+		}
+	}
+
+	[Fact]
+	public async Task CompileAfterExport_InvalidThreadsReportsIssueAndWritesNothing()
+	{
+		var compiler = new FakeCompilationService();
+		var settings = new AppSettings
+		{
+			Profile = MapTarget.Cs16,
+			ExportVmf = false,
+			ExportMap = true,
+			CompileAfterExport = true,
+			CompileThreadsText = "0"
+		};
+		(MainWindowViewModel viewModel, _, _, TempDirectory openedTemp, string input) = await OpenSimpleAsync(
+			settings: settings,
+			compiler: compiler);
+		using (openedTemp)
+		{
+			await viewModel.ExportCommand.ExecuteAsync(null);
+
+			Assert.Contains(viewModel.Issues, issue => issue.Code == "threads.invalid");
+			Assert.Null(compiler.LastOptions);
+			Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(input)!, "building.map")));
+		}
+	}
+
+	[Fact]
 	public async Task CancelActive_CancelsRunningExport()
 	{
 		using var temp = new TempDirectory();

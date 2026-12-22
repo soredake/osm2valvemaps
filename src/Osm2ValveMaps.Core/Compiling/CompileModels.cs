@@ -26,6 +26,12 @@ public sealed record CompileOptions
 
 	public bool RunVisibility { get; init; } = true;
 	public bool RunLighting { get; init; } = true;
+
+	/// <summary>Number of threads passed to compiler tools. Zero means all available logical processors.</summary>
+	public int Threads { get; init; }
+
+	/// <summary>Thread count to pass to the compiler toolchain.</summary>
+	public int EffectiveThreads => Threads > 0 ? Threads : Math.Max(1, Environment.ProcessorCount);
 }
 
 /// <summary>One resolved compiler executable.</summary>
@@ -43,10 +49,12 @@ public sealed record CompilationPlan(
 	string? GameDirectory,
 	string ToolchainName,
 	bool RunVisibility,
-	bool RunLighting)
+	bool RunLighting,
+	int Threads = 0)
 {
 	public TargetProfile Profile => TargetProfile.From(Target);
 	public EngineFamily Family => Profile.Family;
+	public int EffectiveThreads => Threads > 0 ? Threads : Math.Max(1, Environment.ProcessorCount);
 }
 
 public sealed record CompilePlanResult(CompilationPlan? Plan, IReadOnlyList<ConversionIssue> Issues)

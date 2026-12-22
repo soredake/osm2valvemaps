@@ -116,6 +116,9 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial bool RunLighting { get; set; } = true;
 
 	[ObservableProperty]
+	public partial string CompileThreadsText { get; set; } = string.Empty;
+
+	[ObservableProperty]
 	public partial string OutputDirectory { get; set; } = string.Empty;
 
 	[ObservableProperty]
@@ -241,6 +244,7 @@ public partial class MainWindowViewModel : ObservableObject
 			GameExecutablePath = _settings.GameExecutablePath ?? string.Empty;
 			RunVisibility = _settings.RunVisibility;
 			RunLighting = _settings.RunLighting;
+			CompileThreadsText = _settings.CompileThreadsText ?? string.Empty;
 			SelectedProfile = AllProfiles.FirstOrDefault(option => option.Target == _settings.Profile) ?? AllProfiles[0];
 			normalized = NormalizeFormatsForProfile(preferPrimary: false);
 			if (LinkCampaign && (!TileEnabled || !SupportsMap))
@@ -417,6 +421,7 @@ public partial class MainWindowViewModel : ObservableObject
 	partial void OnGameExecutablePathChanged(string value) => SaveSettings();
 	partial void OnRunVisibilityChanged(bool value) => OnCompileSettingChanged();
 	partial void OnRunLightingChanged(bool value) => OnCompileSettingChanged();
+	partial void OnCompileThreadsTextChanged(string value) => OnCompileSettingChanged();
 
 	private void OnCompileSettingChanged()
 	{
@@ -488,6 +493,7 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.GameExecutablePath = NormalizeOptional(GameExecutablePath);
 		_settings.RunVisibility = RunVisibility;
 		_settings.RunLighting = RunLighting;
+		_settings.CompileThreadsText = CompileThreadsText ?? string.Empty;
 		_settingsStore.Save(_settings);
 	}
 
@@ -860,13 +866,18 @@ public partial class MainWindowViewModel : ObservableObject
 			return;
 		}
 
+		int compileThreads = 0;
+		if (CompileAfterExport && !TryParseCompileThreads(out compileThreads))
+			return;
+
 		var compileOptions = new CompileOptions
 		{
 			ToolsDirectory = NormalizeOptional(ToolsPath),
 			GameDirectory = NormalizeOptional(GameDirectory),
 			MapsDirectory = NormalizeOptional(MapsDirectory),
 			RunVisibility = RunVisibility,
-			RunLighting = RunLighting
+			RunLighting = RunLighting,
+			Threads = compileThreads
 		};
 		var compilePlans = new List<CompilationPlan>();
 		if (CompileAfterExport)
@@ -1180,6 +1191,29 @@ public partial class MainWindowViewModel : ObservableObject
 			}
 			cts.Dispose();
 		}
+	}
+
+	private bool TryParseCompileThreads(out int threads)
+	{
+		threads = 0;
+		string? text = CompileThreadsText?.Trim();
+		if (string.IsNullOrEmpty(text))
+			return true;
+
+		if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out threads) && threads > 0)
+			return true;
+
+		_compileIssues =
+		[
+			new ConversionIssue(
+				IssueSeverity.Error,
+				"threads.invalid",
+				"Compiler threads must be a whole number greater than zero, or leave the field empty to use all available logical processors.",
+				Field: "compileThreads")
+		];
+		RebuildIssues();
+		StatusMessage = "Compile setup failed. Check the issues panel for details.";
+		return false;
 	}
 
 	private bool ValidateTilingSettings(MapOptions options, out int faceBudget)

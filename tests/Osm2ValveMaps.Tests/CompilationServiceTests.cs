@@ -65,7 +65,7 @@ public sealed class CompilationServiceTests
 	}
 
 	[Fact]
-	public void Compile_LimitsSvenVisibilityToHalfAvailableProcessors()
+	public void Compile_PassesConfiguredThreadsToEveryCompilerStage()
 	{
 		using var temp = new TempDirectory();
 		string mapPath = CreateMap(temp);
@@ -85,19 +85,42 @@ public sealed class CompilationServiceTests
 			null,
 			"Sven Co-op SDK",
 			RunVisibility: true,
-			RunLighting: true);
+			RunLighting: true,
+			Threads: 3);
 		var runner = new CapturingProcessRunner("fake-rad.exe");
 
-		CompilationResult result = new CompilationService(runner).Compile(plan);
+		new CompilationService(runner).Compile(plan);
 
-		Assert.False(result.Succeeded);
-		IReadOnlyList<string> visArguments = Assert.Single(runner.Calls, call => call.Executable == "fake-vis.exe").Arguments;
 		Assert.Equal(
-			["-threads", Math.Max(1, Environment.ProcessorCount / 2).ToString(System.Globalization.CultureInfo.InvariantCulture), "city"],
-			visArguments);
-		Assert.DoesNotContain(runner.Calls.Single(call => call.Executable == "fake-csg.exe").Arguments, argument => argument == "-threads");
-		Assert.DoesNotContain(runner.Calls.Single(call => call.Executable == "fake-bsp.exe").Arguments, argument => argument == "-threads");
-		Assert.DoesNotContain(runner.Calls.Single(call => call.Executable == "fake-rad.exe").Arguments, argument => argument == "-threads");
+			["-threads", "3", "-nowadtextures", "city.map"],
+			runner.Calls.Single(call => call.Executable == "fake-csg.exe").Arguments);
+		Assert.Equal(
+			["-threads", "3", "city"],
+			runner.Calls.Single(call => call.Executable == "fake-bsp.exe").Arguments);
+		Assert.Equal(
+			["-threads", "3", "city"],
+			runner.Calls.Single(call => call.Executable == "fake-vis.exe").Arguments);
+		Assert.Equal(
+			["-threads", "3", "city"],
+			runner.Calls.Single(call => call.Executable == "fake-rad.exe").Arguments);
+	}
+
+	[Fact]
+	public void Compile_DefaultsThreadsToAllAvailableProcessors()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		CompilationPlan plan = CreatePlan(temp, mapPath);
+		var runner = new CapturingProcessRunner("fake-bsp.exe");
+		string expectedThreads = Math.Max(1, Environment.ProcessorCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+		new CompilationService(runner).Compile(plan);
+
+		foreach (ProcessInvocation call in runner.Calls)
+			Assert.Equal(["-threads", expectedThreads], call.Arguments.Take(2).ToArray());
+		Assert.Equal(0, new CompileOptions().Threads);
+		Assert.Equal(Math.Max(1, Environment.ProcessorCount), new CompileOptions().EffectiveThreads);
+		Assert.Equal(7, new CompileOptions { Threads = 7 }.EffectiveThreads);
 	}
 
 	private static string CreateMap(TempDirectory temp)

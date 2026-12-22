@@ -5,8 +5,12 @@ namespace Osm2ValveMaps.Tests;
 
 internal sealed class FakeCompilationService : ICompilationService
 {
+	public CompileOptions? LastOptions { get; private set; }
+	public CompilationPlan? LastPlan { get; private set; }
+
 	public CompilePlanResult Plan(MapOptions mapOptions, string sourcePath, CompileOptions options)
 	{
+		LastOptions = options;
 		string bspPath = Path.Combine(Path.GetDirectoryName(sourcePath)!, Path.GetFileNameWithoutExtension(sourcePath) + ".bsp");
 		var plan = new CompilationPlan(
 			mapOptions.Target,
@@ -19,7 +23,9 @@ internal sealed class FakeCompilationService : ICompilationService
 			options.GameDirectory,
 			"Fake toolchain",
 			options.RunVisibility,
-			options.RunLighting);
+			options.RunLighting,
+			options.Threads);
+		LastPlan = plan;
 		return new CompilePlanResult(plan, []);
 	}
 

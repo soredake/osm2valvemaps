@@ -39,6 +39,7 @@ public sealed class AppSettings
 	public string? GameExecutablePath { get; set; }
 	public bool RunVisibility { get; set; } = true;
 	public bool RunLighting { get; set; } = true;
+	public string CompileThreadsText { get; set; } = string.Empty;
 
 	/// <summary>null = ask every time, true = always overwrite, false = never overwrite.</summary>
 	public bool? RememberOverwrite { get; set; }

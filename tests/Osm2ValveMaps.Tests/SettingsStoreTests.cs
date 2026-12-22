@@ -50,6 +50,7 @@ public class SettingsStoreTests
 			GameExecutablePath = "hl.exe",
 			RunVisibility = false,
 			RunLighting = false,
+			CompileThreadsText = "6",
 			RememberOverwrite = false
 		};
 
@@ -76,6 +77,7 @@ public class SettingsStoreTests
 		Assert.Equal(settings.GameExecutablePath, loaded.GameExecutablePath);
 		Assert.Equal(settings.RunVisibility, loaded.RunVisibility);
 		Assert.Equal(settings.RunLighting, loaded.RunLighting);
+		Assert.Equal(settings.CompileThreadsText, loaded.CompileThreadsText);
 		Assert.Equal(settings.RememberOverwrite, loaded.RememberOverwrite);
 	}
 

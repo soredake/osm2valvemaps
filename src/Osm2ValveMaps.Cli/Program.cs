@@ -112,6 +112,7 @@ public static class Program
 			MapsDirectory = options.MapsDirectory,
 			RunVisibility = !options.NoVis,
 			RunLighting = !options.NoRad,
+			Threads = options.Threads,
 		};
 
 		if (options.TileAuto)
@@ -396,6 +397,18 @@ public static class Program
 					if (error is not null) return false;
 					cli.NoRad = true;
 					break;
+				case "-threads":
+				case "--threads":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string threadsText, out error))
+						return false;
+					if (!int.TryParse(threadsText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int threads) || threads <= 0)
+					{
+						error = $"Invalid --threads value '{threadsText}'. Expected an integer greater than zero.";
+						return false;
+					}
+					cli.Threads = threads;
+					cli.ThreadsSpecified = true;
+					break;
 				case "--wall":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string wallText, out error))
 						return false;
@@ -437,9 +450,9 @@ public static class Program
 			}
 		}
 
-		if (!cli.Compile && (cli.NoVis || cli.NoRad || cli.ToolsDirectory is not null || cli.GameDirectory is not null || cli.MapsDirectory is not null))
+		if (!cli.Compile && (cli.NoVis || cli.NoRad || cli.ThreadsSpecified || cli.ToolsDirectory is not null || cli.GameDirectory is not null || cli.MapsDirectory is not null))
 		{
-			error = "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad) require --compile.";
+			error = "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad, --threads) require --compile.";
 			return false;
 		}
 
@@ -559,6 +572,7 @@ public static class Program
 		writer.WriteLine("  --maps-dir <dir>     directory for the compiled BSP (default: game maps folder or source directory)");
 		writer.WriteLine("  --no-vis             skip the VIS/VVIS stage");
 		writer.WriteLine("  --no-rad             skip the RAD/VRAD stage");
+		writer.WriteLine("  --threads <n>        threads passed to every compiler stage (default: all logical processors)");
 		writer.WriteLine("  -h, --help           show this help");
 		writer.WriteLine("  --version            print the program version");
 		writer.WriteLine();
@@ -598,6 +612,8 @@ public static class Program
 		public bool Compile { get; set; }
 		public bool NoVis { get; set; }
 		public bool NoRad { get; set; }
+		public int Threads { get; set; }
+		public bool ThreadsSpecified { get; set; }
 		public string? ToolsDirectory { get; set; }
 		public string? GameDirectory { get; set; }
 		public string? MapsDirectory { get; set; }

@@ -27,7 +27,7 @@ public class CliTests
 			Assert.Equal(0, exitCode);
 			Assert.Equal(string.Empty, stderr);
 			Assert.Contains("Usage: osm2valvemaps <input.osm> [options]", stdout);
-			foreach (string expected in new[] { "--profile", "hl1", "cs16", "sven", "xash", "hl2", "--scale", "--rotation", "--wad" })
+			foreach (string expected in new[] { "--profile", "hl1", "cs16", "sven", "xash", "hl2", "--scale", "--rotation", "--wad", "--threads" })
 				Assert.Contains(expected, stdout);
 		}
 	}
@@ -59,6 +59,11 @@ public class CliTests
 		AssertCliError(TestHelpers.RunCli(osm, "--profile", "quake"), "Unknown --profile 'quake'. Expected hl1, cs16, sven, xash, or hl2.");
 		AssertCliError(TestHelpers.RunCli(osm, "--map=yes"), "Option --map does not take a value.");
 		AssertCliError(TestHelpers.RunCli(osm, "-novmf"), "-novmf is only valid if -obj or -map is specified.");
+		AssertCliError(TestHelpers.RunCli(osm, "--threads", "abc"), "Invalid --threads value 'abc'. Expected an integer greater than zero.");
+		AssertCliError(TestHelpers.RunCli(osm, "--threads", "0"), "Invalid --threads value '0'. Expected an integer greater than zero.");
+		AssertCliError(TestHelpers.RunCli(osm, "--threads", "-2"), "Invalid --threads value '-2'. Expected an integer greater than zero.");
+		AssertCliError(TestHelpers.RunCli(osm, "--threads"), "Option --threads requires a value.");
+		AssertCliError(TestHelpers.RunCli(osm, "--threads", "2"), "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad, --threads) require --compile.");
 		AssertCliError(TestHelpers.RunCli(osm, "other.osm"), "Unexpected argument: other.osm");
 	}
 
