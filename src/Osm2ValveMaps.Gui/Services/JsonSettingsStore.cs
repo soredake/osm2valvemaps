@@ -6,12 +6,6 @@ namespace Osm2ValveMaps.Gui.Services;
 /// <summary>Stores GUI settings as JSON in the per-user application data directory.</summary>
 public sealed class JsonSettingsStore : ISettingsStore
 {
-	private static readonly JsonSerializerOptions SerializerOptions = new()
-	{
-		WriteIndented = true,
-		Converters = { new JsonStringEnumConverter() }
-	};
-
 	private readonly string _settingsPath;
 
 	public JsonSettingsStore(string? settingsPath = null)
@@ -31,7 +25,7 @@ public sealed class JsonSettingsStore : ISettingsStore
 			if (!File.Exists(_settingsPath))
 				return new AppSettings();
 			string json = File.ReadAllText(_settingsPath);
-			return JsonSerializer.Deserialize<AppSettings>(json, SerializerOptions) ?? new AppSettings();
+			return JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettings) ?? new AppSettings();
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
 		{
@@ -47,11 +41,17 @@ public sealed class JsonSettingsStore : ISettingsStore
 			string? directory = Path.GetDirectoryName(_settingsPath);
 			if (!string.IsNullOrEmpty(directory))
 				Directory.CreateDirectory(directory);
-			File.WriteAllText(_settingsPath, JsonSerializer.Serialize(settings, SerializerOptions));
+			File.WriteAllText(_settingsPath, JsonSerializer.Serialize(settings, SettingsJsonContext.Default.AppSettings));
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
 		{
 			// Settings are a convenience; a read-only profile directory must not break exporting.
 		}
 	}
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(AppSettings))]
+internal sealed partial class SettingsJsonContext : JsonSerializerContext
+{
 }

@@ -80,6 +80,18 @@ public class SettingsStoreTests
 	}
 
 	[Fact]
+	public void Save_WritesProfileAsString()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("settings.json");
+		var store = new JsonSettingsStore(path);
+
+		store.Save(new AppSettings { Profile = MapTarget.Sven });
+
+		Assert.Contains("\"Profile\": \"Sven\"", File.ReadAllText(path));
+	}
+
+	[Fact]
 	public void Load_InvalidJson_ReturnsDefaults()
 	{
 		using var temp = new TempDirectory();

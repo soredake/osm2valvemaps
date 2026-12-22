@@ -88,4 +88,4 @@ dotnet test Osm2ValveMaps.sln --configuration Release
 dotnet run --project src/Osm2ValveMaps.Gui
 ```
 
-The xUnit tests in `tests/Osm2ValveMaps.Tests` cover OSM parsing, measurement tags, convex partitioning, projection, shell bounds, each exporter, the CLI, the shared conversion service, GUI view-model behavior, settings persistence, and headless Avalonia rendering. CI restores, builds, runs the tests, smoke-tests the published CLI binary, and packages Linux/Windows archives containing both the CLI and GUI.
+The xUnit tests in `tests/Osm2ValveMaps.Tests` cover OSM parsing, measurement tags, convex partitioning, projection, shell bounds, each exporter, the CLI, the shared conversion service, GUI view-model behavior, settings persistence, and headless Avalonia rendering. CI restores, builds, runs the tests, publishes both the CLI and GUI as self-contained .NET NativeAOT native executables, smoke-tests the published CLI binary, and packages Linux/Windows archives containing both the CLI and GUI.

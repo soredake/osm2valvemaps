@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Osm2ValveMaps.Cli</RootNamespace>
     <AssemblyName>osm2valvemaps</AssemblyName>
+    <PublishAot>true</PublishAot>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Version>1.0.0</Version>
     <FileVersion>1.0.0</FileVersion>

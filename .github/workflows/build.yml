@@ -51,6 +51,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Install NativeAOT prerequisites (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+
       - name: Restore
         run: dotnet restore Osm2ValveMaps.sln --runtime ${{ matrix.runtime }}
 
@@ -61,10 +65,18 @@ jobs:
         run: dotnet test Osm2ValveMaps.sln --configuration Release --no-build --no-restore
 
       - name: Publish CLI
-        run: dotnet publish src/Osm2ValveMaps.Cli/Osm2ValveMaps.Cli.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false --no-restore --output osm2valvemaps
+        run: dotnet publish src/Osm2ValveMaps.Cli/Osm2ValveMaps.Cli.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained true -p:DebugType=none -p:DebugSymbols=false --no-restore --output osm2valvemaps
 
       - name: Publish GUI
         run: dotnet publish src/Osm2ValveMaps.Gui/Osm2ValveMaps.Gui.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained true -p:DebugType=none -p:DebugSymbols=false --no-restore --output osm2valvemaps-gui
+
+      - name: Remove debug symbols (Linux)
+        if: runner.os == 'Linux'
+        run: find osm2valvemaps osm2valvemaps-gui -type f \( -name '*.pdb' -o -name '*.dbg' \) -delete
+
+      - name: Remove debug symbols (Windows)
+        if: runner.os == 'Windows'
+        run: Get-ChildItem osm2valvemaps, osm2valvemaps-gui -Recurse -File -Include *.pdb,*.dbg | Remove-Item -Force
 
       - name: Smoke test
         shell: bash
