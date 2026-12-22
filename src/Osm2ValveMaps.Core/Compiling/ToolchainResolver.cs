@@ -1,3 +1,4 @@
+using System.Runtime.Intrinsics.X86;
 using System.Text.RegularExpressions;
 
 namespace Osm2ValveMaps.Core;
@@ -8,6 +9,8 @@ internal static class ToolchainResolver
 	private static readonly StringComparer PathComparer = OperatingSystem.IsWindows()
 		? StringComparer.OrdinalIgnoreCase
 		: StringComparer.Ordinal;
+
+	private static readonly bool Avx2Supported = Avx2.IsSupported;
 
 	private static readonly Regex VdfPathRegex = new("\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -266,10 +269,10 @@ internal static class ToolchainResolver
 		return target switch
 		{
 			MapTarget.Sven => new ToolchainSpec("Sven Co-op SDK", [
-				new StageSpec(CompileStage.Csg, "CSG", "SC-CSG_x64.exe or SC-CSG.exe", ["SC-CSG-X64", "SC-CSG", "SC-CSG-AVX2", "SC-CSG-X64-AVX2"]),
-				new StageSpec(CompileStage.Bsp, "BSP", "SC-BSP_x64.exe or SC-BSP.exe", ["SC-BSP-X64", "SC-BSP", "SC-BSP-AVX2", "SC-BSP-X64-AVX2"]),
-				new StageSpec(CompileStage.Vis, "VIS", "SC-VIS_x64.exe or SC-VIS.exe", ["SC-VIS-X64", "SC-VIS", "SC-VIS-AVX2", "SC-VIS-X64-AVX2"]),
-				new StageSpec(CompileStage.Rad, "RAD", "SC-RAD_x64.exe or SC-RAD.exe", ["SC-RAD-X64", "SC-RAD", "SC-RAD-AVX2", "SC-RAD-X64-AVX2"]),
+				new StageSpec(CompileStage.Csg, "CSG", "SC-CSG_x64.exe or SC-CSG.exe", SvenToolNames("SC-CSG")),
+				new StageSpec(CompileStage.Bsp, "BSP", "SC-BSP_x64.exe or SC-BSP.exe", SvenToolNames("SC-BSP")),
+				new StageSpec(CompileStage.Vis, "VIS", "SC-VIS_x64.exe or SC-VIS.exe", SvenToolNames("SC-VIS")),
+				new StageSpec(CompileStage.Rad, "RAD", "SC-RAD_x64.exe or SC-RAD.exe", SvenToolNames("SC-RAD")),
 			]),
 			MapTarget.Hl2 => new ToolchainSpec("Source SDK 2013", [
 				new StageSpec(CompileStage.Vbsp, "VBSP", "vbsp.exe", ["VBSP"]),
@@ -283,6 +286,15 @@ internal static class ToolchainResolver
 				new StageSpec(CompileStage.Rad, "RAD", "sdHLRAD_x64.exe or sdHLRAD.exe", ["SDHLRAD-X64", "SDHLRAD", "HLRAD-X64", "HLRAD"]),
 			]),
 		};
+	}
+
+	private static string[] SvenToolNames(string prefix)
+	{
+		if (!Avx2Supported)
+			return [$"{prefix}-X64", prefix];
+
+		// Prefer the 64-bit AVX2 build, then the 32-bit AVX2 build, then the regular builds.
+		return [$"{prefix}-X64-AVX2", $"{prefix}-AVX2", $"{prefix}-X64", prefix];
 	}
 
 	private static List<string> BuildToolSearchDirectories(

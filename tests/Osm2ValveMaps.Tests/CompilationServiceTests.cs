@@ -1,3 +1,4 @@
+using System.Runtime.Intrinsics.X86;
 using Osm2ValveMaps.Core;
 
 namespace Osm2ValveMaps.Tests;
@@ -121,6 +122,54 @@ public sealed class CompilationServiceTests
 		Assert.Equal(0, new CompileOptions().Threads);
 		Assert.Equal(Math.Max(1, Environment.ProcessorCount), new CompileOptions().EffectiveThreads);
 		Assert.Equal(7, new CompileOptions { Threads = 7 }.EffectiveThreads);
+	}
+
+	[Fact]
+	public void Plan_PrefersSvenAvx2CompilerVariantsWhenSupported()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		string toolsDirectory = temp.File("tools");
+		Directory.CreateDirectory(toolsDirectory);
+		foreach (string prefix in new[] { "SC-CSG", "SC-BSP", "SC-VIS", "SC-RAD" })
+		{
+			File.WriteAllBytes(Path.Combine(toolsDirectory, prefix + "_x64.exe"), []);
+			File.WriteAllBytes(Path.Combine(toolsDirectory, prefix + "_x64_AVX2.exe"), []);
+		}
+
+		CompilePlanResult result = new CompilationService().Plan(
+			new MapOptions { Target = MapTarget.Sven, Wad = "halflife.wad" },
+			mapPath,
+			new CompileOptions { ToolsDirectory = toolsDirectory });
+
+		Assert.True(result.Succeeded, string.Join("\n", result.Issues.Select(issue => issue.Message)));
+		string suffix = Avx2.IsSupported ? "_x64_AVX2.exe" : "_x64.exe";
+		Assert.Collection(
+			result.Plan!.Tools,
+			tool => Assert.EndsWith("SC-CSG" + suffix, tool.ExecutablePath),
+			tool => Assert.EndsWith("SC-BSP" + suffix, tool.ExecutablePath),
+			tool => Assert.EndsWith("SC-VIS" + suffix, tool.ExecutablePath),
+			tool => Assert.EndsWith("SC-RAD" + suffix, tool.ExecutablePath));
+	}
+
+	[Fact]
+	public void Plan_FallsBackToRegularSvenCompilersWhenAvx2VariantsAreMissing()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		string toolsDirectory = temp.File("tools");
+		Directory.CreateDirectory(toolsDirectory);
+		foreach (string prefix in new[] { "SC-CSG", "SC-BSP", "SC-VIS", "SC-RAD" })
+			File.WriteAllBytes(Path.Combine(toolsDirectory, prefix + "_x64.exe"), []);
+
+		CompilePlanResult result = new CompilationService().Plan(
+			new MapOptions { Target = MapTarget.Sven, Wad = "halflife.wad" },
+			mapPath,
+			new CompileOptions { ToolsDirectory = toolsDirectory });
+
+		Assert.True(result.Succeeded, string.Join("\n", result.Issues.Select(issue => issue.Message)));
+		Assert.All(result.Plan!.Tools, tool => Assert.EndsWith("_x64.exe", tool.ExecutablePath));
+		Assert.DoesNotContain(result.Plan.Tools, tool => tool.ExecutablePath.Contains("AVX2", StringComparison.OrdinalIgnoreCase));
 	}
 
 	private static string CreateMap(TempDirectory temp)
