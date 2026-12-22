@@ -21,6 +21,49 @@ internal static class TestHelpers
 		</osm>
 		""";
 
+	/// <summary>
+	/// Builds an OSM document with one axis-aligned square building per position. Positions are
+	/// building centres in degrees and size is the side length in degrees.
+	/// </summary>
+	public static string OsmWithBuildings(IEnumerable<(double Lat, double Lon, double Size, double Height)> buildings)
+	{
+		var list = buildings.ToList();
+		double minLat = list.Min(item => item.Lat - item.Size / 2);
+		double maxLat = list.Max(item => item.Lat + item.Size / 2);
+		double minLon = list.Min(item => item.Lon - item.Size / 2);
+		double maxLon = list.Max(item => item.Lon + item.Size / 2);
+		var text = new System.Text.StringBuilder();
+		text.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+		text.AppendLine("<osm version=\"0.6\" generator=\"tests\">");
+		text.AppendLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+			$"  <bounds minlat=\"{minLat:R}\" minlon=\"{minLon:R}\" maxlat=\"{maxLat:R}\" maxlon=\"{maxLon:R}\"/>"));
+		long nodeId = 1;
+		for (int i = 0; i < list.Count; i++)
+		{
+			(double lat, double lon, double size, _) = list[i];
+			double half = size / 2;
+			for (int corner = 0; corner < 4; corner++)
+			{
+				double cornerLat = lat + ((corner == 2 || corner == 3) ? half : -half);
+				double cornerLon = lon + ((corner == 1 || corner == 2) ? half : -half);
+				text.AppendLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+					$"  <node id=\"{nodeId++}\" lat=\"{cornerLat:R}\" lon=\"{cornerLon:R}\"/>"));
+			}
+		}
+		for (int i = 0; i < list.Count; i++)
+		{
+			long first = i * 4 + 1;
+			text.AppendLine($"  <way id=\"{i + 1}\">");
+			text.AppendLine($"    <nd ref=\"{first}\"/><nd ref=\"{first + 1}\"/><nd ref=\"{first + 2}\"/><nd ref=\"{first + 3}\"/><nd ref=\"{first}\"/>");
+			text.AppendLine("    <tag k=\"building\" v=\"yes\"/>");
+			text.AppendLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+				$"    <tag k=\"height\" v=\"{list[i].Height}\"/>"));
+			text.AppendLine("  </way>");
+		}
+		text.AppendLine("</osm>");
+		return text.ToString();
+	}
+
 	/// <summary>Creates a rectangular building in local metres (X east, Z north) with its convex parts.</summary>
 	public static PlacedBuilding Building(
 		double minX,

@@ -41,7 +41,7 @@ public sealed class ConversionService : IConversionService
 			return new ConversionAnalysis(options, ConversionPreview.Empty(options.TargetProfile), issues, map.Map.Warnings, 0, new MapLayout(Array.Empty<PlacedBuilding>(), Array.Empty<string>(), 0));
 
 		progress?.Report(new ConversionProgress(ConversionPhase.Partitioning, "Projecting and partitioning buildings..."));
-		MapLayout layout = GetLayout(map, options.RotationDegrees, ct);
+		MapLayout layout = GetLayout(map, options, ct);
 		ct.ThrowIfCancellationRequested();
 
 		TargetProfile profile = options.TargetProfile;
@@ -109,7 +109,7 @@ public sealed class ConversionService : IConversionService
 			if (job.Format is ExportFormat.Map or ExportFormat.Vmf)
 			{
 				progress?.Report(new ConversionProgress(ConversionPhase.Partitioning, "Projecting and partitioning buildings..."));
-				MapLayout layout = GetLayout(map, job.Options.RotationDegrees, ct);
+				MapLayout layout = GetLayout(map, job.Options, ct);
 				layouts[i] = layout;
 				TargetProfile profile = job.Options.TargetProfile;
 				string label = job.Format == ExportFormat.Map
@@ -120,7 +120,7 @@ public sealed class ConversionService : IConversionService
 			else if (job.Format == ExportFormat.Obj)
 			{
 				progress?.Report(new ConversionProgress(ConversionPhase.Partitioning, "Projecting and partitioning buildings..."));
-				layouts[i] = GetLayout(map, job.Options.RotationDegrees, ct);
+				layouts[i] = GetLayout(map, job.Options, ct);
 			}
 
 			if (!request.OverwriteExisting && fullPath is not null && TargetExists(job.Format, fullPath))
@@ -229,20 +229,22 @@ public sealed class ConversionService : IConversionService
 		}
 	}
 
-	private static MapLayout GetLayout(LoadedMap map, double rotationDegrees, CancellationToken ct)
+	private static MapLayout GetLayout(LoadedMap map, MapOptions options, CancellationToken ct)
 	{
+		var key = new LayoutKey(options.RotationDegrees, options.Bounds);
 		lock (map.LayoutLock)
 		{
-			if (map.Layouts.TryGetValue(rotationDegrees, out MapLayout? cached))
+			if (map.Layouts.TryGetValue(key, out MapLayout? cached))
 				return cached;
 		}
 
 		ct.ThrowIfCancellationRequested();
-		var projection = new MapProjection(map.Map.Bounds.CenterLat, map.Map.Bounds.CenterLon, rotationDegrees);
-		MapLayout layout = MapLayout.Build(map.Map, projection);
+		GeoBounds origin = options.Bounds ?? map.Map.Bounds;
+		var projection = new MapProjection(origin.CenterLat, origin.CenterLon, options.RotationDegrees);
+		MapLayout layout = MapLayout.Build(map.Map, projection, options.Bounds);
 		lock (map.LayoutLock)
 		{
-			map.Layouts[rotationDegrees] = layout;
+			map.Layouts[key] = layout;
 		}
 		return layout;
 	}

@@ -8,6 +8,18 @@ public readonly record struct GeoBounds(double MinLat, double MaxLat, double Min
 	public double CenterLon => (MinLon + MaxLon) * 0.5;
 	public double HeightDegrees => MaxLat - MinLat;
 	public double WidthDegrees => MaxLon - MinLon;
+
+	public bool IsValid =>
+		double.IsFinite(MinLat) && double.IsFinite(MaxLat) && double.IsFinite(MinLon) && double.IsFinite(MaxLon)
+		&& MinLat >= -90 && MaxLat <= 90 && MinLon >= -180 && MaxLon <= 180
+		&& MinLat < MaxLat && MinLon < MaxLon;
+
+	/// <summary>True when the coordinate lies inside or on the boundary of this box.</summary>
+	public bool Contains(double lat, double lon) =>
+		lat >= MinLat && lat <= MaxLat && lon >= MinLon && lon <= MaxLon;
+
+	public bool Encloses(GeoBounds other) =>
+		other.MinLat >= MinLat && other.MaxLat <= MaxLat && other.MinLon >= MinLon && other.MaxLon <= MaxLon;
 }
 
 /// <summary>A building footprint in WGS84 coordinates with sanitised heights in metres.</summary>

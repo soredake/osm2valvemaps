@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+
 using Osm2ValveMaps.Core;
 
 namespace Osm2ValveMaps.Cli;
@@ -103,6 +105,38 @@ public static class Program
 		MapOptions mapOptions = options.Map.WithTarget(options.RequestedProfile ?? MapTarget.Hl1);
 		MapOptions vmfOptions = options.Map.WithTarget(options.RequestedProfile ?? MapTarget.Hl2);
 
+		CompileOptions compileOptions = new()
+		{
+			ToolsDirectory = options.ToolsDirectory,
+			GameDirectory = options.GameDirectory,
+			MapsDirectory = options.MapsDirectory,
+			RunVisibility = !options.NoVis,
+			RunLighting = !options.NoRad,
+		};
+
+		if (options.TileAuto)
+		{
+			MapTarget compileTarget = options.RequestedProfile ?? (options.ExportMap ? MapTarget.Hl1 : MapTarget.Hl2);
+			return TiledRunner.Run(
+				new TiledRunRequest(
+					options.InputPath,
+					loaded,
+					mapOptions,
+					vmfOptions,
+					options.ExportMap,
+					options.ExportVmf,
+					options.ExportObj,
+					options.LinkCampaign,
+					options.TileMaxFaces,
+					options.Compile,
+					compileTarget,
+					compileOptions),
+				service,
+				new CompilationService(),
+				stdout,
+				stderr);
+		}
+
 		ConversionAnalysis analysis = service.Analyze(loaded, mapOptions);
 
 		stdout.WriteLine($"version {map.Version}");
@@ -144,14 +178,6 @@ public static class Program
 				return 1;
 			}
 
-			CompileOptions compileOptions = new()
-			{
-				ToolsDirectory = options.ToolsDirectory,
-				GameDirectory = options.GameDirectory,
-				MapsDirectory = options.MapsDirectory,
-				RunVisibility = !options.NoVis,
-				RunLighting = !options.NoRad,
-			};
 			CompilePlanResult planResult = compilationService.Plan(options.Map.WithTarget(compileTarget), compileSourcePath, compileOptions);
 			if (planResult.Plan is null)
 			{
@@ -294,6 +320,47 @@ public static class Program
 					}
 					cli.RequestedProfile = profile;
 					break;
+				case "--bounds":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string boundsText, out error))
+						return false;
+					if (!TryParseBounds(boundsText, out GeoBounds bounds))
+					{
+						error = $"Invalid --bounds value '{boundsText}'. Expected minLat,minLon,maxLat,maxLon (south,west,north,east).";
+						return false;
+					}
+					cli.Map.Bounds = bounds;
+					break;
+				case "--tile":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string tileText, out error))
+						return false;
+					if (!string.Equals(tileText, "auto", StringComparison.OrdinalIgnoreCase))
+					{
+						error = $"Unsupported --tile mode '{tileText}'. Expected auto.";
+						return false;
+					}
+					cli.TileAuto = true;
+					break;
+				case "--tile-max-faces":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string tileFacesText, out error))
+						return false;
+					if (!int.TryParse(tileFacesText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int tileFaces) || tileFaces <= MapTilePlan.ShellFaceDefinitions)
+					{
+						error = $"Invalid --tile-max-faces value '{tileFacesText}'. Expected an integer greater than {MapTilePlan.ShellFaceDefinitions}.";
+						return false;
+					}
+					cli.TileMaxFaces = tileFaces;
+					cli.TileMaxFacesSpecified = true;
+					break;
+				case "--link":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string linkText, out error))
+						return false;
+					if (!string.Equals(linkText, "campaign", StringComparison.OrdinalIgnoreCase))
+					{
+						error = $"Unsupported --link mode '{linkText}'. Expected campaign.";
+						return false;
+					}
+					cli.LinkCampaign = true;
+					break;
 				case "--wad":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string wadText, out error))
 						return false;
@@ -376,8 +443,61 @@ public static class Program
 			return false;
 		}
 
+		if (cli.TileMaxFacesSpecified && !cli.TileAuto)
+		{
+			error = "--tile-max-faces requires --tile auto.";
+			return false;
+		}
+
+		if (cli.LinkCampaign)
+		{
+			if (!cli.TileAuto)
+			{
+				error = "--link campaign requires --tile auto.";
+				return false;
+			}
+
+			if (!cli.ExportMap)
+			{
+				error = "--link campaign requires -map output.";
+				return false;
+			}
+
+			MapTarget campaignTarget = cli.RequestedProfile ?? MapTarget.Hl1;
+			if (campaignTarget is not (MapTarget.Hl1 or MapTarget.Cs16 or MapTarget.Sven or MapTarget.Xash))
+			{
+				error = "--link campaign supports GoldSrc profiles only (hl1, cs16, sven, xash).";
+				return false;
+			}
+
+			if (Math.Abs(cli.Map.RotationDegrees) > 1e-9)
+			{
+				error = "--link campaign requires --rotation 0.";
+				return false;
+			}
+		}
+
 		options = cli;
 		return true;
+	}
+
+	private static bool TryParseBounds(string text, out GeoBounds bounds)
+	{
+		bounds = default;
+		string[] parts = text.Split(',', StringSplitOptions.TrimEntries);
+		if (parts.Length != 4)
+			return false;
+
+		if (!double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double minLat)
+			|| !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double minLon)
+			|| !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double maxLat)
+			|| !double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double maxLon))
+		{
+			return false;
+		}
+
+		bounds = new GeoBounds(minLat, maxLat, minLon, maxLon);
+		return bounds.IsValid;
 	}
 
 	private static void RejectInlineValue(string name, string? inlineValue, ref string? error)
@@ -428,6 +548,11 @@ public static class Program
 		writer.WriteLine("  --ceiling <name>     building underside texture/material override");
 		writer.WriteLine("  --ground <name>      ground slab texture/material override");
 		writer.WriteLine("  --sky <name>         sky/skybox texture or material override");
+		writer.WriteLine("  --bounds <box>       crop to minLat,minLon,maxLat,maxLon before projecting");
+		writer.WriteLine("  --tile auto          split the region into maps that fit --tile-max-faces");
+		writer.WriteLine("  --tile-max-faces N   per-tile estimated face budget including the shell (default 4000)");
+		writer.WriteLine("  --link campaign      connect adjacent tiles with trigger_changelevel and info_landmark");
+		writer.WriteLine("                       (requires --tile auto, -map, a GoldSrc profile, and --rotation 0)");
 		writer.WriteLine("  --compile            compile the exported map into a BSP with the target compiler");
 		writer.WriteLine("  --tools <dir>        compiler directory (SDHLT, Sven Co-op SDK compilers, or Source bin)");
 		writer.WriteLine("  --game-dir <dir>     game/mod directory (required for hl2; used for WADs/maps for GoldSrc)");
@@ -439,6 +564,9 @@ public static class Program
 		writer.WriteLine();
 		writer.WriteLine("Compiling uses the exported .map for GoldSrc profiles and the exported .vmf for hl2.");
 		writer.WriteLine("--tools and --game-dir are auto-detected from Steam libraries when omitted.");
+		writer.WriteLine();
+		writer.WriteLine("Tiling writes <input>_tile_NNN.map/.vmf/.obj plus <input>.tiles.json.");
+		writer.WriteLine("Campaign linking also adds paired trigger_changelevel and info_landmark entities.");
 		writer.WriteLine();
 		writer.WriteLine("Profiles:");
 		writer.WriteLine("  hl1   Half-Life          world ±4096    spawn info_player_start");
@@ -474,6 +602,10 @@ public static class Program
 		public string? GameDirectory { get; set; }
 		public string? MapsDirectory { get; set; }
 		public MapTarget? RequestedProfile { get; set; }
+		public bool TileAuto { get; set; }
+		public int TileMaxFaces { get; set; } = 4000;
+		public bool TileMaxFacesSpecified { get; set; }
+		public bool LinkCampaign { get; set; }
 		public MapOptions Map { get; } = new();
 	}
 }

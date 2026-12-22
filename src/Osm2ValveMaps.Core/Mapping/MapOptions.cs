@@ -162,8 +162,12 @@ public sealed class MapOptions
 	public double RotationDegrees { get; set; } = 0.0;
 	/// <summary>Destination profile. Defaults to HL2 because VMF is the default export format; the CLI applies format-aware defaults.</summary>
 	public MapTarget Target { get; set; } = MapTarget.Hl2;
+	/// <summary>Optional geographic crop. Buildings are assigned by footprint centroid.</summary>
+	public GeoBounds? Bounds { get; set; }
 	public string? Wad { get; set; }
 	public MaterialOverrides Materials { get; set; } = new();
+	/// <summary>Optional campaign transitions written by the GoldSrc MAP exporter.</summary>
+	public IReadOnlyList<CampaignGate>? CampaignGates { get; set; }
 
 	public double UnitsPerMeter => BaseUnitsPerMeter * Scale;
 	public TargetProfile TargetProfile => TargetProfile.From(Target);
@@ -171,12 +175,29 @@ public sealed class MapOptions
 	/// <summary>Returns a copy of these options that exports against another profile.</summary>
 	public MapOptions WithTarget(MapTarget target)
 	{
+		MapOptions copy = Clone();
+		copy.Target = target;
+		return copy;
+	}
+
+	/// <summary>Returns a copy of these options restricted to a geographic region.</summary>
+	public MapOptions WithBounds(GeoBounds? bounds)
+	{
+		MapOptions copy = Clone();
+		copy.Bounds = bounds;
+		return copy;
+	}
+
+	public MapOptions Clone()
+	{
 		return new MapOptions
 		{
 			Scale = Scale,
 			RotationDegrees = RotationDegrees,
-			Target = target,
+			Target = Target,
+			Bounds = Bounds,
 			Wad = Wad,
+			CampaignGates = CampaignGates,
 			Materials = new MaterialOverrides
 			{
 				Wall = Materials.Wall,
@@ -194,6 +215,8 @@ public sealed class MapOptions
 			throw new ArgumentOutOfRangeException(nameof(Scale), "Scale must be a finite number greater than zero.");
 		if (!double.IsFinite(RotationDegrees))
 			throw new ArgumentOutOfRangeException(nameof(RotationDegrees), "Rotation must be a finite number of degrees.");
+		if (Bounds is GeoBounds bounds && !bounds.IsValid)
+			throw new ArgumentException("Bounds must be a valid geographic box with minLat < maxLat and minLon < maxLon.");
 		if (Wad is not null && Wad.Any(c => c == '"' || c == '\r' || c == '\n'))
 			throw new ArgumentException("The WAD value must not contain quotes or line breaks.");
 	}

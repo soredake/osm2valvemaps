@@ -43,10 +43,12 @@ public sealed class LoadedMap
 	public string InputPath { get; }
 	public OsmMap Map { get; }
 
-	/// <summary>Projected layouts cached by rotation, since projection does not depend on scale, profile, or materials.</summary>
-	internal Dictionary<double, MapLayout> Layouts { get; } = new();
+	/// <summary>Projected layouts cached by rotation and region, since projection does not depend on scale, profile, or materials.</summary>
+	internal Dictionary<LayoutKey, MapLayout> Layouts { get; } = new();
 	internal object LayoutLock { get; } = new();
 }
+
+internal readonly record struct LayoutKey(double RotationDegrees, GeoBounds? Bounds);
 
 public sealed record ConversionJob(ExportFormat Format, MapOptions Options, string OutputPath);
 

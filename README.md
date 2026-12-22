@@ -57,6 +57,10 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `--profile <name>` | Target `hl1`, `cs16`, `sven`, `xash`, or `hl2`. Applies to every exported format. |
    | `--scale <factor>` | Multiply the default 30 Hammer units per metre (default `1.0`). |
    | `--rotation <degrees>` | Rotate the projected map counter-clockwise (default `0`). |
+   | `--bounds <minLat,minLon,maxLat,maxLon>` | Crop to a geographic box before projecting. |
+   | `--tile auto` | Split the region into a set of maps that each fit the face budget. |
+   | `--tile-max-faces <n>` | Per-tile estimated face budget including the shell (default `4000`). |
+   | `--link campaign` | Link adjacent tiles with `trigger_changelevel` / `info_landmark` (requires `--tile auto`, `-map`, a GoldSrc profile, and `--rotation 0`). |
    | `--wad <value>` | Value written to the `.map` worldspawn `"wad"` key. |
    | `--wall`, `--roof`, `--ceiling`, `--ground`, `--sky <name>` | Override a texture or material name. |
    | `--compile` | Compile the exported profile format to BSP. |
@@ -76,6 +80,8 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `hl2` | Half-Life 2 | ±16384 | `info_player_start` | Source VMF materials (`building_template/*`, `tools/toolsskybox`) |
 
    GoldSrc texture overrides are limited to 15 characters (the engine's WAD texture name limit). Coordinates are validated against the selected profile's world limit before any file is written; if the map is too large the error suggests a smaller `--scale`. Sven Co-op maps larger than ±4096 need `largemap_aware` in `liblist.gam`, and Xash3D FWGS maps larger than ±4096 need Big World support.
+
+   **Large areas:** when a single map hits compiler plane, vertex, or clipnode limits, add `--tile auto --link campaign`. The CLI writes `<input>_tile_NNN.map` (plus VMF/OBJ when selected) and `<input>.tiles.json`, which lists every tile's map name, geographic bounds, building count, estimated faces, and campaign links. Each tile is recentered on its own bounds, so a whole city can compile as a set of smaller maps. Campaign linking requires `-map`, a GoldSrc profile, and no rotation; it adds paired `trigger_changelevel` and `info_landmark` entities on shared tile edges. Start the game on one tile and walk across an edge to load its neighbor. `--tile-max-faces` is an estimate that includes the six shell boxes; a tile holding one unusually complex building can still exceed the budget and is reported as a warning.
 
 3. Open the generated `.vmf` in Hammer 4.x / Hammer++, the `.map` in VHE 3.x, J.A.C.K., or TrenchBroom, or the `.obj` in a 3D editor. The exporters add a sky/ground shell, a `light_environment`, and a player spawn; Counter-Strike `func_buyzone` entities are not generated yet. Only building footprints and heights are read from OSM (no multipolygon holes, roads, or terrain).
 4. Compile and run the map with your game's tools. The `.map` files use stock GoldSrc texture names when the `hl1`/`cs16`/`sven`/`xash` profile is selected; set `--wad halflife.wad` (or your WAD list) in the worldspawn if your compiler expects it. Sven Co-op's VIS stage is limited to half the logical processors available to the process, with at least one thread. Dense regions can still hit compiler plane, vertex, or collision-hull limits even when coordinates fit. Scale changes bounds and may change compiler splits, but does not remove source features; for complexity-limit failures, reduce the OSM area or building detail. See [engine limits](docs/ENGINE_LIMITS.md).

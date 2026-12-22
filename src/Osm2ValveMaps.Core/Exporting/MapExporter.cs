@@ -4,6 +4,7 @@ namespace Osm2ValveMaps.Core;
 public static class MapExporter
 {
 	private const string Skyname = "sky_day01_01";
+	private const string TriggerMaterial = "AAATRIGGER";
 	private const double SourcePlayerSpawnHeight = 1.0; // Source player origin is at the feet.
 	private const double GoldSrcPlayerSpawnHeight = 36.0; // GoldSrc player hull is centred on the origin.
 	private const double MaximumCoordinateGridUnits = 1.0;
@@ -26,6 +27,8 @@ public static class MapExporter
 		int brushCount = 0;
 		int planeDefinitions = 0;
 		int discardedDegenerateParts = 0;
+		int entityCount = 2;
+		int brushModel = 1;
 		using StreamWriter sw = ExportHelpers.CreateWriter(path);
 
 		sw.Write($"// Game: {profile.GameTitle}\n");
@@ -109,7 +112,36 @@ public static class MapExporter
 		sw.Write("\"angles\" \"0 0 0\"\n");
 		sw.Write("}\n");
 
-		return new MapExportResult(brushCount, 2, planeDefinitions, discardedDegenerateParts);
+		if (options.CampaignGates is { Count: > 0 } gates)
+		{
+			if (profile.Family != EngineFamily.GoldSrc)
+				throw new ArgumentException("Campaign transitions are only supported for GoldSrc profiles.", nameof(options));
+			if (Math.Abs(options.RotationDegrees) > 1e-9)
+				throw new ArgumentException("Campaign transitions require rotation 0.", nameof(options));
+
+			foreach (CampaignGate gate in gates)
+			{
+				sw.Write("\n{\n");
+				sw.Write("\"classname\" \"trigger_changelevel\"\n");
+				sw.Write($"\"model\" \"*{brushModel++}\"\n");
+				sw.Write($"\"map\" \"{gate.TargetMap}\"\n");
+				sw.Write($"\"landmark\" \"{gate.LandmarkName}\"\n");
+				WriteBoxSolid(sw, gate.TriggerMin, gate.TriggerMax, TriggerMaterial, leadingNewline: false);
+				brushCount++;
+				planeDefinitions += 6;
+				sw.Write("}\n");
+				entityCount++;
+
+				sw.Write("\n{\n");
+				sw.Write("\"classname\" \"info_landmark\"\n");
+				sw.Write($"\"targetname\" \"{gate.LandmarkName}\"\n");
+				sw.Write($"\"origin\" \"{gate.LandmarkOrigin}\"\n");
+				sw.Write("}\n");
+				entityCount++;
+			}
+		}
+
+		return new MapExportResult(brushCount, entityCount, planeDefinitions, discardedDegenerateParts);
 	}
 
 	private static List<Polygon> PrepareGoldSrcParts(Polygon part, double unitsPerMeter)
@@ -201,9 +233,12 @@ public static class MapExporter
 	}
 
 	/// <summary>Writes an axis-aligned box as a six-sided GoldSrc brush using the established outward plane ordering.</summary>
-	private static void WriteBoxSolid(StreamWriter sw, Vec3 bbmin, Vec3 bbmax, string material)
+	private static void WriteBoxSolid(StreamWriter sw, Vec3 bbmin, Vec3 bbmax, string material, bool leadingNewline = true)
 	{
-		sw.Write("\n{\n");
+		if (leadingNewline)
+			sw.Write("\n{\n");
+		else
+			sw.Write("{\n");
 		WriteBoxFace(sw, new Vec3(bbmin.X, bbmax.Y, bbmax.Z), bbmax, new Vec3(bbmax.X, bbmin.Y, bbmax.Z), new Vec3(0, -1, 0), material);
 		WriteBoxFace(sw, new Vec3(bbmin.X, bbmax.Y, bbmax.Z), new Vec3(bbmin.X, bbmin.Y, bbmax.Z), bbmin, new Vec3(0, 0, -1), material);
 		WriteBoxFace(sw, new Vec3(bbmax.X, bbmax.Y, bbmin.Z), new Vec3(bbmax.X, bbmin.Y, bbmin.Z), new Vec3(bbmax.X, bbmin.Y, bbmax.Z), new Vec3(0, 0, -1), material);

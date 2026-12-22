@@ -61,14 +61,23 @@ public sealed class MapLayout
 	public double MaxHeight { get; }
 	public bool IsEmpty => Buildings.Count == 0;
 
-	public static MapLayout Build(OsmMap map, MapProjection projection)
+	public static MapLayout Build(OsmMap map, MapProjection projection, GeoBounds? regionBounds = null)
 	{
+		ArgumentNullException.ThrowIfNull(map);
+		ArgumentNullException.ThrowIfNull(projection);
 		var placed = new List<PlacedBuilding>();
 		var warnings = new List<string>();
 		int skipped = 0;
 
 		foreach (OsmBuilding building in map.Buildings)
 		{
+			if (regionBounds is GeoBounds region)
+			{
+				(double lat, double lon) = RegionGeometry.GetCentroid(map, building);
+				if (!region.Contains(lat, lon))
+					continue;
+			}
+
 			var projected = new List<Vec3>(building.NodeIds.Length);
 			foreach (long nodeId in building.NodeIds)
 			{
