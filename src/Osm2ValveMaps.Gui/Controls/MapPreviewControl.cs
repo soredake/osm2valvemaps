@@ -37,6 +37,8 @@ public sealed class MapPreviewControl : Control
 		Brush(242, 193, 78),
 		Brush(240, 138, 75)
 	];
+	private static readonly IBrush RoadBrush = Brush(180, 180, 180);
+	private static readonly IBrush VegetationBrush = Brush(60, 140, 60);
 
 	public static readonly StyledProperty<ConversionPreview?> PreviewProperty =
 		AvaloniaProperty.Register<MapPreviewControl, ConversionPreview?>(nameof(Preview));
@@ -122,6 +124,8 @@ public sealed class MapPreviewControl : Control
 		DrawGrid(context, size, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY);
 		DrawWorldLimit(context, preview, size);
 		DrawShell(context, preview.Shell, size);
+		DrawRoads(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawVegetation(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
 		DrawBuildings(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
 		DrawMarkers(context, preview.Shell, size);
 		DrawScaleBar(context, preview, size);
@@ -285,6 +289,87 @@ public sealed class MapPreviewControl : Control
 		_ = visibleParts;
 	}
 
+	private void DrawRoads(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.Roads.Count == 0)
+			return;
+		var geometry = new StreamGeometry();
+		using (StreamGeometryContext partContext = geometry.Open())
+		{
+			foreach (PreviewRoad road in preview.Roads)
+			{
+				if (road.Centerline.Count < 2)
+					continue;
+				// Quick bounds check using the first and last point
+				PreviewPoint first = road.Centerline[0];
+				PreviewPoint last = road.Centerline[road.Centerline.Count - 1];
+				if (first.X < visibleMinX && last.X < visibleMinX) continue;
+				if (first.X > visibleMaxX && last.X > visibleMaxX) continue;
+				if (first.Y < visibleMinY && last.Y < visibleMinY) continue;
+				if (first.Y > visibleMaxY && last.Y > visibleMaxY) continue;
+				
+				Point screenFirst = WorldToScreen(first.X, first.Y, size);
+				partContext.BeginFigure(screenFirst, false);
+				for (int i = 1; i < road.Centerline.Count; i++)
+				{
+					Point screenPoint = WorldToScreen(road.Centerline[i].X, road.Centerline[i].Y, size);
+					partContext.LineTo(screenPoint);
+				}
+				partContext.EndFigure(false);
+			}
+		}
+		// Draw roads as lines with width based on road width
+		// For simplicity, use a fixed pen width; could be enhanced to use variable width
+		var roadPen = new Pen(RoadBrush, 1.5);
+		context.DrawGeometry(null, roadPen, geometry);
+	}
+	private void DrawVegetation(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.Vegetation.Count == 0)
+			return;
+		foreach (PreviewVegetation veg in preview.Vegetation)
+		{
+			if (veg.Footprint is IReadOnlyList<PreviewPoint> footprint && footprint.Count >= 3)
+			{
+				// Draw vegetation as a filled polygon
+				if (!PartIntersects(footprint, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY))
+					continue;
+				var geometry = new StreamGeometry();
+				using (StreamGeometryContext partContext = geometry.Open())
+				{
+					Point first = WorldToScreen(footprint[0].X, footprint[0].Y, size);
+					partContext.BeginFigure(first, true);
+					for (int i = 1; i < footprint.Count; i++)
+						partContext.LineTo(WorldToScreen(footprint[i].X, footprint[i].Y, size));
+					partContext.EndFigure(true);
+				}
+				context.DrawGeometry(VegetationBrush, null, geometry);
+			}
+			else
+			{
+				// Draw single tree as a small circle
+				if (veg.Position.X < visibleMinX || veg.Position.X > visibleMaxX ||
+					veg.Position.Y < visibleMinY || veg.Position.Y > visibleMaxY)
+					continue;
+				Point center = WorldToScreen(veg.Position.X, veg.Position.Y, size);
+				context.DrawEllipse(VegetationBrush, null, center, 2, 2);
+			}
+		}
+	}
 	private int HeightBucket(double topUnits)
 	{
 		if (_maxTopUnits <= _minTopUnits)

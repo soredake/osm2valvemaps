@@ -446,6 +446,9 @@
                         <TextBlock Text="■ Building" Foreground="#38A3C9" FontSize="12" />
                         <TextBlock Text="■ Outer shell" Foreground="#4A90D9" FontSize="12" />
                         <TextBlock Text="■ Clear area" Foreground="#7F9EB5" FontSize="12" />
+                        <TextBlock Text="— Road" Foreground="#B4B4B4" FontSize="12" />
+                        <TextBlock Text="■ Forest" Foreground="#3C8C3C" FontSize="12" />
+                        <TextBlock Text="● Tree" Foreground="#3C8C3C" FontSize="12" />
                         <TextBlock Text="● Spawn" Foreground="#4ADE80" FontSize="12" />
                         <TextBlock Text="● Light" Foreground="#FACC15" FontSize="12" />
                         <TextBlock Text="Drag to pan · Wheel to zoom · Double-click to fit" Foreground="{StaticResource MutedBrush}" FontSize="12" />
