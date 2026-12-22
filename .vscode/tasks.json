@@ -1,0 +1,69 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build: GUI (Release)",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "build",
+                "Osm2ValveMaps.sln",
+                "--configuration",
+                "Release"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": "$msCompile",
+            "detail": "Build the entire solution in Release configuration"
+        },
+        {
+            "label": "Publish: GUI (Release, win-x64)",
+            "type": "shell",
+            "command": "pwsh",
+            "args": [
+                "-File",
+                "scripts/build-gui.ps1",
+                "-Configuration",
+                "Release",
+                "-Runtime",
+                "win-x64"
+            ],
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "detail": "Publish the GUI as a self-contained Windows x64 executable"
+        },
+        {
+            "label": "Publish: GUI (Debug, win-x64)",
+            "type": "shell",
+            "command": "pwsh",
+            "args": [
+                "-File",
+                "scripts/build-gui.ps1",
+                "-Configuration",
+                "Debug",
+                "-Runtime",
+                "win-x64"
+            ],
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "detail": "Publish the GUI as a self-contained Windows x64 executable (Debug)"
+        },
+        {
+            "label": "Test: All",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "test",
+                "Osm2ValveMaps.sln",
+                "--configuration",
+                "Release",
+                "--no-build"
+            ],
+            "group": "test",
+            "problemMatcher": "$msCompile",
+            "detail": "Run all tests in Release configuration"
+        }
+    ]
+}

@@ -1,0 +1,27 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Launch GUI (Release)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build: GUI (Release)",
+            "program": "${workspaceFolder}/bin/Release/net10.0/win-x64/publish/osm2valvemaps-gui.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "stopAtEntry": false,
+            "console": "internalConsole"
+        },
+        {
+            "name": "Launch GUI (Debug)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build: GUI (Release)",
+            "program": "${workspaceFolder}/src/Osm2ValveMaps.Gui/bin/Release/net10.0/win-x64/osm2valvemaps-gui.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Osm2ValveMaps.Gui",
+            "stopAtEntry": false,
+            "console": "internalConsole"
+        }
+    ]
+}
