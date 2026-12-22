@@ -135,6 +135,17 @@ public static class VmfExporter
 		sw.Write("\t}\n");
 	}
 
+	private static void WriteFace(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, string material, Vec3 uaxis, Vec3 vaxis)
+	{
+		sw.Write("\tside\n\t{\n");
+		sw.Write($"\t\t\"plane\" \"({v1}) ({v2}) ({v3})\"\n");
+		sw.Write($"\t\t\"material\" \"{material}\"\n");
+		sw.Write($"\t\t\"uaxis\" \"[{Vec3.Format(uaxis.X)} {Vec3.Format(uaxis.Y)} {Vec3.Format(uaxis.Z)} 0] 0.25\"\n");
+		sw.Write($"\t\t\"vaxis\" \"[{Vec3.Format(vaxis.X)} {Vec3.Format(vaxis.Y)} {Vec3.Format(vaxis.Z)} 0] 0.25\"\n");
+		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
+		sw.Write("\t}\n");
+	}
+
 	private static void WriteEntity(StreamWriter sw, long id, IEnumerable<(string Key, string Value)> keys)
 	{
 		sw.Write("entity\n{\n");
@@ -232,28 +243,26 @@ public static class VmfExporter
 		double unitsPerMeter,
 		ref int solidCount)
 	{
-		double top = topHeight * unitsPerMeter;
-		double bottom = bottomHeight * unitsPerMeter;
 		sw.Write("solid\n{\n");
 		sw.Write($"\t\"id\" \"{solidId}\"\n");
 
-		// Top plane
-		sw.Write("\tside\n\t{\n");
-		sw.Write($"\t\t\"plane\" \"({new Vec3(0, 50, top)}) ({new Vec3(50, 50, top)}) ({new Vec3(50, 0, top)})\"\n");
-		sw.Write($"\t\t\"material\" \"{topMaterial}\"\n");
-		sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
-		sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
-		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
-		sw.Write("\t}\n");
+		// Top face - triangulate from vertex 0
+		for (int i = 1; i < polygon.Count - 1; i++)
+		{
+			Vec3 top0 = ExportHelpers.ToMapCoordinates(polygon.At(0), topHeight, unitsPerMeter);
+			Vec3 top1 = ExportHelpers.ToMapCoordinates(polygon.At(i), topHeight, unitsPerMeter);
+			Vec3 top2 = ExportHelpers.ToMapCoordinates(polygon.At(i + 1), topHeight, unitsPerMeter);
+			WriteFace(sw, top0, top1, top2, topMaterial, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		}
 
-		// Bottom plane
-		sw.Write("\tside\n\t{\n");
-		sw.Write($"\t\t\"plane\" \"({new Vec3(0, 0, bottom)}) ({new Vec3(50, 0, bottom)}) ({new Vec3(50, 50, bottom)})\"\n");
-		sw.Write($"\t\t\"material\" \"{bottomMaterial}\"\n");
-		sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
-		sw.Write("\t\t\"vaxis\" \"[0 1 0 0] 0.25\"\n");
-		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
-		sw.Write("\t}\n");
+		// Bottom face - triangulate from vertex 0 (reversed winding for correct normal)
+		for (int i = 1; i < polygon.Count - 1; i++)
+		{
+			Vec3 bottom0 = ExportHelpers.ToMapCoordinates(polygon.At(i + 1), bottomHeight, unitsPerMeter);
+			Vec3 bottom1 = ExportHelpers.ToMapCoordinates(polygon.At(i), bottomHeight, unitsPerMeter);
+			Vec3 bottom2 = ExportHelpers.ToMapCoordinates(polygon.At(0), bottomHeight, unitsPerMeter);
+			WriteFace(sw, bottom0, bottom1, bottom2, bottomMaterial, new Vec3(1, 0, 0), new Vec3(0, 1, 0));
+		}
 
 		// Side faces
 		for (int i = 0; i < polygon.Count; i++)
