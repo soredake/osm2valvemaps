@@ -395,7 +395,7 @@
                                                                Foreground="{Binding SeverityBrush}"
                                                                FontSize="11"
                                                                FontWeight="Bold" />
-                                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12" />
+                                                    <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12" />
                                                     <Button Content="{Binding SuggestedScaleLabel}"
                                                             Command="{Binding ApplySuggestedScaleCommand}"
                                                             IsVisible="{Binding HasSuggestedScale}"
