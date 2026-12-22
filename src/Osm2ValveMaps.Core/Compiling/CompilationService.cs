@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -225,8 +226,18 @@ public sealed class CompilationService : ICompilationService
 				arguments.Add(stagedMapFileName);
 				break;
 			case CompileStage.Bsp:
-			case CompileStage.Vis:
 			case CompileStage.Rad:
+				arguments.Add(mapBase);
+				break;
+			case CompileStage.Vis:
+				if (plan.Target == MapTarget.Sven)
+				{
+					// Keep Sven's CPU-heavy VIS stage from consuming every available logical processor.
+					int threadLimit = Math.Max(1, Environment.ProcessorCount / 2);
+					arguments.Add("-threads");
+					arguments.Add(threadLimit.ToString(CultureInfo.InvariantCulture));
+				}
+
 				arguments.Add(mapBase);
 				break;
 			case CompileStage.Vbsp:

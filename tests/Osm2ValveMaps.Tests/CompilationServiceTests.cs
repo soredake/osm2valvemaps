@@ -64,6 +64,42 @@ public sealed class CompilationServiceTests
 		Assert.Contains("Reduce the geographic area or simplify building footprints", issue.Message);
 	}
 
+	[Fact]
+	public void Compile_LimitsSvenVisibilityToHalfAvailableProcessors()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		CompilationPlan plan = new(
+			MapTarget.Sven,
+			ExportFormat.Map,
+			mapPath,
+			temp.File("maps/city.bsp"),
+			[
+				new CompileTool(CompileStage.Csg, "CSG", "fake-csg.exe"),
+				new CompileTool(CompileStage.Bsp, "BSP", "fake-bsp.exe"),
+				new CompileTool(CompileStage.Vis, "VIS", "fake-vis.exe"),
+				new CompileTool(CompileStage.Rad, "RAD", "fake-rad.exe")
+			],
+			[],
+			[],
+			null,
+			"Sven Co-op SDK",
+			RunVisibility: true,
+			RunLighting: true);
+		var runner = new CapturingProcessRunner("fake-rad.exe");
+
+		CompilationResult result = new CompilationService(runner).Compile(plan);
+
+		Assert.False(result.Succeeded);
+		IReadOnlyList<string> visArguments = Assert.Single(runner.Calls, call => call.Executable == "fake-vis.exe").Arguments;
+		Assert.Equal(
+			["-threads", Math.Max(1, Environment.ProcessorCount / 2).ToString(System.Globalization.CultureInfo.InvariantCulture), "city"],
+			visArguments);
+		Assert.DoesNotContain(runner.Calls.Single(call => call.Executable == "fake-csg.exe").Arguments, argument => argument == "-threads");
+		Assert.DoesNotContain(runner.Calls.Single(call => call.Executable == "fake-bsp.exe").Arguments, argument => argument == "-threads");
+		Assert.DoesNotContain(runner.Calls.Single(call => call.Executable == "fake-rad.exe").Arguments, argument => argument == "-threads");
+	}
+
 	private static string CreateMap(TempDirectory temp)
 	{
 		string mapPath = temp.File("city.map");
@@ -110,6 +146,28 @@ public sealed class CompilationServiceTests
 				: CompileStage.Bsp;
 			return currentStage == failureStage
 				? new ProcessRunResult(1, output, Started: true)
+				: new ProcessRunResult(0, "ok", Started: true);
+		}
+	}
+
+	private sealed record ProcessInvocation(string Executable, IReadOnlyList<string> Arguments);
+
+	private sealed class CapturingProcessRunner(string failExecutable) : IProcessRunner
+	{
+		public List<ProcessInvocation> Calls { get; } = [];
+
+		public ProcessRunResult Run(string executablePath, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+		{
+			Calls.Add(new ProcessInvocation(executablePath, arguments.ToArray()));
+			string executableName = Path.GetFileName(executablePath);
+			if (string.Equals(executableName, "fake-bsp.exe", StringComparison.OrdinalIgnoreCase))
+			{
+				File.WriteAllBytes(Path.Combine(workingDirectory, "city.bsp"), []);
+			}
+
+			bool shouldFail = string.Equals(executableName, failExecutable, StringComparison.OrdinalIgnoreCase);
+			return shouldFail
+				? new ProcessRunResult(1, "intentional test stop", Started: true)
 				: new ProcessRunResult(0, "ok", Started: true);
 		}
 	}
