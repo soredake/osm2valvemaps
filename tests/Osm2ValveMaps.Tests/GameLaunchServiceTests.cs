@@ -6,10 +6,10 @@ namespace Osm2ValveMaps.Tests;
 public sealed class GameLaunchServiceTests
 {
 	[Theory]
-	[InlineData(MapTarget.Hl1, "Half-Life/hl.exe", "-steam", "+map", "testmap")]
-	[InlineData(MapTarget.Cs16, "Half-Life/hl.exe", "-steam", "-game", "cstrike", "+map", "testmap")]
-	[InlineData(MapTarget.Sven, "Sven Co-op/svencoop.exe", "+map", "testmap")]
-	[InlineData(MapTarget.Hl2, "Half-Life 2/hl2.exe", "-steam", "-game", "hl2", "+map", "testmap")]
+	[InlineData(MapTarget.Hl1, "Half-Life/hl.exe", "-steam", "-console", "+sv_cheats 1", "+map", "testmap")]
+	[InlineData(MapTarget.Cs16, "Half-Life/hl.exe", "-steam", "-game", "cstrike", "-console", "+sv_cheats 1", "+map", "testmap")]
+	[InlineData(MapTarget.Sven, "Sven Co-op/svencoop.exe", "-console", "+sv_cheats 1", "+map", "testmap")]
+	[InlineData(MapTarget.Hl2, "Half-Life 2/hl2.exe", "-steam", "-game", "hl2", "-console", "+sv_cheats 1", "+map", "testmap")]
 	public void Resolve_UsesSteamProfileExecutableAndMapArguments(MapTarget target, string relativeExecutable, params string[] expectedArguments)
 	{
 		using var temp = new TempDirectory();
@@ -55,7 +55,7 @@ public sealed class GameLaunchServiceTests
 
 		Assert.Equal(executable, plan.ExecutablePath);
 		Assert.Equal(xashRoot, plan.WorkingDirectory);
-		Assert.Equal(new[] { "-game", "valve", "+map", "compiled" }, plan.Arguments);
+		Assert.Equal(new[] { "-game", "valve", "-console", "+sv_cheats 1", "+map", "compiled" }, plan.Arguments);
 	}
 
 	[Fact]
@@ -123,6 +123,6 @@ public sealed class GameLaunchServiceTests
 		GameLaunchPlan plan = GameLaunchService.Resolve(MapTarget.Cs16, bsp, common, executable);
 
 		Assert.Equal(executable, plan.ExecutablePath);
-		Assert.Equal(new[] { "-steam", "-game", "cstrike", "+map", "map" }, plan.Arguments);
+		Assert.Equal(new[] { "-steam", "-game", "cstrike", "-console", "+sv_cheats 1", "+map", "map" }, plan.Arguments);
 	}
 }

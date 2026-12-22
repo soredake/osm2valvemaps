@@ -63,7 +63,7 @@ public class CliTests
 		AssertCliError(TestHelpers.RunCli(osm, "--threads", "0"), "Invalid --threads value '0'. Expected an integer greater than zero.");
 		AssertCliError(TestHelpers.RunCli(osm, "--threads", "-2"), "Invalid --threads value '-2'. Expected an integer greater than zero.");
 		AssertCliError(TestHelpers.RunCli(osm, "--threads"), "Option --threads requires a value.");
-		AssertCliError(TestHelpers.RunCli(osm, "--threads", "2"), "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad, --threads) require --compile.");
+		AssertCliError(TestHelpers.RunCli(osm, "--threads", "2"), "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad, --threads, --only-ents, --incremental-rad) require --compile.");
 		AssertCliError(TestHelpers.RunCli(osm, "other.osm"), "Unexpected argument: other.osm");
 	}
 

@@ -56,6 +56,12 @@ public sealed record CompileOptions
 
 	/// <summary>Enable verbose compiler diagnostics (GoldSrc: -verbose).</summary>
 	public bool Verbose { get; init; } = false;
+
+	/// <summary>Run CSG in entity-only mode (-onlyents) to update entities without rebuilding geometry. Default false.</summary>
+	public bool OnlyEntities { get; init; } = false;
+
+	/// <summary>Run RAD in incremental mode (-incremental) to reuse lighting calculations between compiles. Default false.</summary>
+	public bool IncrementalRad { get; init; } = false;
 }
 
 /// <summary>One resolved compiler executable.</summary>
@@ -82,7 +88,9 @@ public sealed record CompilationPlan(
 	bool LowMemoryRad = false,
 	int TexDataKb = 0,
 	int LightDataKb = 0,
-	bool Verbose = false)
+	bool Verbose = false,
+	bool OnlyEntities = false,
+	bool IncrementalRad = false)
 {
 	public TargetProfile Profile => TargetProfile.From(Target);
 	public EngineFamily Family => Profile.Family;

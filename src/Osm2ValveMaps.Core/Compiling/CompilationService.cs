@@ -65,6 +65,13 @@ public sealed class CompilationService : ICompilationService
 
 			int mapPlaneDefinitions = sourceFamily ? 0 : CountMapPlaneDefinitions(stagedSource);
 			string stagedBsp = Path.Combine(stagingDirectory, stem + ".bsp");
+			
+			// For incremental/entity-only modes, copy existing destination BSP to staging directory
+			if ((plan.OnlyEntities || plan.IncrementalRad) && File.Exists(plan.OutputBspPath))
+			{
+				File.Copy(plan.OutputBspPath, stagedBsp, overwrite: true);
+			}
+
 			Dictionary<CompileStage, string> toolPaths = plan.Tools.ToDictionary(tool => tool.Stage, tool => tool.ExecutablePath);
 			List<PlannedStage> plannedStages = BuildStageList(plan);
 			int enabledCount = plannedStages.Count(stage => !stage.Skipped);
@@ -193,6 +200,19 @@ public sealed class CompilationService : ICompilationService
 			];
 		}
 
+		// GoldSrc: CSG → BSP → VIS → RAD
+		// If OnlyEntities is true, only run CSG with -onlyents (updates entities in existing BSP)
+		if (plan.OnlyEntities)
+		{
+			return
+			[
+				new PlannedStage(CompileStage.Csg, "CSG", false),
+				new PlannedStage(CompileStage.Bsp, "BSP", true),
+				new PlannedStage(CompileStage.Vis, "VIS", true),
+				new PlannedStage(CompileStage.Rad, "RAD", true),
+			];
+		}
+
 		return
 		[
 			new PlannedStage(CompileStage.Csg, "CSG", false),
@@ -225,10 +245,17 @@ public sealed class CompilationService : ICompilationService
 			arguments.Add("-verbose");
 		}
 
+		// Check if destination BSP already exists for incremental/entity-only modes
+		bool destinationBspExists = File.Exists(plan.OutputBspPath);
+
 		switch (stage)
 		{
 			case CompileStage.Csg:
 				arguments.Add("-nowadtextures");
+				if (plan.OnlyEntities && destinationBspExists)
+				{
+					arguments.Add("-onlyents");
+				}
 				if (plan.Target == MapTarget.Xash && IsSdhltExecutable(executable))
 				{
 					arguments.Add("-worldextent");
@@ -273,6 +300,10 @@ public sealed class CompilationService : ICompilationService
 				{
 					arguments.Add("-vismatrix");
 					arguments.Add("sparse");
+				}
+				if (plan.IncrementalRad && destinationBspExists)
+				{
+					arguments.Add("-incremental");
 				}
 				if (plan.TexDataKb > 0)
 				{

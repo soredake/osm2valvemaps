@@ -342,6 +342,14 @@
                                     <TextBox Text="{Binding LightDataKbText, Mode=TwoWay}"
                                              PlaceholderText="Default" />
                                 </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Entity-only CSG pass (GoldSrc: -onlyents)" FontSize="12" />
+                                    <CheckBox Content="Update entities without rebuilding geometry" IsChecked="{Binding OnlyEntities, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Incremental RAD (GoldSrc: -incremental)" FontSize="12" />
+                                    <CheckBox Content="Reuse lighting calculations between compiles" IsChecked="{Binding IncrementalRad, Mode=TwoWay}" />
+                                </StackPanel>
                                 <TextBlock Text="Leave paths empty to auto-detect from Steam. The BSP is placed in the BSP output directory, the game's maps folder, or beside the exported file."
                                            FontSize="11"
                                            Foreground="{StaticResource MutedBrush}"

@@ -121,6 +121,8 @@ public static class Program
 			TexDataKb = options.TexDataKb,
 			LightDataKb = options.LightDataKb,
 			Verbose = options.Verbose,
+			OnlyEntities = options.OnlyEntities,
+			IncrementalRad = options.IncrementalRad,
 		};
 
 		if (options.TileAuto)
@@ -505,6 +507,16 @@ public static class Program
 					}
 					cli.LightDataKb = lightData;
 					break;
+				case "--only-ents":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.OnlyEntities = true;
+					break;
+				case "--incremental-rad":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.IncrementalRad = true;
+					break;
 				case "--verbose":
 				case "-verbose":
 					RejectInlineValue(lowered, inlineValue, ref error);
@@ -552,9 +564,9 @@ public static class Program
 			}
 		}
 
-		if (!cli.Compile && (cli.NoVis || cli.NoRad || cli.ThreadsSpecified || cli.ToolsDirectory is not null || cli.GameDirectory is not null || cli.MapsDirectory is not null))
+		if (!cli.Compile && (cli.NoVis || cli.NoRad || cli.ThreadsSpecified || cli.ToolsDirectory is not null || cli.GameDirectory is not null || cli.MapsDirectory is not null || cli.OnlyEntities || cli.IncrementalRad))
 		{
-			error = "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad, --threads) require --compile.";
+			error = "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad, --threads, --only-ents, --incremental-rad) require --compile.";
 			return false;
 		}
 
@@ -687,6 +699,8 @@ public static class Program
 		writer.WriteLine("  --texdata <kb>       texture memory limit in KB (GoldSrc: -texdata)");
 		writer.WriteLine("  --lightdata <kb>     lighting memory limit in KB (GoldSrc RAD: -lightdata)");
 		writer.WriteLine("  --verbose            print verbose diagnostics and pass -verbose to GoldSrc compiler stages");
+		writer.WriteLine("  --only-ents          entity-only CSG pass (-onlyents) to update entities without rebuilding geometry");
+		writer.WriteLine("  --incremental-rad    incremental RAD (-incremental) to reuse lighting between compiles");
 		writer.WriteLine("  -h, --help           show this help");
 		writer.WriteLine("  --version            print the program version");
 		writer.WriteLine();
@@ -761,5 +775,7 @@ public static class Program
 		public int TexDataKb { get; set; }
 		public int LightDataKb { get; set; }
 		public bool Verbose { get; set; }
+		public bool OnlyEntities { get; set; }
+		public bool IncrementalRad { get; set; }
 	}
 }

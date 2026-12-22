@@ -31,7 +31,10 @@ internal sealed class FakeCompilationService : ICompilationService
 			options.VisMaxDistance,
 			options.LowMemoryRad,
 			options.TexDataKb,
-			options.LightDataKb);
+			options.LightDataKb,
+			options.Verbose,
+			options.OnlyEntities,
+			options.IncrementalRad);
 		LastPlan = plan;
 		return new CompilePlanResult(plan, []);
 	}

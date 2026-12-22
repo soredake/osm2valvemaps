@@ -146,6 +146,12 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial string LightDataKbText { get; set; } = string.Empty;
 
 	[ObservableProperty]
+	public partial bool OnlyEntities { get; set; }
+
+	[ObservableProperty]
+	public partial bool IncrementalRad { get; set; }
+
+	[ObservableProperty]
 	public partial string OutputDirectory { get; set; } = string.Empty;
 
 	[ObservableProperty]
@@ -281,6 +287,8 @@ public partial class MainWindowViewModel : ObservableObject
 			LowMemoryRad = _settings.LowMemoryRad;
 			TexDataKbText = _settings.TexDataKbText ?? string.Empty;
 			LightDataKbText = _settings.LightDataKbText ?? string.Empty;
+			OnlyEntities = _settings.OnlyEntities;
+			IncrementalRad = _settings.IncrementalRad;
 			SelectedProfile = AllProfiles.FirstOrDefault(option => option.Target == _settings.Profile) ?? AllProfiles[0];
 			normalized = NormalizeFormatsForProfile(preferPrimary: false);
 			if (LinkCampaign && (!TileEnabled || !SupportsMap))
@@ -467,6 +475,8 @@ public partial class MainWindowViewModel : ObservableObject
 	partial void OnLowMemoryRadChanged(bool value) => OnCompileSettingChanged();
 	partial void OnTexDataKbTextChanged(string value) => OnCompileSettingChanged();
 	partial void OnLightDataKbTextChanged(string value) => OnCompileSettingChanged();
+	partial void OnOnlyEntitiesChanged(bool value) => OnCompileSettingChanged();
+	partial void OnIncrementalRadChanged(bool value) => OnCompileSettingChanged();
 
 	private void OnCompileSettingChanged()
 	{
@@ -548,6 +558,8 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.LowMemoryRad = LowMemoryRad;
 		_settings.TexDataKbText = TexDataKbText ?? string.Empty;
 		_settings.LightDataKbText = LightDataKbText ?? string.Empty;
+		_settings.OnlyEntities = OnlyEntities;
+		_settings.IncrementalRad = IncrementalRad;
 		_settingsStore.Save(_settings);
 	}
 
@@ -991,7 +1003,9 @@ public partial class MainWindowViewModel : ObservableObject
 			VisMaxDistance = visMaxDistance,
 			LowMemoryRad = LowMemoryRad,
 			TexDataKb = texDataKb,
-			LightDataKb = lightDataKb
+			LightDataKb = lightDataKb,
+			OnlyEntities = OnlyEntities,
+			IncrementalRad = IncrementalRad
 		};
 		var compilePlans = new List<CompilationPlan>();
 		if (CompileAfterExport)

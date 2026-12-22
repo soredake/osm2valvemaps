@@ -49,6 +49,8 @@ public sealed class AppSettings
 	public bool LowMemoryRad { get; set; }
 	public string TexDataKbText { get; set; } = string.Empty;
 	public string LightDataKbText { get; set; } = string.Empty;
+	public bool OnlyEntities { get; set; }
+	public bool IncrementalRad { get; set; }
 
 	/// <summary>null = ask every time, true = always overwrite, false = never overwrite.</summary>
 	public bool? RememberOverwrite { get; set; }

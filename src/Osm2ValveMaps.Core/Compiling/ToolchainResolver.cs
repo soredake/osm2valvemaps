@@ -258,7 +258,9 @@ internal static class ToolchainResolver
 				options.LowMemoryRad,
 				options.TexDataKb,
 				options.LightDataKb,
-				options.Verbose),
+				options.Verbose,
+				options.OnlyEntities,
+				options.IncrementalRad),
 			issues);
 	}
 

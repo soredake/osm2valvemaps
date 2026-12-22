@@ -47,18 +47,18 @@ public sealed class GameLaunchService : IGameLauncher
 				resolvedGameDirectory = Path.Combine(common, "Half-Life");
 				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["hl.exe"] : ["hl.sh", "hl"]);
 				arguments = target == MapTarget.Cs16
-					? ["-steam", "-game", "cstrike", "+map", mapName]
-					: ["-steam", "+map", mapName];
+					? ["-steam", "-game", "cstrike", "-console", "+sv_cheats 1", "+map", mapName]
+					: ["-steam", "-console", "+sv_cheats 1", "+map", mapName];
 				break;
 			case MapTarget.Sven:
 				resolvedGameDirectory = Path.Combine(common, "Sven Co-op");
 				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["svencoop.exe"] : ["svencoop.sh", "svencoop"]);
-				arguments = ["+map", mapName];
+				arguments = ["-console", "+sv_cheats 1", "+map", mapName];
 				break;
 			case MapTarget.Hl2:
 				resolvedGameDirectory = Path.Combine(common, "Half-Life 2");
 				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["hl2.exe", Path.Combine("bin", "hl2.exe")] : ["hl2.sh", "hl2", Path.Combine("bin", "hl2.sh")]);
-				arguments = ["-steam", "-game", "hl2", "+map", mapName];
+				arguments = ["-steam", "-game", "hl2", "-console", "+sv_cheats 1", "+map", mapName];
 				break;
 			case MapTarget.Xash:
 				if (string.IsNullOrWhiteSpace(gameDirectory) || !Directory.Exists(gameDirectory))
@@ -71,7 +71,7 @@ public sealed class GameLaunchService : IGameLauncher
 
 				executableCandidates = CandidatePaths(workingDirectoryOverride, OperatingSystem.IsWindows() ? ["xash3d.exe"] : ["xash3d.sh", "xash3d"]);
 				expectedMapsDirectory = Path.Combine(resolvedGameDirectory, "maps");
-				arguments = ["-game", Path.GetFileName(resolvedGameDirectory), "+map", mapName];
+				arguments = ["-game", Path.GetFileName(resolvedGameDirectory), "-console", "+sv_cheats 1", "+map", mapName];
 				break;
 			default:
 				throw new ArgumentOutOfRangeException(nameof(target), target, "Unknown game profile.");
