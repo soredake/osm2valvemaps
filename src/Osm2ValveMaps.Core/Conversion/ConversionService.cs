@@ -371,6 +371,31 @@ public sealed class ConversionService : IConversionService
 			buildings.Add(new PreviewBuilding(parts, building.MinHeight * unitsPerMeter, building.Height * unitsPerMeter));
 		}
 
+		var roads = new List<PreviewRoad>(layout.Roads.Count);
+		foreach (PlacedRoad road in layout.Roads)
+		{
+			var centerline = new List<PreviewPoint>(road.Centerline.Length);
+			foreach (Vec3 vertex in road.Centerline)
+				centerline.Add(new PreviewPoint(vertex.X * unitsPerMeter, -vertex.Z * unitsPerMeter));
+			roads.Add(new PreviewRoad(centerline, road.Width * unitsPerMeter));
+		}
+
+		var vegetation = new List<PreviewVegetation>(layout.Vegetation.Count);
+		foreach (PlacedVegetation veg in layout.Vegetation)
+		{
+			Vec3 pos = veg.Position;
+			var previewPos = new PreviewPoint(pos.X * unitsPerMeter, -pos.Z * unitsPerMeter);
+			IReadOnlyList<PreviewPoint>? footprint = null;
+			if (veg.Footprint is Polygon poly)
+			{
+				var points = new List<PreviewPoint>(poly.Count);
+				foreach (Vec3 vertex in poly.Vertices)
+					points.Add(new PreviewPoint(vertex.X * unitsPerMeter, -vertex.Z * unitsPerMeter));
+				footprint = points;
+			}
+			vegetation.Add(new PreviewVegetation(previewPos, footprint));
+		}
+
 		Vec3 spawn = shell.SpawnPlanPosition;
 		Vec3 light = shell.LightOrigin;
 		var previewShell = new PreviewShell(
@@ -388,7 +413,7 @@ public sealed class ConversionService : IConversionService
 			light.X,
 			light.Y);
 
-		return new ConversionPreview(buildings, previewShell, profile.WorldLimit, unitsPerMeter);
+		return new ConversionPreview(buildings, roads, vegetation, previewShell, profile.WorldLimit, unitsPerMeter);
 	}
 
 	private static string? TryGetFullPath(string? path, List<ConversionIssue> issues)
