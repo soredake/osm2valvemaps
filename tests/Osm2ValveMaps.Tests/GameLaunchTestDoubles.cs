@@ -24,7 +24,14 @@ internal sealed class FakeCompilationService : ICompilationService
 			"Fake toolchain",
 			options.RunVisibility,
 			options.RunLighting,
-			options.Threads);
+			options.Threads,
+			options.SuppressConsole,
+			options.FastVis,
+			options.FastRad,
+			options.VisMaxDistance,
+			options.LowMemoryRad,
+			options.TexDataKb,
+			options.LightDataKb);
 		LastPlan = plan;
 		return new CompilePlanResult(plan, []);
 	}

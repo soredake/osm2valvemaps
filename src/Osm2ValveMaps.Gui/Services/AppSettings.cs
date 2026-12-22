@@ -20,6 +20,8 @@ public sealed class AppSettings
 	public bool ExportVmf { get; set; } = true;
 	public bool ExportMap { get; set; }
 	public bool ExportObj { get; set; }
+	public bool ImportRoads { get; set; } = true;
+	public bool ImportVegetation { get; set; } = true;
 	public string ScaleText { get; set; } = "1";
 	public string RotationText { get; set; } = "0";
 	public string? Wad { get; set; }
@@ -40,6 +42,13 @@ public sealed class AppSettings
 	public bool RunVisibility { get; set; } = true;
 	public bool RunLighting { get; set; } = true;
 	public string CompileThreadsText { get; set; } = string.Empty;
+	public bool SuppressConsole { get; set; } = true;
+	public bool FastVis { get; set; }
+	public bool FastRad { get; set; }
+	public string VisMaxDistanceText { get; set; } = string.Empty;
+	public bool LowMemoryRad { get; set; }
+	public string TexDataKbText { get; set; } = string.Empty;
+	public string LightDataKbText { get; set; } = string.Empty;
 
 	/// <summary>null = ask every time, true = always overwrite, false = never overwrite.</summary>
 	public bool? RememberOverwrite { get; set; }

@@ -53,6 +53,12 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial bool ExportObj { get; set; }
 
 	[ObservableProperty]
+	public partial bool ImportRoads { get; set; } = true;
+
+	[ObservableProperty]
+	public partial bool ImportVegetation { get; set; } = true;
+
+	[ObservableProperty]
 	public partial ProfileOption SelectedProfile { get; set; } = AllProfiles[0];
 
 	[ObservableProperty]
@@ -117,6 +123,27 @@ public partial class MainWindowViewModel : ObservableObject
 
 	[ObservableProperty]
 	public partial string CompileThreadsText { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial bool SuppressConsole { get; set; } = true;
+
+	[ObservableProperty]
+	public partial bool FastVis { get; set; }
+
+	[ObservableProperty]
+	public partial bool FastRad { get; set; }
+
+	[ObservableProperty]
+	public partial string VisMaxDistanceText { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial bool LowMemoryRad { get; set; }
+
+	[ObservableProperty]
+	public partial string TexDataKbText { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string LightDataKbText { get; set; } = string.Empty;
 
 	[ObservableProperty]
 	public partial string OutputDirectory { get; set; } = string.Empty;
@@ -223,6 +250,8 @@ public partial class MainWindowViewModel : ObservableObject
 			ExportVmf = _settings.ExportVmf;
 			ExportMap = _settings.ExportMap;
 			ExportObj = _settings.ExportObj;
+			ImportRoads = _settings.ImportRoads;
+			ImportVegetation = _settings.ImportVegetation;
 			ScaleText = _settings.ScaleText ?? "1";
 			RotationText = _settings.RotationText ?? "0";
 			Wad = _settings.Wad ?? string.Empty;
@@ -245,6 +274,13 @@ public partial class MainWindowViewModel : ObservableObject
 			RunVisibility = _settings.RunVisibility;
 			RunLighting = _settings.RunLighting;
 			CompileThreadsText = _settings.CompileThreadsText ?? string.Empty;
+			SuppressConsole = _settings.SuppressConsole;
+			FastVis = _settings.FastVis;
+			FastRad = _settings.FastRad;
+			VisMaxDistanceText = _settings.VisMaxDistanceText ?? string.Empty;
+			LowMemoryRad = _settings.LowMemoryRad;
+			TexDataKbText = _settings.TexDataKbText ?? string.Empty;
+			LightDataKbText = _settings.LightDataKbText ?? string.Empty;
 			SelectedProfile = AllProfiles.FirstOrDefault(option => option.Target == _settings.Profile) ?? AllProfiles[0];
 			normalized = NormalizeFormatsForProfile(preferPrimary: false);
 			if (LinkCampaign && (!TileEnabled || !SupportsMap))
@@ -288,6 +324,8 @@ public partial class MainWindowViewModel : ObservableObject
 	}
 
 	partial void OnExportObjChanged(bool value) => OnFormatChanged();
+	partial void OnImportRoadsChanged(bool value) => OnSettingChanged();
+	partial void OnImportVegetationChanged(bool value) => OnSettingChanged();
 
 	private void OnFormatChanged()
 	{
@@ -422,6 +460,13 @@ public partial class MainWindowViewModel : ObservableObject
 	partial void OnRunVisibilityChanged(bool value) => OnCompileSettingChanged();
 	partial void OnRunLightingChanged(bool value) => OnCompileSettingChanged();
 	partial void OnCompileThreadsTextChanged(string value) => OnCompileSettingChanged();
+	partial void OnSuppressConsoleChanged(bool value) => OnCompileSettingChanged();
+	partial void OnFastVisChanged(bool value) => OnCompileSettingChanged();
+	partial void OnFastRadChanged(bool value) => OnCompileSettingChanged();
+	partial void OnVisMaxDistanceTextChanged(string value) => OnCompileSettingChanged();
+	partial void OnLowMemoryRadChanged(bool value) => OnCompileSettingChanged();
+	partial void OnTexDataKbTextChanged(string value) => OnCompileSettingChanged();
+	partial void OnLightDataKbTextChanged(string value) => OnCompileSettingChanged();
 
 	private void OnCompileSettingChanged()
 	{
@@ -472,6 +517,8 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.ExportVmf = ExportVmf;
 		_settings.ExportMap = ExportMap;
 		_settings.ExportObj = ExportObj;
+		_settings.ImportRoads = ImportRoads;
+		_settings.ImportVegetation = ImportVegetation;
 		_settings.ScaleText = ScaleText ?? string.Empty;
 		_settings.RotationText = RotationText ?? string.Empty;
 		_settings.Wad = NormalizeOptional(Wad);
@@ -494,6 +541,13 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.RunVisibility = RunVisibility;
 		_settings.RunLighting = RunLighting;
 		_settings.CompileThreadsText = CompileThreadsText ?? string.Empty;
+		_settings.SuppressConsole = SuppressConsole;
+		_settings.FastVis = FastVis;
+		_settings.FastRad = FastRad;
+		_settings.VisMaxDistanceText = VisMaxDistanceText ?? string.Empty;
+		_settings.LowMemoryRad = LowMemoryRad;
+		_settings.TexDataKbText = TexDataKbText ?? string.Empty;
+		_settings.LightDataKbText = LightDataKbText ?? string.Empty;
 		_settingsStore.Save(_settings);
 	}
 
@@ -733,6 +787,8 @@ public partial class MainWindowViewModel : ObservableObject
 			Scale = ParseNumber(ScaleText),
 			RotationDegrees = ParseNumber(RotationText),
 			Target = SelectedProfile.Target,
+			ImportRoads = ImportRoads,
+			ImportVegetation = ImportVegetation,
 			Wad = objOnly ? null : NormalizeOptional(Wad),
 			Materials = new MaterialOverrides
 			{
@@ -870,6 +926,57 @@ public partial class MainWindowViewModel : ObservableObject
 		if (CompileAfterExport && !TryParseCompileThreads(out compileThreads))
 			return;
 
+		int visMaxDistance = 0;
+		if (!string.IsNullOrWhiteSpace(VisMaxDistanceText?.Trim()) &&
+			(!int.TryParse(VisMaxDistanceText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out visMaxDistance) || visMaxDistance <= 0))
+		{
+			_compileIssues =
+			[
+				new ConversionIssue(
+					IssueSeverity.Error,
+					"vis-maxdistance.invalid",
+					"VIS max distance must be a whole number greater than zero, or leave the field empty for unlimited.",
+					Field: "visMaxDistance")
+			];
+			RebuildIssues();
+			StatusMessage = "Compile setup failed. Check the issues panel for details.";
+			return;
+		}
+
+		int texDataKb = 0;
+		if (!string.IsNullOrWhiteSpace(TexDataKbText?.Trim()) &&
+			(!int.TryParse(TexDataKbText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out texDataKb) || texDataKb <= 0))
+		{
+			_compileIssues =
+			[
+				new ConversionIssue(
+					IssueSeverity.Error,
+					"texdata.invalid",
+					"Texture data limit (KB) must be a whole number greater than zero, or leave the field empty for default.",
+					Field: "texDataKb")
+			];
+			RebuildIssues();
+			StatusMessage = "Compile setup failed. Check the issues panel for details.";
+			return;
+		}
+
+		int lightDataKb = 0;
+		if (!string.IsNullOrWhiteSpace(LightDataKbText?.Trim()) &&
+			(!int.TryParse(LightDataKbText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out lightDataKb) || lightDataKb <= 0))
+		{
+			_compileIssues =
+			[
+				new ConversionIssue(
+					IssueSeverity.Error,
+					"lightdata.invalid",
+					"Lighting data limit (KB) must be a whole number greater than zero, or leave the field empty for default.",
+					Field: "lightDataKb")
+			];
+			RebuildIssues();
+			StatusMessage = "Compile setup failed. Check the issues panel for details.";
+			return;
+		}
+
 		var compileOptions = new CompileOptions
 		{
 			ToolsDirectory = NormalizeOptional(ToolsPath),
@@ -877,7 +984,14 @@ public partial class MainWindowViewModel : ObservableObject
 			MapsDirectory = NormalizeOptional(MapsDirectory),
 			RunVisibility = RunVisibility,
 			RunLighting = RunLighting,
-			Threads = compileThreads
+			Threads = compileThreads,
+			SuppressConsole = SuppressConsole,
+			FastVis = FastVis,
+			FastRad = FastRad,
+			VisMaxDistance = visMaxDistance,
+			LowMemoryRad = LowMemoryRad,
+			TexDataKb = texDataKb,
+			LightDataKb = lightDataKb
 		};
 		var compilePlans = new List<CompilationPlan>();
 		if (CompileAfterExport)

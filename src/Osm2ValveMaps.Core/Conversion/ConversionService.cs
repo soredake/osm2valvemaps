@@ -38,7 +38,7 @@ public sealed class ConversionService : IConversionService
 		bool optionsValid = ValidateOptions(options, issues, addIssues: true);
 
 		if (!optionsValid)
-			return new ConversionAnalysis(options, ConversionPreview.Empty(options.TargetProfile), issues, map.Map.Warnings, 0, new MapLayout(Array.Empty<PlacedBuilding>(), Array.Empty<string>(), 0));
+			return new ConversionAnalysis(options, ConversionPreview.Empty(options.TargetProfile), issues, map.Map.Warnings, 0, new MapLayout(Array.Empty<PlacedBuilding>(), Array.Empty<PlacedRoad>(), Array.Empty<PlacedVegetation>(), Array.Empty<string>(), 0, 0, 0));
 
 		progress?.Report(new ConversionProgress(ConversionPhase.Partitioning, "Projecting and partitioning buildings..."));
 		MapLayout layout = GetLayout(map, options, ct);
@@ -231,7 +231,7 @@ public sealed class ConversionService : IConversionService
 
 	private static MapLayout GetLayout(LoadedMap map, MapOptions options, CancellationToken ct)
 	{
-		var key = new LayoutKey(options.RotationDegrees, options.Bounds);
+		var key = new LayoutKey(options.RotationDegrees, options.Bounds, options.ImportRoads, options.ImportVegetation);
 		lock (map.LayoutLock)
 		{
 			if (map.Layouts.TryGetValue(key, out MapLayout? cached))
@@ -241,7 +241,7 @@ public sealed class ConversionService : IConversionService
 		ct.ThrowIfCancellationRequested();
 		GeoBounds origin = options.Bounds ?? map.Map.Bounds;
 		var projection = new MapProjection(origin.CenterLat, origin.CenterLon, options.RotationDegrees);
-		MapLayout layout = MapLayout.Build(map.Map, projection, options.Bounds);
+		MapLayout layout = MapLayout.Build(map.Map, projection, options.Bounds, options.ImportRoads, options.ImportVegetation);
 		lock (map.LayoutLock)
 		{
 			map.Layouts[key] = layout;

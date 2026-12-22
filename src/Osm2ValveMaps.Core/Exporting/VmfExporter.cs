@@ -86,6 +86,10 @@ public static class VmfExporter
 			solidCount++;
 		}
 
+		// Export roads and vegetation ground patches inside world
+		ExportRoads(sw, layout, options, profile, palette, unitsPerMeter, ref nextId, ref solidCount);
+		ExportVegetationSolids(sw, layout, options, profile, palette, unitsPerMeter, ref nextId, ref solidCount);
+
 		sw.Write("}\n"); // end world
 
 		long environmentId = nextId++;
@@ -113,7 +117,11 @@ public static class VmfExporter
 			("angles", "0 0 0")
 		});
 
-		return new VmfExportResult(solidCount, 2);
+		// Export tree entities at top level
+		int entityCount = 2;
+		ExportTreeEntities(sw, layout, unitsPerMeter, ref nextId, ref entityCount);
+
+		return new VmfExportResult(solidCount, entityCount);
 	}
 
 	private static void WriteBuildingSide(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, Vec3 uaxis, string material)
@@ -163,5 +171,211 @@ public static class VmfExporter
 		sw.Write($"\t\t\"vaxis\" \"[{Vec3.Format(vaxis.X)} {Vec3.Format(vaxis.Y)} {Vec3.Format(vaxis.Z)} 0] 0.25\"\n");
 		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
 		sw.Write("\t}\n");
+	}
+
+	private static void ExportRoads(
+		StreamWriter sw,
+		MapLayout layout,
+		MapOptions options,
+		TargetProfile profile,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		if (layout.Roads.Count == 0)
+			return;
+
+		const double roadHeight = 0.1; // Slight elevation above ground (metres)
+		const double roadThickness = 0.2;
+		double bottomHeight = roadHeight - roadThickness;
+
+		foreach (PlacedRoad road in layout.Roads)
+		{
+			Vec3[] centerline = road.Centerline;
+			double halfWidth = road.Width * 0.5;
+
+			// Create road segments as solid brushes along the centerline
+			for (int i = 0; i < centerline.Length - 1; i++)
+			{
+				Vec3 a = centerline[i];
+				Vec3 b = centerline[i + 1];
+
+				Vec3 dir = new Vec3(b.X - a.X, 0, b.Z - a.Z);
+				double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+				if (len < 1e-6)
+					continue;
+
+				dir = new Vec3(dir.X / len, 0, dir.Z / len);
+				Vec3 perp = new Vec3(-dir.Z, 0, dir.X);
+
+				Vec3 c1 = new(a.X + perp.X * halfWidth, 0, a.Z + perp.Z * halfWidth);
+				Vec3 c2 = new(a.X - perp.X * halfWidth, 0, a.Z - perp.Z * halfWidth);
+				Vec3 c3 = new(b.X - perp.X * halfWidth, 0, b.Z - perp.Z * halfWidth);
+				Vec3 c4 = new(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth);
+				Polygon corners = new Polygon(new[] { c1, c2, c3, c4 }).EnsureCcw();
+
+				WritePrismSolid(sw, nextId++, corners, roadHeight, bottomHeight, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+			}
+		}
+	}
+
+	private static void WritePrismSolid(
+		StreamWriter sw,
+		long solidId,
+		Polygon polygon,
+		double topHeight,
+		double bottomHeight,
+		string topMaterial,
+		string sideMaterial,
+		string bottomMaterial,
+		double unitsPerMeter,
+		ref int solidCount)
+	{
+		double top = topHeight * unitsPerMeter;
+		double bottom = bottomHeight * unitsPerMeter;
+		sw.Write("solid\n{\n");
+		sw.Write($"\t\"id\" \"{solidId}\"\n");
+
+		// Top plane
+		sw.Write("\tside\n\t{\n");
+		sw.Write($"\t\t\"plane\" \"({new Vec3(0, 50, top)}) ({new Vec3(50, 50, top)}) ({new Vec3(50, 0, top)})\"\n");
+		sw.Write($"\t\t\"material\" \"{topMaterial}\"\n");
+		sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
+		sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
+		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
+		sw.Write("\t}\n");
+
+		// Bottom plane
+		sw.Write("\tside\n\t{\n");
+		sw.Write($"\t\t\"plane\" \"({new Vec3(0, 0, bottom)}) ({new Vec3(50, 0, bottom)}) ({new Vec3(50, 50, bottom)})\"\n");
+		sw.Write($"\t\t\"material\" \"{bottomMaterial}\"\n");
+		sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
+		sw.Write("\t\t\"vaxis\" \"[0 1 0 0] 0.25\"\n");
+		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
+		sw.Write("\t}\n");
+
+		// Side faces
+		for (int i = 0; i < polygon.Count; i++)
+		{
+			Vec3 a = polygon.At(i);
+			Vec3 b = polygon.At(i + 1);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomHeight, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomHeight, unitsPerMeter);
+			Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topHeight, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteBuildingSide(sw, v1, v2, v3, uaxis, sideMaterial);
+		}
+
+		solidCount++;
+		sw.Write("}\n");
+	}
+
+	private static void ExportVegetationSolids(
+		StreamWriter sw,
+		MapLayout layout,
+		MapOptions options,
+		TargetProfile profile,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		if (layout.Vegetation.Count == 0)
+			return;
+
+		foreach (PlacedVegetation veg in layout.Vegetation)
+		{
+			switch (veg.Type)
+			{
+				case VegetationType.Tree:
+					// Trees are exported as top-level point entities.
+					break;
+
+				case VegetationType.Forest:
+				case VegetationType.Wood:
+					if (veg.Footprint != null)
+						ExportVegetationSolid(sw, veg, palette, unitsPerMeter, 0.05, ref nextId, ref solidCount);
+					break;
+
+				case VegetationType.Grass:
+				case VegetationType.Meadow:
+					if (veg.Footprint != null)
+						ExportVegetationSolid(sw, veg, palette, unitsPerMeter, 0.02, ref nextId, ref solidCount);
+					break;
+
+				case VegetationType.Scrub:
+				case VegetationType.Heath:
+					if (veg.Footprint != null)
+						ExportVegetationSolid(sw, veg, palette, unitsPerMeter, 0.03, ref nextId, ref solidCount);
+					break;
+			}
+		}
+	}
+
+	private static void ExportTreeEntities(
+		StreamWriter sw,
+		MapLayout layout,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int entityCount)
+	{
+		foreach (PlacedVegetation veg in layout.Vegetation)
+		{
+			if (veg.Type != VegetationType.Tree)
+				continue;
+
+			ExportTreeEntity(sw, veg, nextId++, unitsPerMeter);
+			entityCount++;
+		}
+	}
+
+	private static void ExportTreeEntity(StreamWriter sw, PlacedVegetation veg, long entityId, double unitsPerMeter)
+	{
+		// Use a standard Source tree model
+		string model = "models/props_foliage/tree_deciduous_01a.mdl";
+		Vec3 origin = ExportHelpers.ToMapCoordinates(veg.Position, 0, unitsPerMeter);
+
+		sw.Write("entity\n{\n");
+		sw.Write($"\t\"id\" \"{entityId}\"\n");
+		sw.Write("\t\"classname\" \"prop_static\"\n");
+		sw.Write($"\t\"model\" \"{model}\"\n");
+		sw.Write($"\t\"origin\" \"{origin}\"\n");
+		sw.Write("\t\"angles\" \"0 0 0\"\n");
+		sw.Write("\t\"solid\" \"0\"\n");
+		sw.Write("\t\"rendermode\" \"0\"\n");
+		sw.Write("\t\"renderamt\" \"255\"\n");
+		sw.Write("\t\"rendercolor\" \"255 255 255\"\n");
+		sw.Write("\t\"renderfx\" \"0\"\n");
+		sw.Write("\t\"disableshadows\" \"0\"\n");
+		sw.Write("\t\"disablereceiveshadows\" \"0\"\n");
+		sw.Write("\t\"ignorenormals\" \"0\"\n");
+		sw.Write("\t\"enablephysics\" \"0\"\n");
+		sw.Write("\t\"debris_type\" \"0\"\n");
+		sw.Write("\t\"physdamagescale\" \"1\"\n");
+		sw.Write("\t\"max_angular_dampening\" \"1\"\n");
+		sw.Write("\t\"spawnflags\" \"0\"\n");
+		sw.Write("}\n");
+	}
+
+	private static void ExportVegetationSolid(
+		StreamWriter sw,
+		PlacedVegetation veg,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		double topOffset,
+		ref long nextId,
+		ref int solidCount)
+	{
+		if (veg.Footprint == null)
+			return;
+
+		const double thickness = 0.1;
+		Polygon footprint = veg.Footprint.EnsureCcw();
+		IReadOnlyList<Polygon> parts = footprint.IsConvex() ? [footprint] : ConvexPartitioner.Partition(footprint);
+		foreach (Polygon part in parts)
+		{
+			WritePrismSolid(sw, nextId++, part, topOffset, topOffset - thickness, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+		}
 	}
 }

@@ -113,6 +113,13 @@ public static class Program
 			RunVisibility = !options.NoVis,
 			RunLighting = !options.NoRad,
 			Threads = options.Threads,
+			SuppressConsole = options.SuppressConsole,
+			FastVis = options.FastVis,
+			FastRad = options.FastRad,
+			VisMaxDistance = options.VisMaxDistance,
+			LowMemoryRad = options.LowMemoryRad,
+			TexDataKb = options.TexDataKb,
+			LightDataKb = options.LightDataKb,
 		};
 
 		if (options.TileAuto)
@@ -331,6 +338,36 @@ public static class Program
 					}
 					cli.Map.Bounds = bounds;
 					break;
+				case "--import-roads":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string importRoadsText, out error))
+						return false;
+					if (!bool.TryParse(importRoadsText, out bool importRoads))
+					{
+						error = $"Invalid --import-roads value '{importRoadsText}'. Expected true or false.";
+						return false;
+					}
+					cli.Map.ImportRoads = importRoads;
+					break;
+				case "--no-import-roads":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.Map.ImportRoads = false;
+					break;
+				case "--import-vegetation":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string importVegetationText, out error))
+						return false;
+					if (!bool.TryParse(importVegetationText, out bool importVegetation))
+					{
+						error = $"Invalid --import-vegetation value '{importVegetationText}'. Expected true or false.";
+						return false;
+					}
+					cli.Map.ImportVegetation = importVegetation;
+					break;
+				case "--no-import-vegetation":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.Map.ImportVegetation = false;
+					break;
 				case "--tile":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string tileText, out error))
 						return false;
@@ -408,6 +445,61 @@ public static class Program
 					}
 					cli.Threads = threads;
 					cli.ThreadsSpecified = true;
+					break;
+				case "--console":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string consoleText, out error))
+						return false;
+					if (!bool.TryParse(consoleText, out bool console))
+					{
+						error = $"Invalid --console value '{consoleText}'. Expected true or false.";
+						return false;
+					}
+					cli.SuppressConsole = !console; // true = suppress, false = show
+					break;
+				case "--fast-vis":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.FastVis = true;
+					break;
+				case "--fast-rad":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.FastRad = true;
+					break;
+				case "--vis-maxdistance":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string visMaxDistText, out error))
+						return false;
+					if (!int.TryParse(visMaxDistText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int visMaxDist) || visMaxDist <= 0)
+					{
+						error = $"Invalid --vis-maxdistance value '{visMaxDistText}'. Expected an integer greater than zero.";
+						return false;
+					}
+					cli.VisMaxDistance = visMaxDist;
+					break;
+				case "--low-memory-rad":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.LowMemoryRad = true;
+					break;
+				case "--texdata":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string texDataText, out error))
+						return false;
+					if (!int.TryParse(texDataText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int texData) || texData <= 0)
+					{
+						error = $"Invalid --texdata value '{texDataText}'. Expected an integer greater than zero (KB).";
+						return false;
+					}
+					cli.TexDataKb = texData;
+					break;
+				case "--lightdata":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string lightDataText, out error))
+						return false;
+					if (!int.TryParse(lightDataText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int lightData) || lightData <= 0)
+					{
+						error = $"Invalid --lightdata value '{lightDataText}'. Expected an integer greater than zero (KB).";
+						return false;
+					}
+					cli.LightDataKb = lightData;
 					break;
 				case "--wall":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string wallText, out error))
@@ -562,6 +654,10 @@ public static class Program
 		writer.WriteLine("  --ground <name>      ground slab texture/material override");
 		writer.WriteLine("  --sky <name>         sky/skybox texture or material override");
 		writer.WriteLine("  --bounds <box>       crop to minLat,minLon,maxLat,maxLon before projecting");
+		writer.WriteLine("  --import-roads <bool>      import road/highway features (default true)");
+		writer.WriteLine("  --no-import-roads          omit road/highway features");
+		writer.WriteLine("  --import-vegetation <bool> import trees and vegetation areas (default true)");
+		writer.WriteLine("  --no-import-vegetation     omit trees and vegetation areas");
 		writer.WriteLine("  --tile auto          split the region into maps that fit --tile-max-faces");
 		writer.WriteLine("  --tile-max-faces N   per-tile estimated face budget including the shell (default 4000)");
 		writer.WriteLine("  --link campaign      connect adjacent tiles with trigger_changelevel and info_landmark");
@@ -573,6 +669,13 @@ public static class Program
 		writer.WriteLine("  --no-vis             skip the VIS/VVIS stage");
 		writer.WriteLine("  --no-rad             skip the RAD/VRAD stage");
 		writer.WriteLine("  --threads <n>        threads passed to every compiler stage (default: all logical processors)");
+		writer.WriteLine("  --console <bool>     show compiler console windows (default false = suppress)");
+		writer.WriteLine("  --fast-vis           fast/low-quality VIS (GoldSrc: -fast)");
+		writer.WriteLine("  --fast-rad           fast/low-quality RAD (GoldSrc: -fast)");
+		writer.WriteLine("  --vis-maxdistance <n>  max visibility distance for VIS (GoldSrc: -maxdistance)");
+		writer.WriteLine("  --low-memory-rad     use sparse VIS matrix for RAD (GoldSrc: -vismatrix sparse)");
+		writer.WriteLine("  --texdata <kb>       texture memory limit in KB (GoldSrc: -texdata)");
+		writer.WriteLine("  --lightdata <kb>     lighting memory limit in KB (GoldSrc RAD: -lightdata)");
 		writer.WriteLine("  -h, --help           show this help");
 		writer.WriteLine("  --version            print the program version");
 		writer.WriteLine();
@@ -623,5 +726,14 @@ public static class Program
 		public bool TileMaxFacesSpecified { get; set; }
 		public bool LinkCampaign { get; set; }
 		public MapOptions Map { get; } = new();
+
+		// Compiler options
+		public bool SuppressConsole { get; set; } = true;
+		public bool FastVis { get; set; }
+		public bool FastRad { get; set; }
+		public int VisMaxDistance { get; set; }
+		public bool LowMemoryRad { get; set; }
+		public int TexDataKb { get; set; }
+		public int LightDataKb { get; set; }
 	}
 }

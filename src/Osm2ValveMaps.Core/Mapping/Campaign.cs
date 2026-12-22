@@ -38,7 +38,7 @@ public static class CampaignPlanner
 		{
 			MapOptions tileOptions = options.WithBounds(tile.Bounds);
 			MapProjection projection = new(tile.Bounds.CenterLat, tile.Bounds.CenterLon, options.RotationDegrees);
-			MapLayout layout = MapLayout.Build(map, projection, tile.Bounds);
+			MapLayout layout = MapLayout.Build(map, projection, tile.Bounds, options.ImportRoads, options.ImportVegetation);
 			layouts[tile.Name] = layout;
 			shells[tile.Name] = ShellGeometry.Compute(layout, tileOptions, options.TargetProfile, $".map ({options.TargetProfile.Name})");
 		}

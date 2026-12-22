@@ -13,6 +13,39 @@ public static class OsmReader
 	private const string DefaultMinHeightTag = "min_height";
 	private const string DefaultLevelsTag = "building:levels";
 
+	// Road/highway tags
+	private const string HighwayTag = "highway";
+	private const string NameTag = "name";
+	private const string LayerTag = "layer";
+	private const string BridgeTag = "bridge";
+	private const string TunnelTag = "tunnel";
+	private const string WidthTag = "width";
+	private const string SurfaceTag = "surface";
+	private const string OnewayTag = "oneway";
+	private const string LanesTag = "lanes";
+
+	// Vegetation tags
+	private const string NaturalTag = "natural";
+	private const string LanduseTag = "landuse";
+	private const string SpeciesTag = "species";
+
+	// Highway types we support
+	private static readonly HashSet<string> SupportedHighwayTypes = new(StringComparer.OrdinalIgnoreCase)
+	{
+		"motorway", "trunk", "primary", "secondary", "tertiary",
+		"motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link",
+		"residential", "service", "unclassified", "road",
+		"footway", "cycleway", "path", "pedestrian", "steps",
+		"track", "bridleway"
+	};
+
+	// Vegetation types
+	private static readonly HashSet<string> TreeNaturalTypes = new(StringComparer.OrdinalIgnoreCase) { "tree" };
+	private static readonly HashSet<string> ForestNaturalTypes = new(StringComparer.OrdinalIgnoreCase) { "wood" };
+	private static readonly HashSet<string> ForestLanduseTypes = new(StringComparer.OrdinalIgnoreCase) { "forest" };
+	private static readonly HashSet<string> GrassLanduseTypes = new(StringComparer.OrdinalIgnoreCase) { "grass", "meadow" };
+	private static readonly HashSet<string> ScrubNaturalTypes = new(StringComparer.OrdinalIgnoreCase) { "scrub", "heath" };
+
 	private static XmlReaderSettings CreateSecureSettings()
 	{
 		return new XmlReaderSettings
@@ -93,6 +126,55 @@ public static class OsmReader
 			nodes[id] = new OsmNode(id, lat, lon);
 		}
 
+		// Second pass: collect vegetation from nodes (natural=tree points)
+		var nodeVegetation = new List<OsmVegetation>();
+		foreach (XElement element in root.Elements())
+		{
+			if (element.Name.LocalName != "node")
+				continue;
+
+			if (!TryParseLong(element.Attribute("id")?.Value, out long id))
+				continue;
+
+			VegetationType? vegType = null;
+			string? species = null;
+			double? vegHeight = null;
+			string? sourceTag = null;
+
+			foreach (XElement child in element.Elements())
+			{
+				if (child.Name.LocalName != "tag")
+					continue;
+
+				string key = child.Attribute("k")?.Value ?? string.Empty;
+				string value = child.Attribute("v")?.Value ?? string.Empty;
+
+				if (key == NaturalTag)
+				{
+					vegType = ParseNaturalVegetation(value);
+					if (vegType.HasValue)
+						sourceTag = $"{NaturalTag}={value}";
+				}
+				else if (key == SpeciesTag)
+				{
+					if (!string.IsNullOrWhiteSpace(value))
+						species = value;
+				}
+				else if (key == DefaultHeightTag)
+				{
+					double? parsedVegHeight = MeasurementParser.ParseLength(value);
+					if (parsedVegHeight is > 0)
+						vegHeight = parsedVegHeight;
+				}
+			}
+
+			if (vegType.HasValue)
+			{
+				var veg = new OsmVegetation(id, [id], vegType.Value, species, vegHeight, sourceTag ?? string.Empty);
+				nodeVegetation.Add(veg);
+			}
+		}
+
 		if (invalidNodes > 0)
 			warnings.Add($"Ignored {invalidNodes} malformed node(s).");
 
@@ -123,13 +205,15 @@ public static class OsmReader
 		var ways = new List<WayInfo>();
 		var waysById = new Dictionary<long, WayInfo>();
 		var buildingRelations = new List<BuildingRelation>();
+		var roads = new List<OsmRoad>();
+		var vegetation = new List<OsmVegetation>();
 
 		foreach (XElement element in root.Elements())
 		{
 			switch (element.Name.LocalName)
 			{
 				case "way":
-					ParseWay(element, ways, waysById, warnings);
+					ParseWay(element, ways, waysById, warnings, roads, vegetation, nodes);
 					break;
 				case "relation":
 					BuildingRelation? relation = ParseBuildingRelation(element);
@@ -182,17 +266,28 @@ public static class OsmReader
 				buildings.Add(building);
 		}
 
+		// Add node-based vegetation (trees)
+		vegetation.AddRange(nodeVegetation);
+
+		// Count skipped roads and vegetation
+		int skippedRoads = 0;
+		int skippedVegetation = 0;
+
 		return new OsmMap(
 			version,
 			bounds,
 			boundsDerived,
 			nodes,
 			buildings,
+			roads,
+			vegetation,
 			warnings,
-			skippedBuildings);
+			skippedBuildings,
+			skippedRoads,
+			skippedVegetation);
 	}
 
-	private static void ParseWay(XElement element, List<WayInfo> ways, Dictionary<long, WayInfo> waysById, List<string> warnings)
+	private static void ParseWay(XElement element, List<WayInfo> ways, Dictionary<long, WayInfo> waysById, List<string> warnings, List<OsmRoad> roads, List<OsmVegetation> vegetation, Dictionary<long, OsmNode> nodes)
 	{
 		if (!TryParseLong(element.Attribute("id")?.Value, out long id))
 		{
@@ -207,6 +302,24 @@ public static class OsmReader
 		double? height = null;
 		double? minHeight = null;
 		double? levels = null;
+
+		// Road fields
+		string? highwayType = null;
+		string? name = null;
+		int? layer = null;
+		bool isBridge = false;
+		bool isTunnel = false;
+		double? width = null;
+		string? surface = null;
+		bool oneway = false;
+		int? lanes = null;
+
+		// Vegetation fields
+		VegetationType? vegType = null;
+		string? species = null;
+		double? vegHeight = null;
+		string? sourceTag = null;
+
 		var nodeIds = new List<long>();
 
 		foreach (XElement child in element.Elements())
@@ -247,7 +360,14 @@ public static class OsmReader
 						case DefaultHeightTag:
 							double? parsedHeight = MeasurementParser.ParseLength(value);
 							if (parsedHeight is > 0)
-								height = parsedHeight;
+							{
+								// If we're parsing a road/vegetation, this could be vegetation height
+								// For buildings, it's building height
+								if (highwayType is not null || vegType.HasValue)
+									vegHeight = parsedHeight;
+								else
+									height = parsedHeight;
+							}
 							break;
 						case DefaultMinHeightTag:
 							double? parsedMinHeight = MeasurementParser.ParseLength(value);
@@ -258,6 +378,57 @@ public static class OsmReader
 							double? parsedLevels = MeasurementParser.ParseLevels(value);
 							if (parsedLevels is not null)
 								levels = parsedLevels;
+							break;
+						case HighwayTag:
+							if (SupportedHighwayTypes.Contains(value))
+								highwayType = value;
+							break;
+						case NameTag:
+							if (!string.IsNullOrWhiteSpace(value))
+								name = value;
+							break;
+						case LayerTag:
+							if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLayer))
+								layer = parsedLayer;
+							break;
+						case BridgeTag:
+							if (IsYes(value))
+								isBridge = true;
+							break;
+						case TunnelTag:
+							if (IsYes(value))
+								isTunnel = true;
+							break;
+						case WidthTag:
+							double? parsedWidth = MeasurementParser.ParseLength(value);
+							if (parsedWidth is > 0)
+								width = parsedWidth;
+							break;
+						case SurfaceTag:
+							if (!string.IsNullOrWhiteSpace(value))
+								surface = value;
+							break;
+						case OnewayTag:
+							if (IsYes(value) || value == "-1")
+								oneway = true;
+							break;
+						case LanesTag:
+							if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLanes))
+								lanes = parsedLanes;
+							break;
+						case NaturalTag:
+							vegType = ParseNaturalVegetation(value);
+							if (vegType.HasValue)
+								sourceTag = $"{NaturalTag}={value}";
+							break;
+						case LanduseTag:
+							vegType = ParseLanduseVegetation(value);
+							if (vegType.HasValue)
+								sourceTag = $"{LanduseTag}={value}";
+							break;
+						case SpeciesTag:
+							if (!string.IsNullOrWhiteSpace(value))
+								species = value;
 							break;
 					}
 					break;
@@ -276,7 +447,48 @@ public static class OsmReader
 		};
 		ways.Add(way);
 		waysById[id] = way;
+
+		// Build road if highway tag present
+		if (highwayType is not null && nodeIds.Count >= 2)
+		{
+			var road = new OsmRoad(id, nodeIds.ToArray(), highwayType, name, layer, isBridge, isTunnel, width, surface, oneway, lanes);
+			roads.Add(road);
+		}
+
+		// Build vegetation if applicable
+		if (vegType.HasValue && nodeIds.Count >= 1)
+		{
+			var veg = new OsmVegetation(id, nodeIds.ToArray(), vegType.Value, species, vegHeight, sourceTag ?? string.Empty);
+			vegetation.Add(veg);
+		}
 	}
+
+	private static VegetationType? ParseNaturalVegetation(string value)
+	{
+		if (TreeNaturalTypes.Contains(value))
+			return VegetationType.Tree;
+		if (ForestNaturalTypes.Contains(value))
+			return VegetationType.Wood;
+		if (ScrubNaturalTypes.Contains(value))
+			return VegetationType.Scrub;
+		return null;
+	}
+
+	private static VegetationType? ParseLanduseVegetation(string value)
+	{
+		if (ForestLanduseTypes.Contains(value))
+			return VegetationType.Forest;
+		if (GrassLanduseTypes.Contains(value))
+			return value switch
+			{
+				"grass" => VegetationType.Grass,
+				"meadow" => VegetationType.Meadow,
+				_ => null
+			};
+		return null;
+	}
+
+	private static bool IsYes(string value) => string.Equals(value.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
 
 	private static BuildingRelation? ParseBuildingRelation(XElement element)
 	{

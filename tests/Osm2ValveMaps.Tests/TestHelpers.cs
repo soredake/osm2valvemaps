@@ -87,7 +87,7 @@ internal static class TestHelpers
 
 	public static MapLayout Layout(params PlacedBuilding[] buildings)
 	{
-		return new MapLayout(buildings, Array.Empty<string>(), 0);
+		return new MapLayout(buildings, Array.Empty<PlacedRoad>(), Array.Empty<PlacedVegetation>(), Array.Empty<string>(), 0, 0, 0);
 	}
 
 	public static MapLayout SimpleLayout(double minX = 0, double minZ = 0, double maxX = 10, double maxZ = 10, double height = 10, double minHeight = 0)

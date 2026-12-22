@@ -213,6 +213,14 @@ public sealed class CompilationService : ICompilationService
 		string mapBase)
 	{
 		List<string> arguments = ["-threads", plan.EffectiveThreads.ToString(CultureInfo.InvariantCulture)];
+
+		// Always suppress console pop-ups for GoldSrc compilers
+		if (plan.Family == EngineFamily.GoldSrc && plan.SuppressConsole)
+		{
+			arguments.Add("-console");
+			arguments.Add("0");
+		}
+
 		switch (stage)
 		{
 			case CompileStage.Csg:
@@ -222,26 +230,72 @@ public sealed class CompilationService : ICompilationService
 					arguments.Add("-worldextent");
 					arguments.Add("65536");
 				}
+				if (plan.TexDataKb > 0)
+				{
+					arguments.Add("-texdata");
+					arguments.Add(plan.TexDataKb.ToString(CultureInfo.InvariantCulture));
+				}
 
 				arguments.Add(stagedMapFileName);
 				break;
 			case CompileStage.Bsp:
-			case CompileStage.Rad:
+				if (plan.TexDataKb > 0)
+				{
+					arguments.Add("-texdata");
+					arguments.Add(plan.TexDataKb.ToString(CultureInfo.InvariantCulture));
+				}
 				arguments.Add(mapBase);
 				break;
 			case CompileStage.Vis:
+			case CompileStage.Vvis:
+				if (plan.FastVis)
+				{
+					arguments.Add("-fast");
+				}
+				if (plan.VisMaxDistance > 0)
+				{
+					arguments.Add("-maxdistance");
+					arguments.Add(plan.VisMaxDistance.ToString(CultureInfo.InvariantCulture));
+				}
+				arguments.Add(mapBase);
+				break;
+			case CompileStage.Rad:
+			case CompileStage.Vrad:
+				if (plan.FastRad)
+				{
+					arguments.Add("-fast");
+				}
+				if (plan.LowMemoryRad)
+				{
+					arguments.Add("-vismatrix");
+					arguments.Add("sparse");
+				}
+				if (plan.TexDataKb > 0)
+				{
+					arguments.Add("-texdata");
+					arguments.Add(plan.TexDataKb.ToString(CultureInfo.InvariantCulture));
+				}
+				if (plan.LightDataKb > 0)
+				{
+					arguments.Add("-lightdata");
+					arguments.Add(plan.LightDataKb.ToString(CultureInfo.InvariantCulture));
+				}
 				arguments.Add(mapBase);
 				break;
 			case CompileStage.Vbsp:
+				if (plan.TexDataKb > 0)
+				{
+					arguments.Add("-texdata");
+					arguments.Add(plan.TexDataKb.ToString(CultureInfo.InvariantCulture));
+				}
+				if (plan.LightDataKb > 0)
+				{
+					arguments.Add("-lightdata");
+					arguments.Add(plan.LightDataKb.ToString(CultureInfo.InvariantCulture));
+				}
 				arguments.Add("-game");
 				arguments.Add(plan.GameDirectory ?? "");
 				arguments.Add(stagedVmfFileName);
-				break;
-			case CompileStage.Vvis:
-			case CompileStage.Vrad:
-				arguments.Add("-game");
-				arguments.Add(plan.GameDirectory ?? "");
-				arguments.Add(bspFileName);
 				break;
 		}
 

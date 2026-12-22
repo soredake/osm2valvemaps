@@ -141,6 +141,12 @@ public static class MapExporter
 			}
 		}
 
+		// Export roads
+		ExportRoads(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
+
+		// Export vegetation
+		ExportVegetation(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
+
 		return new MapExportResult(brushCount, entityCount, planeDefinitions, discardedDegenerateParts);
 	}
 
@@ -252,5 +258,231 @@ public static class MapExporter
 	{
 		Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 		WriteFace(sw, v1, v2, v3, material, uaxis, vaxis);
+	}
+
+	private static void ExportRoads(
+		StreamWriter sw,
+		MapLayout layout,
+		MapOptions options,
+		TargetProfile profile,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions,
+		ref int brushModel,
+		ref int entityCount)
+	{
+		if (layout.Roads.Count == 0)
+			return;
+
+		const double roadHeight = 0.1; // Slight elevation above ground (metres)
+		const double roadThickness = 0.2;
+		double bottomHeight = roadHeight - roadThickness;
+
+		foreach (PlacedRoad road in layout.Roads)
+		{
+			Vec3[] centerline = road.Centerline;
+			double halfWidth = road.Width * 0.5;
+
+			// Create road segments as rectangular brushes along the centerline
+			for (int i = 0; i < centerline.Length - 1; i++)
+			{
+				Vec3 a = centerline[i];
+				Vec3 b = centerline[i + 1];
+
+				Vec3 dir = new Vec3(b.X - a.X, 0, b.Z - a.Z);
+				double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+				if (len < 1e-6)
+					continue;
+
+				dir = new Vec3(dir.X / len, 0, dir.Z / len);
+				// Perpendicular vector (rotate 90 degrees CCW)
+				Vec3 perp = new Vec3(-dir.Z, 0, dir.X);
+
+				// Four corners of the road segment in local map metres
+				Vec3 c1 = new(a.X + perp.X * halfWidth, 0, a.Z + perp.Z * halfWidth);
+				Vec3 c2 = new(a.X - perp.X * halfWidth, 0, a.Z - perp.Z * halfWidth);
+				Vec3 c3 = new(b.X - perp.X * halfWidth, 0, b.Z - perp.Z * halfWidth);
+				Vec3 c4 = new(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth);
+				Polygon corners = new Polygon(new[] { c1, c2, c3, c4 }).EnsureCcw();
+
+				sw.Write("\n{\n");
+				brushCount++;
+				planeDefinitions += corners.Count + 2;
+				WriteConvexPrismFaces(sw, corners, roadHeight, bottomHeight, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter);
+				sw.Write("}\n");
+			}
+		}
+	}
+
+	private static void WriteConvexPrismFaces(
+		StreamWriter sw,
+		Polygon polygon,
+		double topHeight,
+		double bottomHeight,
+		string topMaterial,
+		string sideMaterial,
+		string bottomMaterial,
+		double unitsPerMeter)
+	{
+		Vec3 top0 = ExportHelpers.ToMapCoordinates(polygon.At(0), topHeight, unitsPerMeter);
+		Vec3 top1 = ExportHelpers.ToMapCoordinates(polygon.At(1), topHeight, unitsPerMeter);
+		Vec3 top2 = ExportHelpers.ToMapCoordinates(polygon.At(2), topHeight, unitsPerMeter);
+		WriteFace(sw, top0, top1, top2, topMaterial, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+
+		Vec3 bottom0 = ExportHelpers.ToMapCoordinates(polygon.At(2), bottomHeight, unitsPerMeter);
+		Vec3 bottom1 = ExportHelpers.ToMapCoordinates(polygon.At(1), bottomHeight, unitsPerMeter);
+		Vec3 bottom2 = ExportHelpers.ToMapCoordinates(polygon.At(0), bottomHeight, unitsPerMeter);
+		WriteFace(sw, bottom0, bottom1, bottom2, bottomMaterial, new Vec3(1, 0, 0), new Vec3(0, 1, 0));
+
+		for (int i = 0; i < polygon.Count; i++)
+		{
+			Vec3 a = polygon.At(i);
+			Vec3 b = polygon.At(i + 1);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomHeight, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomHeight, unitsPerMeter);
+			Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topHeight, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteFace(sw, v1, v2, v3, sideMaterial, uaxis, new Vec3(0, 0, -1));
+		}
+	}
+
+	private static void ExportVegetation(
+		StreamWriter sw,
+		MapLayout layout,
+		MapOptions options,
+		TargetProfile profile,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions,
+		ref int brushModel,
+		ref int entityCount)
+	{
+		if (layout.Vegetation.Count == 0)
+			return;
+
+		foreach (PlacedVegetation veg in layout.Vegetation)
+		{
+			switch (veg.Type)
+			{
+				case VegetationType.Tree:
+					// Export individual tree as a point entity (func_detail brush or info_target for model)
+					// For GoldSrc, create a simple tree brush
+					ExportTreeBrush(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					break;
+
+				case VegetationType.Forest:
+				case VegetationType.Wood:
+					// Export forest as textured ground patch
+					if (veg.Footprint != null)
+						ExportForestPatch(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					break;
+
+				case VegetationType.Grass:
+				case VegetationType.Meadow:
+					// Export grass as ground material override
+					if (veg.Footprint != null)
+						ExportGrassPatch(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					break;
+
+				case VegetationType.Scrub:
+				case VegetationType.Heath:
+					// Export as low vegetation patch
+					if (veg.Footprint != null)
+						ExportScrubPatch(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					break;
+			}
+		}
+	}
+
+	private static void ExportTreeBrush(
+		StreamWriter sw,
+		PlacedVegetation veg,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		double height = Math.Max(1.0, veg.Source.Height ?? 10.0);
+		const double trunkRadius = 0.5;
+		const double canopyRadius = 3.0;
+		double trunkHeight = height * 0.4;
+		double canopyBottom = height * 0.3;
+		Vec3 pos = veg.Position;
+
+		// Simple tree: a narrow trunk box and a wider canopy box.
+		WriteLocalBox(sw, pos.X - trunkRadius, pos.X + trunkRadius, pos.Z - trunkRadius, pos.Z + trunkRadius, 0, trunkHeight, palette.Wall, unitsPerMeter);
+		brushCount++;
+		planeDefinitions += 6;
+
+		WriteLocalBox(sw, pos.X - canopyRadius, pos.X + canopyRadius, pos.Z - canopyRadius, pos.Z + canopyRadius, canopyBottom, height, palette.Roof, unitsPerMeter);
+		brushCount++;
+		planeDefinitions += 6;
+	}
+
+	private static void WriteLocalBox(
+		StreamWriter sw,
+		double minX,
+		double maxX,
+		double minZ,
+		double maxZ,
+		double minHeight,
+		double maxHeight,
+		string material,
+		double unitsPerMeter)
+	{
+		Vec3 mapMin = ExportHelpers.ToMapCoordinates(new Vec3(minX, 0, maxZ), minHeight, unitsPerMeter);
+		Vec3 mapMax = ExportHelpers.ToMapCoordinates(new Vec3(maxX, 0, minZ), maxHeight, unitsPerMeter);
+		WriteBoxSolid(sw, mapMin, mapMax, material);
+	}
+
+	private static void ExportForestPatch(
+		StreamWriter sw,
+		PlacedVegetation veg,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		if (veg.Footprint == null)
+			return;
+
+		const double topHeight = 0.05;
+		const double bottomHeight = -0.05;
+
+		// Export the vegetation footprint as thin convex ground patches.
+		Polygon footprint = veg.Footprint.EnsureCcw();
+		IReadOnlyList<Polygon> parts = footprint.IsConvex() ? [footprint] : ConvexPartitioner.Partition(footprint);
+		foreach (Polygon part in parts)
+		{
+			sw.Write("\n{\n");
+			brushCount++;
+			planeDefinitions += part.Count + 2;
+			WriteConvexPrismFaces(sw, part, topHeight, bottomHeight, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter);
+			sw.Write("}\n");
+		}
+	}
+
+	private static void ExportGrassPatch(
+		StreamWriter sw,
+		PlacedVegetation veg,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		ExportForestPatch(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+	}
+
+	private static void ExportScrubPatch(
+		StreamWriter sw,
+		PlacedVegetation veg,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		ExportForestPatch(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 	}
 }

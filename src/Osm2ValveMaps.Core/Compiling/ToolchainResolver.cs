@@ -250,7 +250,14 @@ internal static class ToolchainResolver
 				toolchain.Name,
 				options.RunVisibility,
 				options.RunLighting,
-				options.Threads),
+				options.Threads,
+				options.SuppressConsole,
+				options.FastVis,
+				options.FastRad,
+				options.VisMaxDistance,
+				options.LowMemoryRad,
+				options.TexDataKb,
+				options.LightDataKb),
 			issues);
 	}
 

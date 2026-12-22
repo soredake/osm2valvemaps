@@ -85,6 +85,49 @@ public sealed class Polygon
 		}
 		return true;
 	}
+
+	/// <summary>Returns the centroid (center of mass) of the polygon projected on X/Z plane.</summary>
+	public Vec3 Centroid()
+	{
+		if (Vertices.Length == 0)
+			return Vec3.Zero;
+		if (Vertices.Length == 1)
+			return new Vec3(Vertices[0].X, 0, Vertices[0].Z);
+		if (Vertices.Length == 2)
+			return new Vec3((Vertices[0].X + Vertices[1].X) * 0.5, 0, (Vertices[0].Z + Vertices[1].Z) * 0.5);
+
+		double area = 0;
+		double cx = 0;
+		double cz = 0;
+
+		for (int i = 0; i < Vertices.Length; i++)
+		{
+			Vec3 a = Vertices[i];
+			Vec3 b = Vertices[(i + 1) % Vertices.Length];
+			double cross = a.X * b.Z - b.X * a.Z;
+			area += cross;
+			cx += (a.X + b.X) * cross;
+			cz += (a.Z + b.Z) * cross;
+		}
+
+		area *= 0.5;
+		if (Math.Abs(area) < 1e-10)
+		{
+			// Degenerate - return average
+			cx = 0;
+			cz = 0;
+			foreach (Vec3 v in Vertices)
+			{
+				cx += v.X;
+				cz += v.Z;
+			}
+			return new Vec3(cx / Vertices.Length, 0, cz / Vertices.Length);
+		}
+
+		cx /= (6 * area);
+		cz /= (6 * area);
+		return new Vec3(cx, 0, cz);
+	}
 }
 
 /// <summary>Flat X/Z geometry helpers used by the convex partitioner.</summary>

@@ -32,6 +32,27 @@ public sealed record CompileOptions
 
 	/// <summary>Thread count to pass to the compiler toolchain.</summary>
 	public int EffectiveThreads => Threads > 0 ? Threads : Math.Max(1, Environment.ProcessorCount);
+
+	/// <summary>Disable compiler console window pop-ups (GoldSrc: -console 0). Default true.</summary>
+	public bool SuppressConsole { get; init; } = true;
+
+	/// <summary>Enable fast/low-quality visibility compilation (GoldSrc VIS: -fast). Default false.</summary>
+	public bool FastVis { get; init; } = false;
+
+	/// <summary>Enable fast/low-quality lighting compilation (GoldSrc RAD: -fast). Default false.</summary>
+	public bool FastRad { get; init; } = false;
+
+	/// <summary>Maximum visibility distance for VIS stage (GoldSrc: -maxdistance). Zero means default (unlimited).</summary>
+	public int VisMaxDistance { get; init; } = 0;
+
+	/// <summary>Use sparse VIS matrix for RAD to reduce memory usage (GoldSrc RAD: -vismatrix sparse). Default false.</summary>
+	public bool LowMemoryRad { get; init; } = false;
+
+	/// <summary>Texture data memory limit in KB for GoldSrc compilers (CSG/BSP/VIS/RAD: -texdata). Zero means default.</summary>
+	public int TexDataKb { get; init; } = 0;
+
+	/// <summary>Lighting data memory limit in KB for GoldSrc compilers (RAD: -lightdata). Zero means default.</summary>
+	public int LightDataKb { get; init; } = 0;
 }
 
 /// <summary>One resolved compiler executable.</summary>
@@ -50,7 +71,14 @@ public sealed record CompilationPlan(
 	string ToolchainName,
 	bool RunVisibility,
 	bool RunLighting,
-	int Threads = 0)
+	int Threads = 0,
+	bool SuppressConsole = true,
+	bool FastVis = false,
+	bool FastRad = false,
+	int VisMaxDistance = 0,
+	bool LowMemoryRad = false,
+	int TexDataKb = 0,
+	int LightDataKb = 0)
 {
 	public TargetProfile Profile => TargetProfile.From(Target);
 	public EngineFamily Family => Profile.Family;

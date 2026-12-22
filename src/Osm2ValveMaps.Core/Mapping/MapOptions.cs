@@ -166,6 +166,10 @@ public sealed class MapOptions
 	public GeoBounds? Bounds { get; set; }
 	public string? Wad { get; set; }
 	public MaterialOverrides Materials { get; set; } = new();
+	/// <summary>Whether highway/road features are imported and exported.</summary>
+	public bool ImportRoads { get; set; } = true;
+	/// <summary>Whether trees and vegetation areas are imported and exported.</summary>
+	public bool ImportVegetation { get; set; } = true;
 	/// <summary>Optional campaign transitions written by the GoldSrc MAP exporter.</summary>
 	public IReadOnlyList<CampaignGate>? CampaignGates { get; set; }
 
@@ -197,6 +201,8 @@ public sealed class MapOptions
 			Target = Target,
 			Bounds = Bounds,
 			Wad = Wad,
+			ImportRoads = ImportRoads,
+			ImportVegetation = ImportVegetation,
 			CampaignGates = CampaignGates,
 			Materials = new MaterialOverrides
 			{

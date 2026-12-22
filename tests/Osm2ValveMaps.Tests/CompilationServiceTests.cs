@@ -87,22 +87,23 @@ public sealed class CompilationServiceTests
 			"Sven Co-op SDK",
 			RunVisibility: true,
 			RunLighting: true,
-			Threads: 3);
+			Threads: 3,
+			SuppressConsole: true); // Default is true, so -console 0 is expected
 		var runner = new CapturingProcessRunner("fake-rad.exe");
 
 		new CompilationService(runner).Compile(plan);
 
 		Assert.Equal(
-			["-threads", "3", "-nowadtextures", "city.map"],
+			["-threads", "3", "-console", "0", "-nowadtextures", "city.map"],
 			runner.Calls.Single(call => call.Executable == "fake-csg.exe").Arguments);
 		Assert.Equal(
-			["-threads", "3", "city"],
+			["-threads", "3", "-console", "0", "city"],
 			runner.Calls.Single(call => call.Executable == "fake-bsp.exe").Arguments);
 		Assert.Equal(
-			["-threads", "3", "city"],
+			["-threads", "3", "-console", "0", "city"],
 			runner.Calls.Single(call => call.Executable == "fake-vis.exe").Arguments);
 		Assert.Equal(
-			["-threads", "3", "city"],
+			["-threads", "3", "-console", "0", "city"],
 			runner.Calls.Single(call => call.Executable == "fake-rad.exe").Arguments);
 	}
 

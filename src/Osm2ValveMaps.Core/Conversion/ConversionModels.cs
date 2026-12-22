@@ -48,7 +48,7 @@ public sealed class LoadedMap
 	internal object LayoutLock { get; } = new();
 }
 
-internal readonly record struct LayoutKey(double RotationDegrees, GeoBounds? Bounds);
+internal readonly record struct LayoutKey(double RotationDegrees, GeoBounds? Bounds, bool ImportRoads, bool ImportVegetation);
 
 public sealed record ConversionJob(ExportFormat Format, MapOptions Options, string OutputPath);
 

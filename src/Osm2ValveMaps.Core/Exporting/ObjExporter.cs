@@ -92,6 +92,9 @@ public static class ObjExporter
 		return new ObjExportResult((int)Math.Min(vertexCount, int.MaxValue), faceCount, layout.Buildings.Count);
 	}
 
+	// Roads and vegetation export methods would be added here for OBJ format
+	// Currently not implemented as OBJ is primarily for building visualization
+
 	private static void WriteFace(StreamWriter sw, long first, int count)
 	{
 		sw.Write("f");

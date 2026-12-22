@@ -135,6 +135,24 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,8">
+                            <StackPanel Spacing="2">
+                                <CheckBox Content="Import roads and paths"
+                                          IsChecked="{Binding ImportRoads, Mode=TwoWay}" />
+                                <CheckBox Content="Import vegetation and trees"
+                                          IsChecked="{Binding ImportVegetation, Mode=TwoWay}" />
+                                <TextBlock Text="Includes OSM highway, tree, forest and grass features."
+                                           Margin="0,4,0,2"
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
                         <StackPanel Spacing="5">
                             <TextBlock Text="Target profile" FontWeight="SemiBold" FontSize="13" />
                             <ComboBox ItemsSource="{Binding ProfileOptions}"
@@ -292,6 +310,37 @@
                                     <TextBlock Text="Compiler threads" FontSize="12" />
                                     <TextBox Text="{Binding CompileThreadsText, Mode=TwoWay}"
                                              PlaceholderText="All available logical processors" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Suppress compiler console windows" FontSize="12" />
+                                    <CheckBox Content="Hide console pop-ups (-console 0)" IsChecked="{Binding SuppressConsole, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Fast VIS (GoldSrc: -fast)" FontSize="12" />
+                                    <CheckBox Content="Enable fast/low-quality visibility" IsChecked="{Binding FastVis, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Fast RAD (GoldSrc: -fast)" FontSize="12" />
+                                    <CheckBox Content="Enable fast/low-quality lighting" IsChecked="{Binding FastRad, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="VIS max distance (GoldSrc: -maxdistance)" FontSize="12" />
+                                    <TextBox Text="{Binding VisMaxDistanceText, Mode=TwoWay}"
+                                             PlaceholderText="Unlimited" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Low-memory RAD (GoldSrc: -vismatrix sparse)" FontSize="12" />
+                                    <CheckBox Content="Use sparse VIS matrix" IsChecked="{Binding LowMemoryRad, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Texture memory limit KB (GoldSrc: -texdata)" FontSize="12" />
+                                    <TextBox Text="{Binding TexDataKbText, Mode=TwoWay}"
+                                             PlaceholderText="Default" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Lighting memory limit KB (GoldSrc RAD: -lightdata)" FontSize="12" />
+                                    <TextBox Text="{Binding LightDataKbText, Mode=TwoWay}"
+                                             PlaceholderText="Default" />
                                 </StackPanel>
                                 <TextBlock Text="Leave paths empty to auto-detect from Steam. The BSP is placed in the BSP output directory, the game's maps folder, or beside the exported file."
                                            FontSize="11"
