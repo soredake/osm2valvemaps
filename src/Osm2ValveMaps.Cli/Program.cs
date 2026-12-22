@@ -120,6 +120,7 @@ public static class Program
 			LowMemoryRad = options.LowMemoryRad,
 			TexDataKb = options.TexDataKb,
 			LightDataKb = options.LightDataKb,
+			Verbose = options.Verbose,
 		};
 
 		if (options.TileAuto)
@@ -156,10 +157,11 @@ public static class Program
 		if (map.SkippedBuildings + analysis.SkippedBuildings > 0)
 			stdout.WriteLine($"Skipped buildings: {map.SkippedBuildings + analysis.SkippedBuildings}");
 
-		foreach (string warning in analysis.Warnings.Take(20))
+		int warningLimit = options.Verbose ? int.MaxValue : 20;
+		foreach (string warning in analysis.Warnings.Take(warningLimit))
 			stderr.WriteLine($"warning: {warning}");
-		if (analysis.Warnings.Count > 20)
-			stderr.WriteLine($"warning: {analysis.Warnings.Count - 20} more warning(s) omitted.");
+		if (!options.Verbose && analysis.Warnings.Count > 20)
+			stderr.WriteLine($"warning: {analysis.Warnings.Count - 20} more warning(s) omitted. Pass --verbose to show all warnings.");
 
 		string objPath = Path.ChangeExtension(options.InputPath, ".obj");
 		string mapPath = Path.ChangeExtension(options.InputPath, ".map");
@@ -234,6 +236,8 @@ public static class Program
 			{
 				stdout.WriteLine($"compile: {compilePlan.ToolchainName} ({compilePlan.Profile.Name}) -> {compilePlan.OutputBspPath}");
 				CompilationResult compileResult = compilationService.Compile(compilePlan, progress: new CompileProgressWriter(stdout));
+				if (options.Verbose)
+					WriteVerboseCompilation(stdout, compileResult);
 				ConversionIssue? compileFailure = compileResult.Issues.FirstOrDefault(issue => issue.Severity == IssueSeverity.Error);
 				if (compileFailure is not null)
 				{
@@ -501,6 +505,12 @@ public static class Program
 					}
 					cli.LightDataKb = lightData;
 					break;
+				case "--verbose":
+				case "-verbose":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.Verbose = true;
+					break;
 				case "--wall":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string wallText, out error))
 						return false;
@@ -676,6 +686,7 @@ public static class Program
 		writer.WriteLine("  --low-memory-rad     use sparse VIS matrix for RAD (GoldSrc: -vismatrix sparse)");
 		writer.WriteLine("  --texdata <kb>       texture memory limit in KB (GoldSrc: -texdata)");
 		writer.WriteLine("  --lightdata <kb>     lighting memory limit in KB (GoldSrc RAD: -lightdata)");
+		writer.WriteLine("  --verbose            print verbose diagnostics and pass -verbose to GoldSrc compiler stages");
 		writer.WriteLine("  -h, --help           show this help");
 		writer.WriteLine("  --version            print the program version");
 		writer.WriteLine();
@@ -695,6 +706,20 @@ public static class Program
 		writer.WriteLine("GoldSrc profiles use stock halflife.wad texture names (15 characters max):");
 		writer.WriteLine("wall C1A0_LABW7, roof C1A0_LABW7B, ceiling C1A0_LABFLRB, ground C1A0_LABFLR, sky SKY.");
 		writer.WriteLine("The hl2 profile uses Source material paths (VMF defaults) and Source spawn height.");
+	}
+
+	internal static void WriteVerboseCompilation(TextWriter stdout, CompilationResult compileResult)
+	{
+		foreach (CompileStageResult stage in compileResult.Stages)
+		{
+			if (stage.Skipped)
+				continue;
+
+			string arguments = stage.Arguments is null ? "" : " " + string.Join(" ", stage.Arguments);
+			stdout.WriteLine($"compile: {stage.DisplayName} command: \"{stage.ExecutablePath}\"{arguments}");
+			if (!string.IsNullOrWhiteSpace(stage.Output))
+				stdout.WriteLine(stage.Output.TrimEnd());
+		}
 	}
 
 	private sealed class CompileProgressWriter(TextWriter stdout) : IProgress<ConversionProgress>
@@ -735,5 +760,6 @@ public static class Program
 		public bool LowMemoryRad { get; set; }
 		public int TexDataKb { get; set; }
 		public int LightDataKb { get; set; }
+		public bool Verbose { get; set; }
 	}
 }

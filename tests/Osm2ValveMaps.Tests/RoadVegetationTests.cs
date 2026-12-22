@@ -109,6 +109,41 @@ public class RoadVegetationTests
 		Assert.True(exported.PlaneDefinitions > baseline.PlaneDefinitions);
 		string map = File.ReadAllText(temp.File("with.map"));
 		Assert.Contains("\"classname\" \"worldspawn\"", map);
+
+		// Every top-level block after worldspawn must be an entity; bare road/vegetation brushes
+		// outside worldspawn make the CSG parser fail with an incomplete entity string error.
+		List<string> topLevelBlocks = TopLevelMapBlocks(map);
+		Assert.True(topLevelBlocks.Count >= 3);
+		Assert.Contains("\"classname\" \"worldspawn\"", topLevelBlocks[0]);
+		for (int i = 1; i < topLevelBlocks.Count; i++)
+			Assert.Contains("\"classname\"", topLevelBlocks[i]);
+	}
+
+	private static List<string> TopLevelMapBlocks(string map)
+	{
+		var blocks = new List<string>();
+		int depth = 0;
+		int start = -1;
+		for (int i = 0; i < map.Length; i++)
+		{
+			if (map[i] == '{')
+			{
+				if (depth == 0)
+					start = i;
+				depth++;
+			}
+			else if (map[i] == '}')
+			{
+				depth--;
+				if (depth == 0 && start >= 0)
+				{
+					blocks.Add(map[start..(i + 1)]);
+					start = -1;
+				}
+			}
+		}
+
+		return blocks;
 	}
 
 	[Fact]

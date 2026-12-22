@@ -135,6 +135,8 @@ internal static class TiledRunner
 				{
 					stdout.WriteLine($"compile: {compilePlan.ToolchainName} ({compilePlan.Profile.Name}) -> {compilePlan.OutputBspPath}");
 					CompilationResult compileResult = compilationService.Compile(compilePlan, progress: new CompileProgressWriter(stdout));
+					if (request.CompileOptions.Verbose)
+						Program.WriteVerboseCompilation(stdout, compileResult);
 					ConversionIssue? compileFailure = compileResult.Issues.FirstOrDefault(issue => issue.Severity == IssueSeverity.Error);
 					if (compileFailure is not null)
 					{

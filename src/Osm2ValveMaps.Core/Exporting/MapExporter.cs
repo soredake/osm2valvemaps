@@ -93,6 +93,10 @@ public static class MapExporter
 			planeDefinitions += 6;
 		}
 
+		// Roads and vegetation are world geometry and must be emitted inside worldspawn.
+		ExportRoads(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
+		ExportVegetation(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
+
 		sw.Write("}\n"); // end world
 
 		sw.Write("\n{\n");
@@ -140,12 +144,6 @@ public static class MapExporter
 				entityCount++;
 			}
 		}
-
-		// Export roads
-		ExportRoads(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
-
-		// Export vegetation
-		ExportVegetation(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
 
 		return new MapExportResult(brushCount, entityCount, planeDefinitions, discardedDegenerateParts);
 	}
@@ -325,25 +323,22 @@ public static class MapExporter
 		string bottomMaterial,
 		double unitsPerMeter)
 	{
-		// Top face - triangulate from vertex 0
-		for (int i = 1; i < polygon.Count - 1; i++)
-		{
-			Vec3 top0 = ExportHelpers.ToMapCoordinates(polygon.At(0), topHeight, unitsPerMeter);
-			Vec3 top1 = ExportHelpers.ToMapCoordinates(polygon.At(i), topHeight, unitsPerMeter);
-			Vec3 top2 = ExportHelpers.ToMapCoordinates(polygon.At(i + 1), topHeight, unitsPerMeter);
-			WriteFace(sw, top0, top1, top2, topMaterial, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
-		}
+		if (polygon.Count < 3)
+			return;
 
-		// Bottom face - triangulate from vertex 0 (reversed winding for correct normal)
-		for (int i = 1; i < polygon.Count - 1; i++)
-		{
-			Vec3 bottom0 = ExportHelpers.ToMapCoordinates(polygon.At(i + 1), bottomHeight, unitsPerMeter);
-			Vec3 bottom1 = ExportHelpers.ToMapCoordinates(polygon.At(i), bottomHeight, unitsPerMeter);
-			Vec3 bottom2 = ExportHelpers.ToMapCoordinates(polygon.At(0), bottomHeight, unitsPerMeter);
-			WriteFace(sw, bottom0, bottom1, bottom2, bottomMaterial, new Vec3(1, 0, 0), new Vec3(0, 1, 0));
-		}
+		// Top face - single plane using first three vertices
+		Vec3 top0 = ExportHelpers.ToMapCoordinates(polygon.At(0), topHeight, unitsPerMeter);
+		Vec3 top1 = ExportHelpers.ToMapCoordinates(polygon.At(1), topHeight, unitsPerMeter);
+		Vec3 top2 = ExportHelpers.ToMapCoordinates(polygon.At(2), topHeight, unitsPerMeter);
+		WriteFace(sw, top0, top1, top2, topMaterial, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
 
-		// Side faces
+		// Bottom face - single plane (reversed winding for correct normal)
+		Vec3 bottom0 = ExportHelpers.ToMapCoordinates(polygon.At(0), bottomHeight, unitsPerMeter);
+		Vec3 bottom1 = ExportHelpers.ToMapCoordinates(polygon.At(2), bottomHeight, unitsPerMeter);
+		Vec3 bottom2 = ExportHelpers.ToMapCoordinates(polygon.At(1), bottomHeight, unitsPerMeter);
+		WriteFace(sw, bottom0, bottom1, bottom2, bottomMaterial, new Vec3(1, 0, 0), new Vec3(0, 1, 0));
+
+		// Side faces - one per edge
 		for (int i = 0; i < polygon.Count; i++)
 		{
 			Vec3 a = polygon.At(i);

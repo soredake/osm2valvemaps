@@ -106,7 +106,7 @@ public sealed class CompilationService : ICompilationService
 					stem + ".bsp",
 					stem);
 				ProcessRunResult run = _processRunner.Run(executable, arguments, stagingDirectory, ct);
-				stages.Add(new CompileStageResult(stage.Stage, stage.DisplayName, executable, run.ExitCode, Skipped: false, run.Output));
+				stages.Add(new CompileStageResult(stage.Stage, stage.DisplayName, executable, run.ExitCode, Skipped: false, run.Output, arguments));
 
 				if (!run.Started)
 				{
@@ -219,6 +219,10 @@ public sealed class CompilationService : ICompilationService
 		{
 			arguments.Add("-console");
 			arguments.Add("0");
+		}
+		if (plan.Family == EngineFamily.GoldSrc && plan.Verbose)
+		{
+			arguments.Add("-verbose");
 		}
 
 		switch (stage)

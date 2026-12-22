@@ -108,6 +108,40 @@ public sealed class CompilationServiceTests
 	}
 
 	[Fact]
+	public void Compile_PassesVerboseFlagToEveryGoldSrcCompilerStageWhenEnabled()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		CompilationPlan plan = new(
+			MapTarget.Sven,
+			ExportFormat.Map,
+			mapPath,
+			temp.File("maps/city.bsp"),
+			[
+				new CompileTool(CompileStage.Csg, "CSG", "fake-csg.exe"),
+				new CompileTool(CompileStage.Bsp, "BSP", "fake-bsp.exe"),
+				new CompileTool(CompileStage.Vis, "VIS", "fake-vis.exe"),
+				new CompileTool(CompileStage.Rad, "RAD", "fake-rad.exe")
+			],
+			[],
+			[],
+			null,
+			"Sven Co-op SDK",
+			RunVisibility: true,
+			RunLighting: true,
+			Threads: 3,
+			SuppressConsole: true,
+			Verbose: true);
+		var runner = new CapturingProcessRunner("none.exe");
+
+		CompilationResult result = new CompilationService(runner).Compile(plan);
+
+		Assert.True(result.Succeeded);
+		Assert.All(runner.Calls, call => Assert.Contains("-verbose", call.Arguments));
+		Assert.All(result.Stages, stage => Assert.Contains("-verbose", stage.Arguments!));
+	}
+
+	[Fact]
 	public void Compile_DefaultsThreadsToAllAvailableProcessors()
 	{
 		using var temp = new TempDirectory();

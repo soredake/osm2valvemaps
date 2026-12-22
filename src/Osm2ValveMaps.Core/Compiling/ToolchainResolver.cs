@@ -257,7 +257,8 @@ internal static class ToolchainResolver
 				options.VisMaxDistance,
 				options.LowMemoryRad,
 				options.TexDataKb,
-				options.LightDataKb),
+				options.LightDataKb,
+				options.Verbose),
 			issues);
 	}
 

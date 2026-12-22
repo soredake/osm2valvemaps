@@ -53,6 +53,9 @@ public sealed record CompileOptions
 
 	/// <summary>Lighting data memory limit in KB for GoldSrc compilers (RAD: -lightdata). Zero means default.</summary>
 	public int LightDataKb { get; init; } = 0;
+
+	/// <summary>Enable verbose compiler diagnostics (GoldSrc: -verbose).</summary>
+	public bool Verbose { get; init; } = false;
 }
 
 /// <summary>One resolved compiler executable.</summary>
@@ -78,7 +81,8 @@ public sealed record CompilationPlan(
 	int VisMaxDistance = 0,
 	bool LowMemoryRad = false,
 	int TexDataKb = 0,
-	int LightDataKb = 0)
+	int LightDataKb = 0,
+	bool Verbose = false)
 {
 	public TargetProfile Profile => TargetProfile.From(Target);
 	public EngineFamily Family => Profile.Family;
@@ -98,7 +102,8 @@ public sealed record CompileStageResult(
 	string ExecutablePath,
 	int ExitCode,
 	bool Skipped,
-	string Output);
+	string Output,
+	IReadOnlyList<string>? Arguments = null);
 
 public sealed record CompilationResult(
 	bool Succeeded,

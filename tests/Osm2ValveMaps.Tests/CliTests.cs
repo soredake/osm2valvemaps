@@ -27,7 +27,7 @@ public class CliTests
 			Assert.Equal(0, exitCode);
 			Assert.Equal(string.Empty, stderr);
 			Assert.Contains("Usage: osm2valvemaps <input.osm> [options]", stdout);
-			foreach (string expected in new[] { "--profile", "hl1", "cs16", "sven", "xash", "hl2", "--scale", "--rotation", "--wad", "--threads" })
+			foreach (string expected in new[] { "--profile", "hl1", "cs16", "sven", "xash", "hl2", "--scale", "--rotation", "--wad", "--threads", "--verbose" })
 				Assert.Contains(expected, stdout);
 		}
 	}
@@ -65,6 +65,19 @@ public class CliTests
 		AssertCliError(TestHelpers.RunCli(osm, "--threads"), "Option --threads requires a value.");
 		AssertCliError(TestHelpers.RunCli(osm, "--threads", "2"), "Compiler options (--tools, --game-dir, --maps-dir, --no-vis, --no-rad, --threads) require --compile.");
 		AssertCliError(TestHelpers.RunCli(osm, "other.osm"), "Unexpected argument: other.osm");
+	}
+
+	[Fact]
+	public void VerboseFlag_IsAcceptedWithoutCompile()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp);
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "--verbose");
+
+		Assert.Equal(0, exitCode);
+		Assert.Equal(string.Empty, stderr);
+		Assert.Contains("vmf: 7 solids, 2 entities (hl2) -> ", stdout);
 	}
 
 	[Fact]
