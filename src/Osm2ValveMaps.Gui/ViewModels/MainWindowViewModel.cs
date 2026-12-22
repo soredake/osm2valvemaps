@@ -86,6 +86,15 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial bool CompileAfterExport { get; set; }
 
 	[ObservableProperty]
+	public partial bool TileEnabled { get; set; }
+
+	[ObservableProperty]
+	public partial string TileMaxFacesText { get; set; } = "4000";
+
+	[ObservableProperty]
+	public partial bool LinkCampaign { get; set; }
+
+	[ObservableProperty]
 	public partial string ToolsPath { get; set; } = string.Empty;
 
 	[ObservableProperty]
@@ -156,6 +165,7 @@ public partial class MainWindowViewModel : ObservableObject
 	public bool HasResults => Results.Count > 0;
 	public bool ShowNoResults => Results.Count == 0;
 	public bool HasOutputDirectory => !string.IsNullOrWhiteSpace(OutputDirectory);
+	public bool CanLinkCampaign => TileEnabled && SupportsMap;
 	public bool CanResetOverwriteMemory => _settings.RememberOverwrite.HasValue;
 	public bool CanExport => HasMap && !IsBusy && HasSelectedFormat && HasOutputDirectory
 		&& (!CompileAfterExport || HasCompileSource)
@@ -219,6 +229,9 @@ public partial class MainWindowViewModel : ObservableObject
 			GroundMaterial = _settings.Ground ?? string.Empty;
 			SkyMaterial = _settings.Sky ?? string.Empty;
 			CompileAfterExport = _settings.CompileAfterExport;
+			TileEnabled = _settings.TileEnabled;
+			TileMaxFacesText = _settings.TileMaxFacesText ?? "4000";
+			LinkCampaign = _settings.LinkCampaign;
 			ToolsPath = _settings.ToolsDirectory ?? string.Empty;
 			GameDirectory = _settings.GameDirectory ?? string.Empty;
 			MapsDirectory = _settings.MapsDirectory ?? string.Empty;
@@ -230,6 +243,11 @@ public partial class MainWindowViewModel : ObservableObject
 			RunLighting = _settings.RunLighting;
 			SelectedProfile = AllProfiles.FirstOrDefault(option => option.Target == _settings.Profile) ?? AllProfiles[0];
 			normalized = NormalizeFormatsForProfile(preferPrimary: false);
+			if (LinkCampaign && (!TileEnabled || !SupportsMap))
+			{
+				LinkCampaign = false;
+				normalized = true;
+			}
 		}
 		finally
 		{
@@ -281,6 +299,7 @@ public partial class MainWindowViewModel : ObservableObject
 		OnPropertyChanged(nameof(SupportsMap));
 		OnPropertyChanged(nameof(ProfileDescription));
 		OnPropertyChanged(nameof(ProfileNote));
+		OnPropertyChanged(nameof(CanLinkCampaign));
 		if (_suppressSettings)
 			return;
 
@@ -288,11 +307,15 @@ public partial class MainWindowViewModel : ObservableObject
 		try
 		{
 			NormalizeFormatsForProfile(preferPrimary: true);
+			if (!SupportsMap)
+				LinkCampaign = false;
 		}
 		finally
 		{
 			_suppressSettings = false;
 		}
+
+		OnSettingChanged();
 
 		OnSettingChanged();
 	}
@@ -349,6 +372,44 @@ public partial class MainWindowViewModel : ObservableObject
 	partial void OnGroundMaterialChanged(string value) => OnSettingChanged();
 	partial void OnSkyMaterialChanged(string value) => OnSettingChanged();
 	partial void OnCompileAfterExportChanged(bool value) => OnCompileSettingChanged();
+	partial void OnTileMaxFacesTextChanged(string value) => OnTileSettingChanged();
+	partial void OnLinkCampaignChanged(bool value)
+	{
+		if (!_suppressSettings && value && !CanLinkCampaign)
+		{
+			_suppressSettings = true;
+			try
+			{
+				LinkCampaign = false;
+			}
+			finally
+			{
+				_suppressSettings = false;
+			}
+		}
+
+		OnTileSettingChanged();
+	}
+
+	partial void OnTileEnabledChanged(bool value)
+	{
+		if (!_suppressSettings && !value && LinkCampaign)
+		{
+			_suppressSettings = true;
+			try
+			{
+				LinkCampaign = false;
+			}
+			finally
+			{
+				_suppressSettings = false;
+			}
+		}
+
+		OnPropertyChanged(nameof(CanLinkCampaign));
+		OnTileSettingChanged();
+	}
+
 	partial void OnToolsPathChanged(string value) => OnCompileSettingChanged();
 	partial void OnGameDirectoryChanged(string value) => OnCompileSettingChanged();
 	partial void OnMapsDirectoryChanged(string value) => OnCompileSettingChanged();
@@ -365,6 +426,16 @@ public partial class MainWindowViewModel : ObservableObject
 		SaveSettings();
 		_compileIssues = [];
 		RebuildIssues();
+	}
+
+	private void OnTileSettingChanged()
+	{
+		if (_suppressSettings)
+			return;
+
+		SaveSettings();
+		ScheduleAnalysis();
+		NotifyState();
 	}
 
 	private void OnSettingChanged()
@@ -405,6 +476,9 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.Ground = NormalizeOptional(GroundMaterial);
 		_settings.Sky = NormalizeOptional(SkyMaterial);
 		_settings.CompileAfterExport = CompileAfterExport;
+		_settings.TileEnabled = TileEnabled;
+		_settings.TileMaxFacesText = TileMaxFacesText ?? string.Empty;
+		_settings.LinkCampaign = LinkCampaign;
 		_settings.ToolsDirectory = NormalizeOptional(ToolsPath);
 		_settings.GameDirectory = NormalizeOptional(GameDirectory);
 		_settings.MapsDirectory = NormalizeOptional(MapsDirectory);
@@ -749,14 +823,52 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 
 		MapOptions options = BuildOptions();
-		List<ConversionJob> jobs = BuildJobs(outputDirectory, options);
+		string stem = Path.GetFileNameWithoutExtension(InputPath);
+		bool tiled = TileEnabled;
+		int tileBudget = 0;
+		MapTilePlan? tilePlan = null;
+		IReadOnlyDictionary<string, IReadOnlyList<CampaignGate>>? campaign = null;
+		string? manifestPath = null;
+		if (tiled && !ValidateTilingSettings(options, out tileBudget))
+			return;
+
+		if (tiled)
+		{
+			try
+			{
+				tilePlan = TilePlanner.Plan(_loadedMap.Map, options, tileBudget);
+				if (LinkCampaign)
+					campaign = CampaignPlanner.Plan(_loadedMap.Map, tilePlan, options, stem);
+			}
+			catch (Exception ex) when (ex is MapLimitException or ArgumentException)
+			{
+				_exportIssues = [new ConversionIssue(IssueSeverity.Error, "tiles.plan", ex.Message, Field: "tileMaxFaces")];
+				RebuildIssues();
+				StatusMessage = "Tiling setup failed. Check the issues panel for details.";
+				return;
+			}
+
+			manifestPath = Path.Combine(outputDirectory, stem + ".tiles.json");
+		}
+
+		List<ConversionJob> jobs = tiled
+			? BuildTiledJobs(outputDirectory, stem, options, tilePlan!, campaign)
+			: BuildJobs(outputDirectory, options);
 		if (jobs.Count == 0)
 		{
 			StatusMessage = "Select at least one export format.";
 			return;
 		}
 
-		CompilationPlan? compilePlan = null;
+		var compileOptions = new CompileOptions
+		{
+			ToolsDirectory = NormalizeOptional(ToolsPath),
+			GameDirectory = NormalizeOptional(GameDirectory),
+			MapsDirectory = NormalizeOptional(MapsDirectory),
+			RunVisibility = RunVisibility,
+			RunLighting = RunLighting
+		};
+		var compilePlans = new List<CompilationPlan>();
 		if (CompileAfterExport)
 		{
 			if (!HasCompileSource)
@@ -771,26 +883,38 @@ public partial class MainWindowViewModel : ObservableObject
 				return;
 			}
 
-			string sourceStem = Path.GetFileNameWithoutExtension(InputPath);
-			string compileSourcePath = Path.Combine(outputDirectory, sourceStem + (SupportsVmf ? ".vmf" : ".map"));
-			var compileOptions = new CompileOptions
+			if (tiled)
 			{
-				ToolsDirectory = NormalizeOptional(ToolsPath),
-				GameDirectory = NormalizeOptional(GameDirectory),
-				MapsDirectory = NormalizeOptional(MapsDirectory),
-				RunVisibility = RunVisibility,
-				RunLighting = RunLighting
-			};
-			CompilePlanResult planResult = _compiler.Plan(options, compileSourcePath, compileOptions);
-			if (planResult.Plan is null)
-			{
-				_compileIssues = planResult.Issues.ToList();
-				RebuildIssues();
-				StatusMessage = "Compile setup failed. Check the issues panel for details.";
-				return;
-			}
+				foreach (MapTile tile in tilePlan!.Tiles)
+				{
+					string suffix = $"{stem}_{tile.Name}";
+					string compileSourcePath = Path.Combine(outputDirectory, suffix + (SupportsVmf ? ".vmf" : ".map"));
+					CompilePlanResult planResult = _compiler.Plan(options.WithBounds(tile.Bounds), compileSourcePath, compileOptions);
+					if (planResult.Plan is null)
+					{
+						_compileIssues = planResult.Issues.ToList();
+						RebuildIssues();
+						StatusMessage = $"Compile setup failed for tile {tile.Name}. Check the issues panel for details.";
+						return;
+					}
 
-			compilePlan = planResult.Plan;
+					compilePlans.Add(planResult.Plan);
+				}
+			}
+			else
+			{
+				string compileSourcePath = Path.Combine(outputDirectory, stem + (SupportsVmf ? ".vmf" : ".map"));
+				CompilePlanResult planResult = _compiler.Plan(options, compileSourcePath, compileOptions);
+				if (planResult.Plan is null)
+				{
+					_compileIssues = planResult.Issues.ToList();
+					RebuildIssues();
+					StatusMessage = "Compile setup failed. Check the issues panel for details.";
+					return;
+				}
+
+				compilePlans.Add(planResult.Plan);
+			}
 		}
 
 		var existingFiles = new List<string>();
@@ -806,8 +930,14 @@ public partial class MainWindowViewModel : ObservableObject
 			}
 		}
 
-		if (compilePlan is not null && File.Exists(compilePlan.OutputBspPath))
-			existingFiles.Add(compilePlan.OutputBspPath);
+		foreach (CompilationPlan compilePlan in compilePlans)
+		{
+			if (File.Exists(compilePlan.OutputBspPath))
+				existingFiles.Add(compilePlan.OutputBspPath);
+		}
+
+		if (manifestPath is not null && File.Exists(manifestPath))
+			existingFiles.Add(manifestPath);
 
 		if (existingFiles.Count > 0)
 		{
@@ -854,6 +984,19 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 
 		_exportIssues = [];
+		if (tiled)
+		{
+			foreach (MapTile tile in tilePlan!.Tiles.Where(tile => tile.ExceedsBudget))
+			{
+				_exportIssues.Add(new ConversionIssue(
+					IssueSeverity.Warning,
+					"tiles.over-budget",
+					string.Create(CultureInfo.InvariantCulture,
+						$"Tile {tile.Name} is estimated at {tile.EstimatedFaceDefinitions} faces, above the {tilePlan.FaceBudget} face budget; no smaller spatial split was possible."),
+					Field: "tileMaxFaces"));
+			}
+		}
+
 		_compileIssues = [];
 		Results.Clear();
 		OnResultsChanged();
@@ -865,11 +1008,10 @@ public partial class MainWindowViewModel : ObservableObject
 		IsExporting = true;
 		IsProgressIndeterminate = true;
 		ProgressValue = 0;
-		StatusMessage = "Exporting...";
+		StatusMessage = tiled ? $"Exporting {tilePlan!.Tiles.Count} tiles..." : "Exporting...";
 		NotifyState();
 
 		int progressFinished = 0;
-		int compileProgressFinished = 0;
 		try
 		{
 			var progress = new Progress<ConversionProgress>(p =>
@@ -896,7 +1038,7 @@ public partial class MainWindowViewModel : ObservableObject
 			foreach (ConversionFileResult file in result.Files)
 				Results.Add(CreateResultItem(file));
 			OnResultsChanged();
-			_exportIssues = result.Issues.ToList();
+			_exportIssues.AddRange(result.Issues);
 			RebuildIssues();
 
 			if (!result.Succeeded)
@@ -905,56 +1047,105 @@ public partial class MainWindowViewModel : ObservableObject
 				return;
 			}
 
-			StatusMessage = $"Exported {result.Files.Count} file{(result.Files.Count == 1 ? string.Empty : "s")} to {outputDirectory}.";
-			if (compilePlan is null)
+			int exportedFiles = result.Files.Count;
+			if (tiled)
+			{
+				TileManifest.Write(manifestPath!, stem, tilePlan!, campaign);
+				int tileCount = tilePlan!.Tiles.Count;
+				StatusMessage = $"Exported {exportedFiles} file{(exportedFiles == 1 ? string.Empty : "s")} for {tileCount} tile{(tileCount == 1 ? string.Empty : "s")} to {outputDirectory}.";
+			}
+			else
+			{
+				StatusMessage = $"Exported {exportedFiles} file{(exportedFiles == 1 ? string.Empty : "s")} to {outputDirectory}.";
+			}
+
+			if (compilePlans.Count == 0)
 				return;
 
 			IsCompiling = true;
 			IsProgressIndeterminate = true;
 			ProgressValue = 0;
 			NotifyState();
-			StatusMessage = $"Compiling {Path.GetFileName(compilePlan.SourcePath)} with {compilePlan.ToolchainName}...";
-			var compileProgress = new Progress<ConversionProgress>(p =>
+			int compiledCount = 0;
+			string? lastOutputPath = null;
+			for (int index = 0; index < compilePlans.Count; index++)
 			{
-				if (Volatile.Read(ref compileProgressFinished) == 0
-					&& !cts.IsCancellationRequested
-					&& sequence == _exportVersion && IsCompiling)
-					OnProgress(p);
-			});
-			CompilationResult compileResult = await Task.Run(
-				() => _compiler.Compile(compilePlan, cts.Token, compileProgress),
-				cts.Token);
-			Interlocked.Exchange(ref compileProgressFinished, 1);
+				CompilationPlan compilePlan = compilePlans[index];
+				string? tileLabel = tiled ? tilePlan!.Tiles[index].Name : null;
+				StatusMessage = tiled
+					? $"Compiling {tileLabel} ({index + 1}/{compilePlans.Count}) with {compilePlan.ToolchainName}..."
+					: $"Compiling {Path.GetFileName(compilePlan.SourcePath)} with {compilePlan.ToolchainName}...";
+				int compileProgressFinished = 0;
+				var compileProgress = new Progress<ConversionProgress>(p =>
+				{
+					if (Volatile.Read(ref compileProgressFinished) == 0
+						&& !cts.IsCancellationRequested
+						&& sequence == _exportVersion && IsCompiling)
+						OnProgress(p);
+				});
+				CompilationResult compileResult;
+				try
+				{
+					compileResult = await Task.Run(
+						() => _compiler.Compile(compilePlan, cts.Token, compileProgress),
+						cts.Token);
+				}
+				finally
+				{
+					Interlocked.Exchange(ref compileProgressFinished, 1);
+				}
 
-			if (sequence != _exportVersion || cts.IsCancellationRequested)
-			{
-				StatusMessage = "Compilation cancelled.";
+				if (sequence != _exportVersion || cts.IsCancellationRequested)
+				{
+					StatusMessage = "Compilation cancelled.";
+					return;
+				}
+
+				ProgressValue = 100.0;
+				IsProgressIndeterminate = false;
+				if (compileResult.Succeeded && compileResult.OutputPath is not null)
+				{
+					int ranStages = compileResult.Stages.Count(stage => !stage.Skipped);
+					Results.Add(new ResultItem
+					{
+						FormatLabel = "BSP",
+						Summary = $"{compilePlan.ToolchainName} ({compilePlan.Profile.Name}) — {ranStages} stage{(ranStages == 1 ? string.Empty : "s")}",
+						Path = compileResult.OutputPath,
+						IsBsp = true,
+						Target = compilePlan.Target
+					});
+					OnResultsChanged();
+					compiledCount++;
+					lastOutputPath = compileResult.OutputPath;
+					continue;
+				}
+
+				_compileIssues = compileResult.Issues
+					.Select(issue => tileLabel is null ? issue : issue with { Message = $"{tileLabel}: {issue.Message}" })
+					.ToList();
+				if (_compileIssues.All(issue => issue.Severity != IssueSeverity.Error))
+				{
+					_compileIssues.Add(new ConversionIssue(
+						IssueSeverity.Error,
+						"compile.failed",
+						tileLabel is null ? "Compilation failed without producing a BSP file." : $"{tileLabel}: Compilation failed without producing a BSP file."));
+				}
+
+				RebuildIssues();
+				StatusMessage = tiled
+					? $"Compilation failed for tile {tileLabel}. Check the issues panel for details."
+					: "Compilation failed. Check the issues panel for details.";
 				return;
 			}
 
-			ProgressValue = 100.0;
-			IsProgressIndeterminate = false;
-			if (compileResult.Succeeded && compileResult.OutputPath is not null)
+			if (tiled)
 			{
-				int ranStages = compileResult.Stages.Count(stage => !stage.Skipped);
-				Results.Add(new ResultItem
-				{
-					FormatLabel = "BSP",
-					Summary = $"{compilePlan.ToolchainName} ({compilePlan.Profile.Name}) — {ranStages} stage{(ranStages == 1 ? string.Empty : "s")}",
-					Path = compileResult.OutputPath,
-					IsBsp = true,
-					Target = compilePlan.Target
-				});
-				OnResultsChanged();
-				StatusMessage = $"Exported {result.Files.Count} file{(result.Files.Count == 1 ? string.Empty : "s")} and compiled {Path.GetFileName(compileResult.OutputPath)} with {compilePlan.ToolchainName}.";
+				int tileCount = tilePlan!.Tiles.Count;
+				StatusMessage = $"Exported {exportedFiles} file{(exportedFiles == 1 ? string.Empty : "s")} for {tileCount} tile{(tileCount == 1 ? string.Empty : "s")} and compiled {compiledCount} BSP{(compiledCount == 1 ? string.Empty : "s")} with {compilePlans[0].ToolchainName}.";
 			}
 			else
 			{
-				_compileIssues = compileResult.Issues.ToList();
-				if (_compileIssues.All(issue => issue.Severity != IssueSeverity.Error))
-					_compileIssues.Add(new ConversionIssue(IssueSeverity.Error, "compile.failed", "Compilation failed without producing a BSP file."));
-				RebuildIssues();
-				StatusMessage = "Compilation failed. Check the issues panel for details.";
+				StatusMessage = $"Exported {exportedFiles} file{(exportedFiles == 1 ? string.Empty : "s")} and compiled {Path.GetFileName(lastOutputPath ?? compilePlans[0].OutputBspPath)} with {compilePlans[0].ToolchainName}.";
 			}
 		}
 		catch (OperationCanceledException)
@@ -979,7 +1170,6 @@ public partial class MainWindowViewModel : ObservableObject
 		finally
 		{
 			Interlocked.Exchange(ref progressFinished, 1);
-			Interlocked.Exchange(ref compileProgressFinished, 1);
 			if (sequence == _exportVersion)
 			{
 				_exportCts = null;
@@ -990,6 +1180,89 @@ public partial class MainWindowViewModel : ObservableObject
 			}
 			cts.Dispose();
 		}
+	}
+
+	private bool ValidateTilingSettings(MapOptions options, out int faceBudget)
+	{
+		faceBudget = 0;
+		var issues = new List<ConversionIssue>();
+		if (!int.TryParse(TileMaxFacesText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out faceBudget)
+			|| faceBudget <= MapTilePlan.ShellFaceDefinitions)
+		{
+			issues.Add(new ConversionIssue(
+				IssueSeverity.Error,
+				"tiles.invalid-budget",
+				$"Tile face budget must be a whole number greater than {MapTilePlan.ShellFaceDefinitions} (the six shell boxes use {MapTilePlan.ShellFaceDefinitions} faces).",
+				Field: "tileMaxFaces"));
+		}
+
+		if (LinkCampaign)
+		{
+			if (!SupportsMap)
+			{
+				issues.Add(new ConversionIssue(
+					IssueSeverity.Error,
+					"tiles.link-profile",
+					"Campaign linking supports GoldSrc profiles only (hl1, cs16, sven, xash).",
+					Field: "linkCampaign"));
+			}
+
+			if (!ExportMap)
+			{
+				issues.Add(new ConversionIssue(
+					IssueSeverity.Error,
+					"tiles.link-format",
+					"Campaign linking requires MAP output. Select MAP or turn off campaign linking.",
+					Field: "linkCampaign"));
+			}
+
+			if (Math.Abs(options.RotationDegrees) > 1e-9)
+			{
+				issues.Add(new ConversionIssue(
+					IssueSeverity.Error,
+					"tiles.link-rotation",
+					"Campaign linking requires rotation 0 because trigger brushes are axis-aligned.",
+					Field: "rotation"));
+			}
+		}
+
+		if (issues.Count == 0)
+			return true;
+
+		_exportIssues = issues;
+		RebuildIssues();
+		StatusMessage = "Tiling setup failed. Check the issues panel for details.";
+		return false;
+	}
+
+	private List<ConversionJob> BuildTiledJobs(
+		string outputDirectory,
+		string stem,
+		MapOptions options,
+		MapTilePlan tilePlan,
+		IReadOnlyDictionary<string, IReadOnlyList<CampaignGate>>? campaign)
+	{
+		var jobs = new List<ConversionJob>();
+		foreach (MapTile tile in tilePlan.Tiles)
+		{
+			string suffix = $"{stem}_{tile.Name}";
+			MapOptions tileOptions = options.WithBounds(tile.Bounds);
+			MapOptions mapOptions = tileOptions;
+			if (campaign is not null && campaign.TryGetValue(tile.Name, out IReadOnlyList<CampaignGate>? gates) && gates.Count > 0)
+			{
+				mapOptions = tileOptions.Clone();
+				mapOptions.CampaignGates = gates;
+			}
+
+			if (ExportObj)
+				jobs.Add(new ConversionJob(ExportFormat.Obj, tileOptions, Path.Combine(outputDirectory, suffix + ".obj")));
+			if (ExportMap)
+				jobs.Add(new ConversionJob(ExportFormat.Map, mapOptions, Path.Combine(outputDirectory, suffix + ".map")));
+			if (ExportVmf)
+				jobs.Add(new ConversionJob(ExportFormat.Vmf, tileOptions, Path.Combine(outputDirectory, suffix + ".vmf")));
+		}
+
+		return jobs;
 	}
 
 	private List<ConversionJob> BuildJobs(string outputDirectory, MapOptions options)

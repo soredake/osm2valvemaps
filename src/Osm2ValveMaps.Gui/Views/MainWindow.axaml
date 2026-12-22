@@ -222,6 +222,31 @@
                                 CornerRadius="8"
                                 Padding="12">
                             <StackPanel Spacing="8">
+                                <TextBlock Text="Tiling for large maps" FontWeight="SemiBold" FontSize="13" />
+                                <CheckBox Content="Split into budget-aware tiles"
+                                          IsChecked="{Binding TileEnabled, Mode=TwoWay}" />
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Max estimated faces per tile" FontSize="12" />
+                                    <TextBox Text="{Binding TileMaxFacesText, Mode=TwoWay}"
+                                             PlaceholderText="4000"
+                                             IsEnabled="{Binding TileEnabled}" />
+                                </StackPanel>
+                                <CheckBox Content="Link tiles as a campaign"
+                                          IsChecked="{Binding LinkCampaign, Mode=TwoWay}"
+                                          IsEnabled="{Binding CanLinkCampaign}" />
+                                <TextBlock Text="Splits the map at building boundaries only when it exceeds the face budget. Outputs use &lt;name&gt;_tile_001.* plus &lt;name&gt;.tiles.json. Campaign links add trigger_changelevel and info_landmark entities and require a GoldSrc profile with MAP selected and rotation 0."
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12">
+                            <StackPanel Spacing="8">
                                 <TextBlock Text="Compile to BSP" FontWeight="SemiBold" FontSize="13" />
                                 <CheckBox Content="Compile after export"
                                           IsChecked="{Binding CompileAfterExport, Mode=TwoWay}" />

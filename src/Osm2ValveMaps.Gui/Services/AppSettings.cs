@@ -29,6 +29,9 @@ public sealed class AppSettings
 	public string? Ground { get; set; }
 	public string? Sky { get; set; }
 	public bool CompileAfterExport { get; set; }
+	public bool TileEnabled { get; set; }
+	public string TileMaxFacesText { get; set; } = "4000";
+	public bool LinkCampaign { get; set; }
 	public string? ToolsDirectory { get; set; }
 	public string? GameDirectory { get; set; }
 	public string? MapsDirectory { get; set; }

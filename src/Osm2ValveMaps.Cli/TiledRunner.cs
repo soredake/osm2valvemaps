@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Text;
-using System.Text.Json;
 
 using Osm2ValveMaps.Core;
 
@@ -149,7 +147,7 @@ internal static class TiledRunner
 			}
 
 			string manifestPath = Path.Combine(inputDirectory, $"{stem}.tiles.json");
-			WriteManifest(manifestPath, stem, tilePlan, campaign);
+			TileManifest.Write(manifestPath, stem, tilePlan, campaign);
 			stdout.WriteLine($"tiles: {tilePlan.Tiles.Count} tile(s) -> {manifestPath}");
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -174,65 +172,6 @@ internal static class TiledRunner
 		if (!compileFromVmf && !request.ExportMap)
 			return $"Compiling for profile '{profile.Name}' requires MAP output. Pass -map with --compile.";
 		return null;
-	}
-
-	private static void WriteManifest(
-		string path,
-		string stem,
-		MapTilePlan plan,
-		IReadOnlyDictionary<string, IReadOnlyList<CampaignGate>>? campaign)
-	{
-		using var stream = File.Create(path);
-		using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
-		{
-			writer.WriteStartObject();
-			writer.WriteString("source", stem + ".osm");
-			writer.WriteBoolean("linked", campaign is not null);
-			writer.WriteNumber("faceBudget", plan.FaceBudget);
-			writer.WritePropertyName("region");
-			WriteBounds(writer, plan.Region);
-			writer.WriteStartArray("tiles");
-			foreach (MapTile tile in plan.Tiles)
-			{
-				writer.WriteStartObject();
-				writer.WriteString("name", tile.Name);
-				writer.WriteString("map", $"{stem}_{tile.Name}");
-				writer.WritePropertyName("bounds");
-				WriteBounds(writer, tile.Bounds);
-				writer.WriteNumber("buildings", tile.BuildingCount);
-				writer.WriteNumber("estimatedFaces", tile.EstimatedFaceDefinitions);
-				writer.WriteBoolean("exceedsBudget", tile.ExceedsBudget);
-				writer.WriteStartArray("links");
-				if (campaign is not null && campaign.TryGetValue(tile.Name, out IReadOnlyList<CampaignGate>? gates))
-				{
-					foreach (CampaignGate gate in gates)
-					{
-						writer.WriteStartObject();
-						writer.WriteString("map", gate.TargetMap);
-						writer.WriteString("landmark", gate.LandmarkName);
-						writer.WriteEndObject();
-					}
-				}
-
-				writer.WriteEndArray();
-				writer.WriteEndObject();
-			}
-
-			writer.WriteEndArray();
-			writer.WriteEndObject();
-		}
-
-		stream.WriteByte((byte)'\n');
-	}
-
-	private static void WriteBounds(Utf8JsonWriter writer, GeoBounds bounds)
-	{
-		writer.WriteStartObject();
-		writer.WriteNumber("minLat", bounds.MinLat);
-		writer.WriteNumber("maxLat", bounds.MaxLat);
-		writer.WriteNumber("minLon", bounds.MinLon);
-		writer.WriteNumber("maxLon", bounds.MaxLon);
-		writer.WriteEndObject();
 	}
 
 	private static string FormatPrefix(ExportFormat format) => format switch

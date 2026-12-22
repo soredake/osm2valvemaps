@@ -539,4 +539,142 @@ public class GuiViewModelTests
 		Assert.Equal("Export cancelled.", viewModel.StatusMessage);
 		Assert.False(File.Exists(Path.Combine(temp.Path, "building.vmf")));
 	}
+
+	[Fact]
+	public void TilingSettings_LoadPersistAndFollowProfileRestrictions()
+	{
+		var store = new FakeSettingsStore(new AppSettings
+		{
+			Profile = MapTarget.Sven,
+			ExportVmf = false,
+			ExportMap = true,
+			TileEnabled = true,
+			TileMaxFacesText = "2500",
+			LinkCampaign = true
+		});
+		MainWindowViewModel viewModel = CreateViewModel(store: store);
+
+		Assert.True(viewModel.TileEnabled);
+		Assert.Equal("2500", viewModel.TileMaxFacesText);
+		Assert.True(viewModel.LinkCampaign);
+		Assert.True(viewModel.CanLinkCampaign);
+
+		viewModel.TileMaxFacesText = "3000";
+		viewModel.LinkCampaign = false;
+		Assert.Equal("3000", store.Current.TileMaxFacesText);
+		Assert.False(store.Current.LinkCampaign);
+
+		viewModel.SelectedProfile = MainWindowViewModel.AllProfiles.Single(profile => profile.Target == MapTarget.Hl2);
+		Assert.False(viewModel.CanLinkCampaign);
+		Assert.False(viewModel.LinkCampaign);
+		Assert.False(store.Current.LinkCampaign);
+	}
+
+	[Fact]
+	public async Task TiledExport_SplitsBuildingsLinksCampaignAndCompilesEachTile()
+	{
+		using var temp = new TempDirectory();
+		string input = temp.File("city.osm");
+		File.WriteAllText(input, TestHelpers.OsmWithBuildings(new[]
+		{
+			(0.0005, 0.0005, 0.0002, 10.0),
+			(0.0005, 0.0015, 0.0002, 12.0),
+			(0.0015, 0.0005, 0.0002, 14.0),
+			(0.0015, 0.0015, 0.0002, 16.0)
+		}));
+		var dialogs = new FakeDialogService { NextOpenPath = input };
+		var settings = new AppSettings
+		{
+			Profile = MapTarget.Sven,
+			ExportVmf = false,
+			ExportMap = true,
+			ExportObj = false,
+			TileEnabled = true,
+			TileMaxFacesText = "44",
+			LinkCampaign = true,
+			CompileAfterExport = true
+		};
+		MainWindowViewModel viewModel = CreateViewModel(
+			store: new FakeSettingsStore(settings),
+			dialogs: dialogs,
+			compiler: new FakeCompilationService());
+
+		await viewModel.OpenFileCommand.ExecuteAsync(null);
+		await viewModel.ExportCommand.ExecuteAsync(null);
+
+		Assert.DoesNotContain(viewModel.Issues, issue => issue.Severity == IssueSeverity.Error);
+		Assert.False(File.Exists(Path.Combine(temp.Path, "city.map")));
+		string manifestPath = Path.Combine(temp.Path, "city.tiles.json");
+		Assert.True(File.Exists(manifestPath));
+		string manifest = File.ReadAllText(manifestPath);
+		Assert.Contains("\"source\": \"city.osm\"", manifest);
+		Assert.Contains("\"linked\": true", manifest);
+
+		for (int index = 1; index <= 4; index++)
+		{
+			string suffix = $"city_tile_{index:000}";
+			Assert.True(File.Exists(Path.Combine(temp.Path, suffix + ".map")), $"Missing {suffix}.map");
+			Assert.True(File.Exists(Path.Combine(temp.Path, suffix + ".bsp")), $"Missing {suffix}.bsp");
+			Assert.Contains($"\"name\": \"tile_{index:000}\"", manifest);
+		}
+
+		string[] maps = Directory.GetFiles(temp.Path, "city_tile_*.map");
+		Assert.Equal(4, maps.Length);
+		string allMaps = string.Join("\n", maps.Select(File.ReadAllText));
+		Assert.Contains("\"classname\" \"trigger_changelevel\"", allMaps);
+		Assert.Contains("\"classname\" \"info_landmark\"", allMaps);
+
+		Assert.Equal(4, viewModel.Results.Count(result => result.IsBsp));
+		Assert.Contains("4 tiles", viewModel.StatusMessage);
+		Assert.Contains("compiled 4 BSPs", viewModel.StatusMessage);
+		Assert.True(viewModel.HasCompiledMap);
+	}
+
+	[Fact]
+	public async Task TiledExport_InvalidFaceBudget_ReportsIssueAndWritesNothing()
+	{
+		var settings = new AppSettings
+		{
+			Profile = MapTarget.Hl2,
+			ExportVmf = true,
+			ExportMap = false,
+			TileEnabled = true,
+			TileMaxFacesText = "36"
+		};
+		(MainWindowViewModel viewModel, _, _, TempDirectory temp, _) = await OpenSimpleAsync(settings: settings);
+		using (temp)
+		{
+			await viewModel.ExportCommand.ExecuteAsync(null);
+
+			Assert.Contains(viewModel.Issues, issue => issue.Code == "tiles.invalid-budget");
+			Assert.Contains("Tiling setup failed", viewModel.StatusMessage);
+			Assert.Empty(viewModel.Results);
+			Assert.False(File.Exists(Path.Combine(temp.Path, "building.vmf")));
+			Assert.False(File.Exists(Path.Combine(temp.Path, "building.tiles.json")));
+		}
+	}
+
+	[Fact]
+	public async Task TiledExport_CampaignLinkingRequiresZeroRotation()
+	{
+		var settings = new AppSettings
+		{
+			Profile = MapTarget.Sven,
+			ExportVmf = false,
+			ExportMap = true,
+			TileEnabled = true,
+			TileMaxFacesText = "100",
+			LinkCampaign = true,
+			RotationText = "15"
+		};
+		(MainWindowViewModel viewModel, _, _, TempDirectory temp, _) = await OpenSimpleAsync(settings: settings);
+		using (temp)
+		{
+			await viewModel.ExportCommand.ExecuteAsync(null);
+
+			Assert.Contains(viewModel.Issues, issue => issue.Code == "tiles.link-rotation");
+			Assert.Contains("Tiling setup failed", viewModel.StatusMessage);
+			Assert.False(File.Exists(Path.Combine(temp.Path, "building.map")));
+		}
+	}
 }
