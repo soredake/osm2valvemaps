@@ -63,15 +63,21 @@ public sealed class ResultItem
 	/// <summary>Resolved WAD file paths injected into the compiled map.</summary>
 	public IReadOnlyList<string>? ResolvedWads { get; init; }
 
+	/// <summary>Summary of resolved WAD file names for display.</summary>
+	public string? WadSummary => ResolvedWads is { Count: > 0 }
+		? string.Join(", ", ResolvedWads.Select(System.IO.Path.GetFileName))
+		: null;
+
 	/// <summary>Pre-formatted summary of the compile flags that were applied.</summary>
 	public string? CompileFlags { get; init; }
 
 	/// <summary>Detailed per-stage compilation results.</summary>
 	public IReadOnlyList<StageSummary>? StageDetails { get; init; }
 
-	public bool HasCompileDetails => ResolvedWads is { Count: > 0 }
-		|| !string.IsNullOrEmpty(CompileFlags)
-		|| StageDetails is { Count: > 0 };
+	public bool HasWads => ResolvedWads is { Count: > 0 };
+	public bool HasFlags => !string.IsNullOrEmpty(CompileFlags);
+	public bool HasStages => StageDetails is { Count: > 0 };
+	public bool HasCompileDetails => HasWads || HasFlags || HasStages;
 
 	public IBrush FormatBrush => IsBsp ? BspBrush : Format switch
 	{
@@ -87,4 +93,7 @@ public sealed record StageSummary(
 	string Executable,
 	IReadOnlyList<string> Arguments,
 	int ExitCode,
-	string? OutputTail);
+	string? OutputTail)
+{
+	public string ArgumentsText => Arguments.Count == 0 ? string.Empty : string.Join(" ", Arguments);
+}

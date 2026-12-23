@@ -537,6 +537,33 @@
                                                                    FontSize="11"
                                                                    TextWrapping="Wrap"
                                                                    ToolTip.Tip="{Binding Path}" />
+                                                        <StackPanel Spacing="2"
+                                                                    IsVisible="{Binding HasCompileDetails}"
+                                                                    Margin="0,4,0,0">
+                                                            <StackPanel Spacing="1" IsVisible="{Binding HasWads}">
+                                                                <TextBlock Text="WAD files" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" />
+                                                                <TextBlock Text="{Binding WadSummary}" FontSize="10" TextWrapping="Wrap" ToolTip.Tip="{Binding WadSummary}" />
+                                                            </StackPanel>
+                                                            <StackPanel Spacing="1" IsVisible="{Binding HasFlags}">
+                                                                <TextBlock Text="Compiler flags" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" />
+                                                                <TextBlock Text="{Binding CompileFlags}" FontSize="10" TextWrapping="Wrap" />
+                                                            </StackPanel>
+                                                            <Expander Header="Compiler stages"
+                                                                      FontSize="10"
+                                                                      IsVisible="{Binding HasStages}">
+                                                                <ItemsControl ItemsSource="{Binding StageDetails}" Margin="0,4,0,0">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:StageSummary">
+                                                                            <StackPanel Spacing="1" Margin="0,0,0,4">
+                                                                                <TextBlock Text="{Binding DisplayName}" FontSize="10" FontWeight="SemiBold" />
+                                                                                <TextBlock Text="{Binding Executable}" FontSize="9" Foreground="{StaticResource MutedBrush}" />
+                                                                                <TextBlock Text="{Binding ArgumentsText}" FontSize="9" TextWrapping="Wrap" />
+                                                                            </StackPanel>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </Expander>
+                                                        </StackPanel>
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
