@@ -15,14 +15,40 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   GoldSrc `.map` exporter.
 - [OpenStreetMap](https://www.openstreetmap.org/) and
   [OSM XML](https://wiki.openstreetmap.org/wiki/OSM_XML) — map export and input
-  format.
+  format. See [OSM XML input format and parser notes](OSM_XML.md) for primitive
+  semantics, extract/history caveats, multipolygons, and this parser's coverage.
+- [OSM file formats](https://wiki.openstreetmap.org/wiki/OSM_file_formats),
+  [OSM XML DTD](https://wiki.openstreetmap.org/wiki/OSM_XML/DTD), and
+  [API v0.6 DTD](https://wiki.openstreetmap.org/wiki/OSM_Protocol_Version_0.6/DTD)
+  — XML structure and distinction from binary/compressed formats.
+- [OSM Elements](https://wiki.openstreetmap.org/wiki/Elements),
+  [Node](https://wiki.openstreetmap.org/wiki/Node),
+  [Way](https://wiki.openstreetmap.org/wiki/Way), and
+  [Relation](https://wiki.openstreetmap.org/wiki/Relation) — primitive identity,
+  coordinates, ordered references, and member roles.
+- [Multipolygons](https://wiki.openstreetmap.org/wiki/Relation:multipolygon)
+  and [ring assembly algorithm](https://wiki.openstreetmap.org/wiki/Relation:multipolygon/Algorithm)
+  — outer/inner rings, split boundaries, and holes.
+- [Planet.osm/full](https://wiki.openstreetmap.org/wiki/Planet.osm/full) —
+  historical primitive versions in full-history extracts.
+- [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) and
+  [Overpass API QL](https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL)
+  — query recursion, incomplete references, and bbox selection semantics.
+- [LearnOSM: Getting OSM Data](https://learnosm.org/en/osm-data/getting-data)
+  — practical data acquisition/export choices (secondary guidance, not the
+  format specification).
 - [Bayazit polygon decomposition](https://mpen.ca/406/bayazit) — convex
   decomposition used for building footprints.
 - [Valve Map Format](https://developer.valvesoftware.com/wiki/Valve_Map_Format)
   and [VMF (Valve Map Format)](https://developer.valvesoftware.com/wiki/VMF_(Valve_Map_Format))
   — VMF format reference.
-- [MAP file format](https://developer.valvesoftware.com/wiki/MAP_(file_format))
-  — GoldSrc and Source `.map` brush text syntax.
+- [.NET library](https://github.com/LogicAndTrick/sledge-formats) — Sledge
+  formats/parser integration is used as a second-reader validation for emitted
+  GoldSrc/Valve `.map` files; production export remains owned by this project.
+  See the [Sledge.Formats.Map package](https://www.nuget.org/packages/Sledge.Formats.Map).
+- [Sledge.Formats](https://github.com/LogicAndTrick/sledge-formats) and
+  [Sledge.Formats.Map NuGet](https://www.nuget.org/packages/Sledge.Formats.Map)
+  — .NET MAP/VMF parsers and serializers used for MAP output validation.
 - [BSP (GoldSrc)](https://developer.valvesoftware.com/wiki/BSP_(GoldSrc)),
   [BSP30](https://developer.valvesoftware.com/wiki/BSP30),
   [BSP (Source)](https://developer.valvesoftware.com/wiki/BSP_(Source)), and

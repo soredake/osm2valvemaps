@@ -1,3 +1,6 @@
+using Sledge.Formats.Map.Formats;
+using Sledge.Formats.Map.Objects;
+
 namespace Osm2ValveMaps.Core;
 
 /// <summary>Valve 220 .map exporter for the selected target profile.</summary>
@@ -146,6 +149,21 @@ public static class MapExporter
 		}
 
 		return new MapExportResult(brushCount, entityCount, planeDefinitions, discardedDegenerateParts);
+	}
+
+	/// <summary>Validates an exported MAP file by reading it with Sledge.Formats.</summary>
+	public static MapFile ReadWithSledge(string path)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(path);
+		using FileStream stream = File.OpenRead(path);
+		return new QuakeMapFormat().Read(stream);
+	}
+
+	/// <summary>Counts parsed brush solids using Sledge.Formats.Map.</summary>
+	public static int CountSledgeSolids(string path)
+	{
+		MapFile map = ReadWithSledge(path);
+		return map.Worldspawn.FindAll().OfType<Solid>().Count();
 	}
 
 	private static List<Polygon> PrepareGoldSrcParts(Polygon part, double unitsPerMeter)
@@ -409,36 +427,100 @@ public static class MapExporter
 		ref int planeDefinitions)
 	{
 		double height = Math.Max(1.0, veg.Source.Height ?? 10.0);
-		const double trunkRadius = 0.5;
-		const double canopyRadius = 3.0;
-		double trunkHeight = height * 0.4;
-		double canopyBottom = height * 0.3;
+		const int sides = 8;
+		double trunkHeight = height * 0.45;
 		Vec3 pos = veg.Position;
 
-		// Simple tree: a narrow trunk box and a wider canopy box.
-		WriteLocalBox(sw, pos.X - trunkRadius, pos.X + trunkRadius, pos.Z - trunkRadius, pos.Z + trunkRadius, 0, trunkHeight, palette.Wall, unitsPerMeter);
+		// Tapered octagonal trunk instead of a square box.
+		sw.Write("\n{\n");
 		brushCount++;
-		planeDefinitions += 6;
+		planeDefinitions += sides + 2;
+		WriteConvexFrustumFaces(
+			sw,
+			RegularPolygon(pos, 0.45, sides),
+			RegularPolygon(pos, 0.3, sides),
+			0,
+			trunkHeight,
+			palette.Wall,
+			palette.Wall,
+			palette.Wall,
+			unitsPerMeter);
+		sw.Write("}\n");
 
-		WriteLocalBox(sw, pos.X - canopyRadius, pos.X + canopyRadius, pos.Z - canopyRadius, pos.Z + canopyRadius, canopyBottom, height, palette.Roof, unitsPerMeter);
-		brushCount++;
-		planeDefinitions += 6;
+		// Stepped, tapering canopy: a rough cone reads as a tree and avoids the
+		// "stack of boxes" silhouette that plain axis-aligned brushes produce.
+		double[] radii = [3.0, 2.2, 1.4, 0.4];
+		double[] levels = [height * 0.3, height * 0.58, height * 0.82, height];
+		for (int tier = 0; tier < radii.Length - 1; tier++)
+		{
+			// Slightly overlap tiers so no two brush faces are coplanar.
+			double bottom = levels[tier] - (tier == 0 ? 0 : 0.05);
+			sw.Write("\n{\n");
+			brushCount++;
+			planeDefinitions += sides + 2;
+			WriteConvexFrustumFaces(
+				sw,
+				RegularPolygon(pos, radii[tier], sides),
+				RegularPolygon(pos, radii[tier + 1], sides),
+				bottom,
+				levels[tier + 1],
+				palette.Roof,
+				palette.Roof,
+				palette.Roof,
+				unitsPerMeter);
+			sw.Write("}\n");
+		}
 	}
 
-	private static void WriteLocalBox(
+	/// <summary>Builds a regular polygon in the X/Z plane, counter-clockwise.</summary>
+	private static Polygon RegularPolygon(Vec3 center, double radius, int sides)
+	{
+		var vertices = new Vec3[sides];
+		for (int i = 0; i < sides; i++)
+		{
+			double angle = 2.0 * Math.PI * i / sides;
+			vertices[i] = new Vec3(center.X + Math.Cos(angle) * radius, 0, center.Z + Math.Sin(angle) * radius);
+		}
+
+		return new Polygon(vertices).EnsureCcw();
+	}
+
+	/// <summary>Writes a convex frustum between two matching polygons at different heights.</summary>
+	private static void WriteConvexFrustumFaces(
 		StreamWriter sw,
-		double minX,
-		double maxX,
-		double minZ,
-		double maxZ,
-		double minHeight,
-		double maxHeight,
-		string material,
+		Polygon bottomPolygon,
+		Polygon topPolygon,
+		double bottomHeight,
+		double topHeight,
+		string topMaterial,
+		string sideMaterial,
+		string bottomMaterial,
 		double unitsPerMeter)
 	{
-		Vec3 mapMin = ExportHelpers.ToMapCoordinates(new Vec3(minX, 0, maxZ), minHeight, unitsPerMeter);
-		Vec3 mapMax = ExportHelpers.ToMapCoordinates(new Vec3(maxX, 0, minZ), maxHeight, unitsPerMeter);
-		WriteBoxSolid(sw, mapMin, mapMax, material);
+		int sides = bottomPolygon.Count;
+		if (sides < 3 || topPolygon.Count != sides)
+			return;
+
+		Vec3 top0 = ExportHelpers.ToMapCoordinates(topPolygon.At(0), topHeight, unitsPerMeter);
+		Vec3 top1 = ExportHelpers.ToMapCoordinates(topPolygon.At(1), topHeight, unitsPerMeter);
+		Vec3 top2 = ExportHelpers.ToMapCoordinates(topPolygon.At(2), topHeight, unitsPerMeter);
+		WriteFace(sw, top0, top1, top2, topMaterial, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+
+		Vec3 bottom0 = ExportHelpers.ToMapCoordinates(bottomPolygon.At(0), bottomHeight, unitsPerMeter);
+		Vec3 bottom1 = ExportHelpers.ToMapCoordinates(bottomPolygon.At(2), bottomHeight, unitsPerMeter);
+		Vec3 bottom2 = ExportHelpers.ToMapCoordinates(bottomPolygon.At(1), bottomHeight, unitsPerMeter);
+		WriteFace(sw, bottom0, bottom1, bottom2, bottomMaterial, new Vec3(1, 0, 0), new Vec3(0, 1, 0));
+
+		for (int i = 0; i < sides; i++)
+		{
+			Vec3 a = bottomPolygon.At(i);
+			Vec3 b = bottomPolygon.At(i + 1);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomHeight, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomHeight, unitsPerMeter);
+			Vec3 v3 = ExportHelpers.ToMapCoordinates(topPolygon.At(i + 1), topHeight, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteFace(sw, v1, v2, v3, sideMaterial, uaxis, new Vec3(0, 0, -1));
+		}
 	}
 
 	private static void ExportForestPatch(

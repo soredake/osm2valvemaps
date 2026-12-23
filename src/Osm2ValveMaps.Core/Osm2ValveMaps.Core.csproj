@@ -6,4 +6,7 @@
     <RootNamespace>Osm2ValveMaps.Core</RootNamespace>
     <AssemblyName>Osm2ValveMaps.Core</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Sledge.Formats.Map" Version="1.2.9" />
+  </ItemGroup>
 </Project>

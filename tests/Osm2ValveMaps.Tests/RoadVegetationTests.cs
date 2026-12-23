@@ -81,7 +81,10 @@ public class RoadVegetationTests
 		Assert.Single(included.Roads);
 		Assert.Equal(6.0, included.Roads[0].Width);
 		Assert.Equal(2, included.Roads[0].Centerline.Length);
-		Assert.Equal(2, included.Vegetation.Count);
+		Assert.Single(included.Vegetation, veg => veg.Footprint != null);
+		Assert.Contains(included.Vegetation, veg => veg.Type == VegetationType.Tree && veg.Footprint == null);
+		// The forest footprint also receives scattered trees so wooded areas are not bare terrain.
+		Assert.True(included.Vegetation.Count > 2);
 
 		Assert.Empty(excluded.Roads);
 		Assert.Empty(excluded.Vegetation);
@@ -90,7 +93,44 @@ public class RoadVegetationTests
 		Assert.Single(roadsOnly.Roads);
 		Assert.Empty(roadsOnly.Vegetation);
 		Assert.Empty(vegetationOnly.Roads);
-		Assert.Equal(2, vegetationOnly.Vegetation.Count);
+		Assert.Single(vegetationOnly.Vegetation, veg => veg.Footprint != null);
+		Assert.True(vegetationOnly.Vegetation.Count > 2);
+	}
+
+	[Fact]
+	public void MapLayout_ScattersTreesInsideWoodedFootprintsDeterministically()
+	{
+		(_, MapLayout first) = BuildLayout(importRoads: false);
+		(_, MapLayout second) = BuildLayout(importRoads: false);
+
+		PlacedVegetation forest = Assert.Single(first.Vegetation, veg => veg.Footprint != null);
+		List<PlacedVegetation> scattered = first.Vegetation
+			.Where(veg => veg.Type == VegetationType.Tree && veg.Source.Id == forest.Source.Id)
+			.ToList();
+		Assert.NotEmpty(scattered);
+
+		foreach (PlacedVegetation tree in scattered)
+			Assert.True(PointInPolygon(forest.Footprint!, tree.Position.X, tree.Position.Z));
+
+		Assert.Equal(
+			scattered.Select(tree => (tree.Position.X, tree.Position.Z)),
+			second.Vegetation
+				.Where(veg => veg.Type == VegetationType.Tree && veg.Source.Id == forest.Source.Id)
+				.Select(tree => (tree.Position.X, tree.Position.Z)));
+	}
+
+	private static bool PointInPolygon(Polygon polygon, double x, double z)
+	{
+		bool inside = false;
+		for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+		{
+			Vec3 a = polygon.At(i);
+			Vec3 b = polygon.At(j);
+			if ((a.Z > z) != (b.Z > z) && x < (b.X - a.X) * (z - a.Z) / (b.Z - a.Z) + a.X)
+				inside = !inside;
+		}
+
+		return inside;
 	}
 
 	[Fact]
@@ -104,11 +144,14 @@ public class RoadVegetationTests
 		MapExporter.MapExportResult exported = MapExporter.Export(temp.File("with.map"), withFeatures, options);
 		MapExporter.MapExportResult baseline = MapExporter.Export(temp.File("without.map"), withoutFeatures, options);
 
-		// One road brush, two tree brushes and one forest patch.
-		Assert.Equal(baseline.Brushes + 4, exported.Brushes);
+		// One road brush, four brushes per tree (trunk + three canopy tiers), and one forest ground patch.
+		int treeCount = withFeatures.Vegetation.Count(veg => veg.Type == VegetationType.Tree);
+		Assert.True(treeCount > 1);
+		Assert.Equal(baseline.Brushes + 1 + treeCount * 4 + 1, exported.Brushes);
 		Assert.True(exported.PlaneDefinitions > baseline.PlaneDefinitions);
 		string map = File.ReadAllText(temp.File("with.map"));
 		Assert.Contains("\"classname\" \"worldspawn\"", map);
+		Assert.Equal(exported.Brushes, MapExporter.CountSledgeSolids(temp.File("with.map")));
 
 		// Every top-level block after worldspawn must be an entity; bare road/vegetation brushes
 		// outside worldspawn make the CSG parser fail with an incomplete entity string error.
@@ -157,9 +200,11 @@ public class RoadVegetationTests
 		VmfExporter.VmfExportResult exported = VmfExporter.Export(temp.File("with.vmf"), withFeatures, options);
 		VmfExporter.VmfExportResult baseline = VmfExporter.Export(temp.File("without.vmf"), withoutFeatures, options);
 
-		// Road and forest add one solid each; the tree adds one prop_static entity.
+		// Road and forest add one solid each; every tree adds one prop_static entity.
+		int treeCount = withFeatures.Vegetation.Count(veg => veg.Type == VegetationType.Tree);
+		Assert.True(treeCount > 1);
 		Assert.Equal(baseline.Solids + 2, exported.Solids);
-		Assert.Equal(baseline.Entities + 1, exported.Entities);
+		Assert.Equal(baseline.Entities + treeCount, exported.Entities);
 		string vmf = File.ReadAllText(temp.File("with.vmf"));
 		Assert.Contains("\"classname\" \"prop_static\"", vmf);
 		Assert.Contains("\"model\" \"models/props_foliage/tree_deciduous_01a.mdl\"", vmf);

@@ -318,10 +318,97 @@ public sealed class MapLayout
 				Polygon footprint = new Polygon(projected.ToArray()).EnsureCcw();
 				Vec3 centroid = footprint.Centroid();
 				placedVegetation.Add(new PlacedVegetation(veg, centroid, footprint, veg.Type));
+
+				// A flat ground patch alone is barely visible, so wooded areas also get
+				// individual trees scattered deterministically across their footprint.
+				if (veg.Type is VegetationType.Forest or VegetationType.Wood)
+					AddScatteredTrees(placedVegetation, veg, footprint);
 			}
 		}
 
 		return new MapLayout(placedBuildings, placedRoads, placedVegetation, warnings, skippedBuildings, skippedRoads, skippedVegetation);
+	}
+
+	/// <summary>Average spacing between trees scattered across a wooded area, in metres.</summary>
+	private const double TreeSpacingMeters = 9.0;
+
+	/// <summary>Upper bound on scattered trees per wooded area, to keep brush counts bounded.</summary>
+	private const int MaxTreesPerWoodedArea = 200;
+
+	/// <summary>
+	/// Places trees on a deterministic grid inside a forest or wood footprint. A flat
+	/// ground patch alone reads as bare terrain in game, so wooded areas need real trees.
+	/// </summary>
+	private static int AddScatteredTrees(List<PlacedVegetation> placed, OsmVegetation source, Polygon footprint)
+	{
+		Vec3 centroid = footprint.Centroid();
+		double minX = double.MaxValue, maxX = double.MinValue;
+		double minZ = double.MaxValue, maxZ = double.MinValue;
+		foreach (Vec3 vertex in footprint.Vertices)
+		{
+			minX = Math.Min(minX, vertex.X);
+			maxX = Math.Max(maxX, vertex.X);
+			minZ = Math.Min(minZ, vertex.Z);
+			maxZ = Math.Max(maxZ, vertex.Z);
+		}
+
+		int stepsX = (int)Math.Ceiling((maxX - minX) * 0.5 / TreeSpacingMeters) + 1;
+		int stepsZ = (int)Math.Ceiling((maxZ - minZ) * 0.5 / TreeSpacingMeters) + 1;
+		int added = 0;
+		for (int ix = -stepsX; ix <= stepsX && added < MaxTreesPerWoodedArea; ix++)
+		{
+			for (int iz = -stepsZ; iz <= stepsZ && added < MaxTreesPerWoodedArea; iz++)
+			{
+				double x = centroid.X + ix * TreeSpacingMeters + Jitter(ix * 73856093 ^ iz * 19349663) * TreeSpacingMeters * 0.3;
+				double z = centroid.Z + iz * TreeSpacingMeters + Jitter(ix * 83492791 ^ iz * 492876863) * TreeSpacingMeters * 0.3;
+				if (x < minX || x > maxX || z < minZ || z > maxZ)
+					continue;
+				if (!ContainsXZ(footprint, x, z))
+					continue;
+
+				placed.Add(new PlacedVegetation(source, new Vec3(x, 0, z), null, VegetationType.Tree));
+				added++;
+			}
+		}
+
+		// Very small wooded areas can miss every grid point; keep one tree instead of none.
+		if (added == 0)
+		{
+			placed.Add(new PlacedVegetation(source, centroid, null, VegetationType.Tree));
+			added = 1;
+		}
+
+		return added;
+	}
+
+	/// <summary>Deterministic pseudo-random value in [-1, 1].</summary>
+	private static double Jitter(int seed)
+	{
+		unchecked
+		{
+			uint hash = (uint)(seed * (int)0x9E3779B1);
+			hash ^= hash >> 15;
+			hash *= 0x85EBCA6B;
+			hash ^= hash >> 13;
+			hash *= 0xC2B2AE35;
+			hash ^= hash >> 16;
+			return hash / (double)uint.MaxValue * 2.0 - 1.0;
+		}
+	}
+
+	/// <summary>Ray-cast point-in-polygon test on the X/Z plane.</summary>
+	private static bool ContainsXZ(Polygon polygon, double x, double z)
+	{
+		bool inside = false;
+		for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+		{
+			Vec3 a = polygon.At(i);
+			Vec3 b = polygon.At(j);
+			if ((a.Z > z) != (b.Z > z) && x < (b.X - a.X) * (z - a.Z) / (b.Z - a.Z) + a.X)
+				inside = !inside;
+		}
+
+		return inside;
 	}
 
 	private static double GetRoadWidth(OsmRoad road)
