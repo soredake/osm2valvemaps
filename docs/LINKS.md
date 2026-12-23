@@ -62,7 +62,15 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   [Hammer units](https://developer.valvesoftware.com/wiki/Hammer_units) — basic
   VDC concepts.
 
-## Limits and dimensions
+## Format details
+
+- [TWHL VERC: MAP File Format Specification](https://twhl.info/wiki/page/VERC%3A_MAP_File_Format_Specification) — textual brush/entity grammar and plane/texture mapping fields.
+- [TWHL Specification: WAD3](https://twhl.info/wiki/page/Specification%3A_WAD3) — miptex headers, dimensions, mipmaps, palette and directory structure.
+- [TWHL Ripent](https://twhl.info/wiki/page/Ripent) — entity-lump extraction/replacement workflow; relevant to entity-only compilation.
+- [TWHL plane](https://twhl.info/wiki/page/plane), [leaf](https://twhl.info/wiki/page/leaf), and [HULL](https://twhl.info/wiki/page/HULL) — BSP partition and collision-hull concepts.
+- [TWHL visgroup](https://twhl.info/wiki/page/visgroup) — editor-side grouping; not a GoldSrc MAP runtime feature.
+- [TWHL CSG](https://twhl.info/wiki/page/CSG), [BSP](https://twhl.info/wiki/page/BSP), [VIS](https://twhl.info/wiki/page/VIS), and [RAD](https://twhl.info/wiki/page/RAD) — compiler stage responsibilities.
+
 
 - [Engine and map limits](ENGINE_LIMITS.md) — this repository's distilled
   reference, with the baseline each number applies to.

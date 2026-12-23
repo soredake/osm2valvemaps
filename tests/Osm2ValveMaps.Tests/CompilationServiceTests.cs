@@ -6,16 +6,61 @@ namespace Osm2ValveMaps.Tests;
 public sealed class CompilationServiceTests
 {
 	[Fact]
+	public void Compile_AddsWarningWhenMapReferencesTextureMissingFromAvailableWads()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		string map = File.ReadAllText(mapPath).Replace(" WALL ", " MISSING ");
+		File.WriteAllText(mapPath, map.Replace("\"wad\" \"\"", "\"wad\" \"textures.wad\""));
+		string wadPath = temp.File("textures.wad");
+		File.WriteAllBytes(wadPath, CreateTestWad("OTHER"));
+		CompilationPlan plan = CreatePlan(temp, mapPath) with { AutoWads = [wadPath] };
+
+		CompilationResult result = new CompilationService(new FailingProcessRunner(CompileStage.Csg, "expected test failure")).Compile(plan);
+
+		ConversionIssue issue = Assert.Single(result.Issues, issue => issue.Code == "compile.texture-missing");
+		Assert.Equal(IssueSeverity.Warning, issue.Severity);
+		Assert.Contains("MISSING", issue.Message);
+	}
+
+	[Fact]
+	public void Compile_DoesNotWarnForMapTexturePresentInWadDirectory()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		string wadPath = temp.File("textures.wad");
+		File.WriteAllBytes(wadPath, CreateTestWad("WALL"));
+		CompilationPlan plan = CreatePlan(temp, mapPath) with { AutoWads = [wadPath] };
+
+		CompilationResult result = new CompilationService(new FailingProcessRunner(CompileStage.Csg, "expected test failure")).Compile(plan);
+
+		Assert.DoesNotContain(result.Issues, issue => issue.Code == "compile.texture-missing");
+	}
+
+	private static byte[] CreateTestWad(string textureName)
+	{
+		byte[] wad = new byte[44];
+		System.Text.Encoding.ASCII.GetBytes("WAD3").CopyTo(wad, 0);
+		System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(wad.AsSpan(4), 1);
+		System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(wad.AsSpan(8), 12);
+		System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(wad.AsSpan(12), 0);
+		System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(wad.AsSpan(16), 1);
+		System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(wad.AsSpan(20), 1);
+		wad[24] = 0x43;
+		wad[25] = 0;
+		wad[26] = 0;
+		wad[27] = 0;
+		System.Text.Encoding.ASCII.GetBytes(textureName).CopyTo(wad, 28);
+		return wad;
+	}
+
+	[Fact]
 	public void Compile_AddsPlaneCountAndGuidanceWhenCsgReportsInternalPlaneLimit()
 	{
 		using var temp = new TempDirectory();
 		string mapPath = CreateMap(temp);
-
 		CompilationPlan plan = CreatePlan(temp, mapPath);
-		var service = new CompilationService(new FailingProcessRunner(
-			CompileStage.Csg,
-			"Exceeded MAX_INTERNAL_MAP_PLANES"));
-
+		var service = new CompilationService(new FailingProcessRunner(CompileStage.Csg, "Exceeded MAX_INTERNAL_MAP_PLANES"));
 		CompilationResult result = service.Compile(plan);
 
 		Assert.False(result.Succeeded);

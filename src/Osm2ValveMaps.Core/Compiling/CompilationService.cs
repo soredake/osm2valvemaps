@@ -9,7 +9,7 @@ public sealed class CompilationService : ICompilationService
 {
 	private const string CompilationDirectoryName = "compile";
 
-	private static readonly Regex WadKeyRegex = new("\"wad\"\\s+\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+	private static readonly Regex WadKeyRegex = new("\\\"wad\\\"\\s+\\\"([^\\\"]*)\\\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
 	private readonly IProcessRunner _processRunner;
 
@@ -64,6 +64,7 @@ public sealed class CompilationService : ICompilationService
 			}
 
 			int mapPlaneDefinitions = sourceFamily ? 0 : CountMapPlaneDefinitions(stagedSource);
+			issues.AddRange(FindMissingGoldSrcTextures(plan.SourcePath, plan));
 			string stagedBsp = Path.Combine(stagingDirectory, stem + ".bsp");
 			
 			// For incremental/entity-only modes, copy existing destination BSP to staging directory
@@ -452,6 +453,87 @@ public sealed class CompilationService : ICompilationService
 		}
 
 		return null;
+	}
+
+	private static IReadOnlyList<ConversionIssue> FindMissingGoldSrcTextures(string mapPath, CompilationPlan plan)
+	{
+		if (plan.Family != EngineFamily.GoldSrc || plan.AutoWads.Count == 0)
+		{
+			return [];
+		}
+
+		HashSet<string> availableTextures = new(StringComparer.OrdinalIgnoreCase);
+		foreach (string wadPath in plan.AutoWads)
+		{
+			try
+			{
+				using FileStream stream = File.OpenRead(wadPath);
+				using BinaryReader reader = new(stream, Encoding.ASCII, leaveOpen: true);
+				if (stream.Length < 12)
+				{
+					continue;
+				}
+				string signature = Encoding.ASCII.GetString(reader.ReadBytes(4));
+				if (signature is not ("WAD2" or "WAD3"))
+				{
+					continue;
+				}
+				int count = reader.ReadInt32();
+				int directoryOffset = reader.ReadInt32();
+				if (count < 0 || count > (stream.Length - 12) / 32 || directoryOffset < 12 || directoryOffset > stream.Length - 32L * count)
+				{
+					continue;
+				}
+				stream.Position = directoryOffset;
+				for (int i = 0; i < count; i++)
+				{
+					reader.ReadInt32();
+					reader.ReadInt32();
+					reader.ReadInt32();
+					int type = reader.ReadByte();
+					reader.ReadBytes(3);
+					byte[] name = reader.ReadBytes(16);
+					if ((signature == "WAD3" && type == 0x43) || (signature == "WAD2" && type == 0x44))
+					{
+						int terminator = Array.IndexOf(name, (byte)0);
+						availableTextures.Add(Encoding.ASCII.GetString(name, 0, terminator < 0 ? name.Length : terminator));
+					}
+				}
+			}
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or EndOfStreamException or ArgumentException)
+			{
+				// Invalid or inaccessible WADs remain compiler diagnostics; do not infer their contents.
+			}
+		}
+
+		HashSet<string> usedTextures = new(StringComparer.OrdinalIgnoreCase);
+		foreach (string line in File.ReadLines(mapPath))
+		{
+			string trimmed = line.Trim();
+			if (!trimmed.StartsWith('('))
+			{
+				continue;
+			}
+			string[] tokens = trimmed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+			int textureIndex = Array.FindIndex(tokens, token => token.StartsWith("[", StringComparison.Ordinal));
+			if (textureIndex > 0)
+			{
+				usedTextures.Add(tokens[textureIndex - 1]);
+			}
+		}
+
+		string[] missing = usedTextures.Where(texture => !availableTextures.Contains(texture)).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+		if (missing.Length == 0)
+		{
+			return [];
+		}
+
+		string wadNames = string.Join(", ", plan.AutoWads.Select(Path.GetFileName));
+		return [new ConversionIssue(
+			IssueSeverity.Warning,
+			"compile.texture-missing",
+			$"The map references {missing.Length} texture(s) not found in the readable WADs ({wadNames}): {string.Join(", ", missing.Take(12))}{(missing.Length > 12 ? ", …" : "")}. Check the WAD list and texture names; missing textures may compile with placeholder appearance.",
+			"wad")];
 	}
 
 	private static int CountMapPlaneDefinitions(string path)
