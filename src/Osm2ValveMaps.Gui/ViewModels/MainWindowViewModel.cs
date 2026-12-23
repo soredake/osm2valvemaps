@@ -1251,7 +1251,10 @@ public partial class MainWindowViewModel : ObservableObject
 						Summary = $"{compilePlan.ToolchainName} ({compilePlan.Profile.Name}) — {ranStages} stage{(ranStages == 1 ? string.Empty : "s")}",
 						Path = compileResult.OutputPath,
 						IsBsp = true,
-						Target = compilePlan.Target
+						Target = compilePlan.Target,
+						ResolvedWads = compilePlan.AutoWads.Count > 0 ? compilePlan.AutoWads : null,
+						CompileFlags = FormatCompileFlags(compilePlan),
+						StageDetails = BuildStageSummaries(compileResult)
 					});
 					OnResultsChanged();
 					compiledCount++;
@@ -1455,6 +1458,50 @@ public partial class MainWindowViewModel : ObservableObject
 			Summary = file.Summary,
 			Path = file.Path
 		};
+	}
+
+	private static string? FormatCompileFlags(CompilationPlan plan)
+	{
+		List<string> flags = [];
+		if (plan.FastVis)
+			flags.Add("fast VIS");
+		if (plan.FastRad)
+			flags.Add("fast RAD");
+		if (plan.LowMemoryRad)
+			flags.Add("sparse VIS matrix");
+		if (plan.IncrementalRad)
+			flags.Add("incremental RAD");
+		if (plan.VisMaxDistance > 0)
+			flags.Add($"VIS max distance {plan.VisMaxDistance}");
+		if (plan.TexDataKb > 0)
+			flags.Add($"texdata {plan.TexDataKb} KB");
+		if (plan.LightDataKb > 0)
+			flags.Add($"lightdata {plan.LightDataKb} KB");
+		flags.Add($"{plan.EffectiveThreads} thread{(plan.EffectiveThreads == 1 ? string.Empty : "s")}");
+		return string.Join(" · ", flags);
+	}
+
+	private static IReadOnlyList<StageSummary> BuildStageSummaries(CompilationResult result)
+	{
+		List<StageSummary> summaries = [];
+		foreach (CompileStageResult stage in result.Stages)
+		{
+			if (stage.Skipped)
+				continue;
+
+			string[] outputLines = stage.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+			string? outputTail = outputLines.Length == 0
+				? null
+				: string.Join("\n", outputLines[^Math.Min(outputLines.Length, 12)..]);
+			summaries.Add(new StageSummary(
+				stage.DisplayName,
+				Path.GetFileName(stage.ExecutablePath),
+				stage.Arguments ?? [],
+				stage.ExitCode,
+				outputTail));
+		}
+
+		return summaries;
 	}
 
 	[RelayCommand]

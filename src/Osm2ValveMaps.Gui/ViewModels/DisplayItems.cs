@@ -60,6 +60,19 @@ public sealed class ResultItem
 	public bool IsBsp { get; init; }
 	public MapTarget? Target { get; init; }
 
+	/// <summary>Resolved WAD file paths injected into the compiled map.</summary>
+	public IReadOnlyList<string>? ResolvedWads { get; init; }
+
+	/// <summary>Pre-formatted summary of the compile flags that were applied.</summary>
+	public string? CompileFlags { get; init; }
+
+	/// <summary>Detailed per-stage compilation results.</summary>
+	public IReadOnlyList<StageSummary>? StageDetails { get; init; }
+
+	public bool HasCompileDetails => ResolvedWads is { Count: > 0 }
+		|| !string.IsNullOrEmpty(CompileFlags)
+		|| StageDetails is { Count: > 0 };
+
 	public IBrush FormatBrush => IsBsp ? BspBrush : Format switch
 	{
 		ExportFormat.Vmf => VmfBrush,
@@ -67,3 +80,11 @@ public sealed class ResultItem
 		_ => ObjBrush
 	};
 }
+
+/// <summary>Per-stage compilation detail for the results panel.</summary>
+public sealed record StageSummary(
+	string DisplayName,
+	string Executable,
+	IReadOnlyList<string> Arguments,
+	int ExitCode,
+	string? OutputTail);
