@@ -28,7 +28,7 @@ public class ConversionServiceTests
 		PreviewBuilding building = Assert.Single(first.Preview.Buildings);
 		Assert.Single(building.Parts);
 		Assert.Equal(4, building.Parts[0].Count);
-		Assert.Equal(0, building.BottomUnits, 6);
+		Assert.Equal(120, building.BottomUnits, 6);
 		Assert.Equal(300, building.TopUnits, 6);
 		Assert.Equal(30, first.Preview.UnitsPerMeter);
 		Assert.Equal(16384, first.Preview.WorldLimit);

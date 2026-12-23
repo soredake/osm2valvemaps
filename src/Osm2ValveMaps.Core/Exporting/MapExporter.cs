@@ -44,8 +44,11 @@ public static class MapExporter
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
-			double h1 = building.MinHeight * unitsPerMeter;
-			double h2 = building.Height * unitsPerMeter;
+			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
+			double bottomMeters = extent.BottomMeters;
+			double topMeters = extent.TopMeters;
+			double h1 = bottomMeters * unitsPerMeter;
+			double h2 = topMeters * unitsPerMeter;
 
 			foreach (Polygon sourcePart in building.Parts)
 			{
@@ -66,9 +69,9 @@ public static class MapExporter
 					{
 						Vec3 a = part.At(j);
 						Vec3 b = part.At(j + 1);
-						Vec3 v1 = ExportHelpers.ToMapCoordinates(a, building.MinHeight, unitsPerMeter);
-						Vec3 v2 = ExportHelpers.ToMapCoordinates(b, building.MinHeight, unitsPerMeter);
-						Vec3 v3 = ExportHelpers.ToMapCoordinates(b, building.Height, unitsPerMeter);
+						Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
+						Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
+						Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
 						Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 						WriteFace(sw, v1, v2, v3, palette.Wall, uaxis, new Vec3(0, 0, -1));
 					}

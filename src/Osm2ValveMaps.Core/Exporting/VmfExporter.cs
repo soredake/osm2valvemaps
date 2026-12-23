@@ -33,8 +33,11 @@ public static class VmfExporter
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
-			double h1 = building.MinHeight * unitsPerMeter;
-			double h2 = building.Height * unitsPerMeter;
+			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
+			double bottomMeters = extent.BottomMeters;
+			double topMeters = extent.TopMeters;
+			double h1 = bottomMeters * unitsPerMeter;
+			double h2 = topMeters * unitsPerMeter;
 
 			foreach (Polygon part in building.Parts)
 			{
@@ -48,9 +51,9 @@ public static class VmfExporter
 					Vec3 b = part.At(j + 1);
 
 					// Wall plane: two points at the bottom edge, one at the top of the next edge.
-					Vec3 v1 = ExportHelpers.ToMapCoordinates(a, building.MinHeight, unitsPerMeter);
-					Vec3 v2 = ExportHelpers.ToMapCoordinates(b, building.MinHeight, unitsPerMeter);
-					Vec3 v3 = ExportHelpers.ToMapCoordinates(b, building.Height, unitsPerMeter);
+					Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
+					Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
+					Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
 					Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 
 					WriteBuildingSide(sw, v1, v2, v3, uaxis, palette.Wall);

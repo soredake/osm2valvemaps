@@ -30,16 +30,20 @@ public static class ObjExporter
 			mtl.Write("Ka 0.2 0.2 0.2\nKd 0.78 0.72 0.64\nKs 0 0 0\nNs 10\nd 1\nillum 1\n");
 		}
 
-		long vertexCount = 0;
-		int faceCount = 0;
-
 		using StreamWriter sw = ExportHelpers.CreateWriter(objPath);
 		sw.Write($"mtllib {materialLibrary}\n");
 		sw.Write($"o {objectName}\n\n");
 
+		long vertexCount = 0;
+		int faceCount = 0;
+
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
+			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
+			double bottomMeters = extent.BottomMeters;
+			double topMeters = extent.TopMeters;
+
 			// Flat roof: reverse the counter-clockwise X/Z order so the face normal points +Y.
 			sw.Write("usemtl roof_mat\ns off\n");
 			foreach (Polygon part in building.Parts)
@@ -47,7 +51,7 @@ public static class ObjExporter
 				long first = vertexCount + 1;
 				for (int k = part.Count - 1; k >= 0; k--)
 				{
-					Vec3 vertex = ExportHelpers.ToObjCoordinates(part.At(k), building.Height, unitsPerMeter);
+					Vec3 vertex = ExportHelpers.ToObjCoordinates(part.At(k), topMeters, unitsPerMeter);
 					sw.Write($"v {vertex}\n");
 					vertexCount++;
 				}
@@ -61,7 +65,7 @@ public static class ObjExporter
 				long first = vertexCount + 1;
 				for (int k = 0; k < part.Count; k++)
 				{
-					Vec3 vertex = ExportHelpers.ToObjCoordinates(part.At(k), building.MinHeight, unitsPerMeter);
+					Vec3 vertex = ExportHelpers.ToObjCoordinates(part.At(k), bottomMeters, unitsPerMeter);
 					sw.Write($"v {vertex}\n");
 					vertexCount++;
 				}
@@ -77,10 +81,10 @@ public static class ObjExporter
 				Vec3 a = footprint.At(j);
 				Vec3 b = footprint.At(j + 1);
 				long first = vertexCount + 1;
-				sw.Write($"v {ExportHelpers.ToObjCoordinates(a, building.Height, unitsPerMeter)}\n");
-				sw.Write($"v {ExportHelpers.ToObjCoordinates(b, building.Height, unitsPerMeter)}\n");
-				sw.Write($"v {ExportHelpers.ToObjCoordinates(b, building.MinHeight, unitsPerMeter)}\n");
-				sw.Write($"v {ExportHelpers.ToObjCoordinates(a, building.MinHeight, unitsPerMeter)}\n");
+				sw.Write($"v {ExportHelpers.ToObjCoordinates(a, topMeters, unitsPerMeter)}\n");
+				sw.Write($"v {ExportHelpers.ToObjCoordinates(b, topMeters, unitsPerMeter)}\n");
+				sw.Write($"v {ExportHelpers.ToObjCoordinates(b, bottomMeters, unitsPerMeter)}\n");
+				sw.Write($"v {ExportHelpers.ToObjCoordinates(a, bottomMeters, unitsPerMeter)}\n");
 				vertexCount += 4;
 				sw.Write($"f {first} {first + 1} {first + 2} {first + 3}\n");
 				faceCount++;

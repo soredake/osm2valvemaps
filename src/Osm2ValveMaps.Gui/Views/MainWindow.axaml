@@ -414,7 +414,19 @@
         <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="*,240" Background="#0D141C">
 
             <Grid Grid.Row="0">
-                <controls:MapPreviewControl Preview="{Binding Preview}" />
+                <controls:MapPreviewControl Preview="{Binding Preview}"
+                                           IsVisible="{Binding Is2DPreview}" />
+                <controls:Building3DPreviewControl Preview="{Binding Preview}"
+                                                   IsVisible="{Binding Is3DPreview}" />
+                <StackPanel HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Orientation="Horizontal"
+                            Spacing="4"
+                            Margin="12"
+                            IsVisible="{Binding HasPreview}">
+                    <Button Content="2D" CommandParameter="false" Click="OnPreviewModeClick" />
+                    <Button Content="3D" CommandParameter="true" Click="OnPreviewModeClick" />
+                </StackPanel>
 
                 <StackPanel HorizontalAlignment="Center"
                             VerticalAlignment="Center"
@@ -426,7 +438,7 @@
                                FontSize="22"
                                FontWeight="SemiBold"
                                HorizontalAlignment="Center" />
-                    <TextBlock Text="Open an .osm file to see a read-only 2D preview of projected buildings, the computed shell, and spawn and light positions."
+                    <TextBlock Text="Open an .osm file to view the projected map. Switch between the lightweight 2D map and an axonometric building preview."
                                Foreground="{StaticResource MutedBrush}"
                                TextAlignment="Center"
                                TextWrapping="Wrap" />

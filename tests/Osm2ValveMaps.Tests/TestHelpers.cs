@@ -17,6 +17,7 @@ internal static class TestHelpers
 		    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
 		    <tag k="building" v="yes"/>
 		    <tag k="height" v="10"/>
+			<tag k="min_height" v="4"/>
 		  </way>
 		</osm>
 		""";

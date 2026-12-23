@@ -359,6 +359,9 @@ public sealed class ConversionService : IConversionService
 		var buildings = new List<PreviewBuilding>(layout.Buildings.Count);
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
+			BuildingVerticalExtent extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
+			double bottomUnits = extent.BottomMeters * unitsPerMeter;
+			double topUnits = extent.TopMeters * unitsPerMeter;
 			var parts = new List<IReadOnlyList<PreviewPoint>>(building.Parts.Count);
 			foreach (Polygon part in building.Parts)
 			{
@@ -368,7 +371,7 @@ public sealed class ConversionService : IConversionService
 				parts.Add(points);
 			}
 
-			buildings.Add(new PreviewBuilding(parts, building.MinHeight * unitsPerMeter, building.Height * unitsPerMeter));
+			buildings.Add(new PreviewBuilding(parts, bottomUnits, topUnits));
 		}
 
 		var roads = new List<PreviewRoad>(layout.Roads.Count);

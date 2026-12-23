@@ -17,6 +17,8 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   [OSM XML](https://wiki.openstreetmap.org/wiki/OSM_XML) — map export and input
   format. See [OSM XML input format and parser notes](OSM_XML.md) for primitive
   semantics, extract/history caveats, multipolygons, and this parser's coverage.
+- [OSM building heights and 3D preview research](OSM_BUILDING_3D.md) — current
+  height-tag handling, roof-tag gaps, 3D-preview scope, and terrain-elevation distinction.
 - [OSM file formats](https://wiki.openstreetmap.org/wiki/OSM_file_formats),
   [OSM XML DTD](https://wiki.openstreetmap.org/wiki/OSM_XML/DTD), and
   [API v0.6 DTD](https://wiki.openstreetmap.org/wiki/OSM_Protocol_Version_0.6/DTD)

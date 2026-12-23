@@ -187,6 +187,13 @@ public partial class MainWindowViewModel : ObservableObject
 	[ObservableProperty]
 	public partial ConversionPreview? Preview { get; set; }
 
+	[ObservableProperty]
+	public partial bool Is3DPreview { get; set; }
+
+	public bool Is2DPreview => !Is3DPreview;
+
+	partial void OnIs3DPreviewChanged(bool value) => OnPropertyChanged(nameof(Is2DPreview));
+
 	public bool IsBusy => IsLoading || IsAnalyzing || IsExporting || IsCompiling;
 	public bool CanOpen => !IsLoading && !IsExporting && !IsCompiling;
 	public bool CanEditSettings => !IsLoading && !IsExporting && !IsCompiling;
