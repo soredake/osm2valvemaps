@@ -70,13 +70,16 @@ jobs:
       - name: Publish GUI
         run: dotnet publish src/Osm2ValveMaps.Gui/Osm2ValveMaps.Gui.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained true -p:DebugType=none -p:DebugSymbols=false --no-restore --output osm2valvemaps-gui
 
+      - name: Publish bspinfo
+        run: dotnet publish src/Osm2ValveMaps.BspInfo/Osm2ValveMaps.BspInfo.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained true -p:DebugType=none -p:DebugSymbols=false --no-restore --output bspinfo
+
       - name: Remove debug symbols (Linux)
         if: runner.os == 'Linux'
-        run: find osm2valvemaps osm2valvemaps-gui -type f \( -name '*.pdb' -o -name '*.dbg' \) -delete
+        run: find osm2valvemaps osm2valvemaps-gui bspinfo -type f \( -name '*.pdb' -o -name '*.dbg' \) -delete
 
       - name: Remove debug symbols (Windows)
         if: runner.os == 'Windows'
-        run: Get-ChildItem osm2valvemaps, osm2valvemaps-gui -Recurse -File -Include *.pdb,*.dbg | Remove-Item -Force
+        run: Get-ChildItem osm2valvemaps, osm2valvemaps-gui, bspinfo -Recurse -File -Include *.pdb,*.dbg | Remove-Item -Force
 
       - name: Smoke test
         shell: bash
@@ -107,11 +110,11 @@ jobs:
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
-        run: tar -czf "${{ matrix.archive }}" osm2valvemaps osm2valvemaps-gui
+        run: tar -czf "${{ matrix.archive }}" osm2valvemaps osm2valvemaps-gui bspinfo
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
-        run: Compress-Archive -Path osm2valvemaps, osm2valvemaps-gui -DestinationPath "${{ matrix.archive }}"
+        run: Compress-Archive -Path osm2valvemaps, osm2valvemaps-gui, bspinfo -DestinationPath "${{ matrix.archive }}"
 
       - name: Upload package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

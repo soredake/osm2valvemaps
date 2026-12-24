@@ -486,41 +486,16 @@ public sealed class MapLayout
 		IEnumerable<OsmRoad> roadsToProcess = roadsEnabled ? map.Roads : Array.Empty<OsmRoad>();
 		foreach (OsmRoad road in roadsToProcess)
 		{
-			if (regionBounds is GeoBounds region)
+			Vec3[]? clipped = ProjectLineClipped(road.NodeIds, "road", road.Id);
+			if (clipped is null)
 			{
-				// Check if road centerline midpoint is in region
-				var midNode = road.NodeIds[road.NodeIds.Length / 2];
-				if (!map.Nodes.TryGetValue(midNode, out OsmNode? node) || !region.Contains(node.Lat, node.Lon))
-					continue;
-			}
-
-			var projected = new List<Vec3>(road.NodeIds.Length);
-			foreach (long nodeId in road.NodeIds)
-			{
-				if (!map.Nodes.TryGetValue(nodeId, out OsmNode? node))
-				{
-					warnings.Add($"Skipped road way {road.Id}: referenced node {nodeId} is missing.");
+				if (regionBounds is null)
 					skippedRoads++;
-					projected.Clear();
-					break;
-				}
-				Vec3 point = projection.Project(node);
-				if (projected.Count == 0 || Vec3.DistanceXZ(projected[^1], point) > DuplicateVertexTolerance)
-					projected.Add(point);
-			}
-
-			if (projected.Count < 2)
-			{
-				if (projected.Count > 0)
-				{
-					warnings.Add($"Skipped road way {road.Id}: centerline collapses to fewer than two distinct points.");
-					skippedRoads++;
-				}
 				continue;
 			}
 
 			double width = GetRoadWidth(road);
-			placedRoads.Add(new PlacedRoad(road, projected.ToArray(), width));
+			placedRoads.Add(new PlacedRoad(road, clipped, width));
 		}
 
 		// Process vegetation
@@ -593,7 +568,7 @@ public sealed class MapLayout
 				// A flat ground patch alone is barely visible, so wooded areas also get
 				// individual trees scattered deterministically across their footprint.
 				if (treesEnabled && veg.Type is VegetationType.Forest or VegetationType.Wood)
-					AddScatteredTrees(placedVegetation, veg, footprint);
+					AddScatteredTrees(placedVegetation, veg, footprint, projection, regionBounds);
 			}
 		}
 
@@ -603,20 +578,136 @@ public sealed class MapLayout
 			skippedLayerFeatures++;
 		}
 
-		bool LineInRegion(IReadOnlyList<long> nodeIds)
-		{
-			if (regionBounds is not GeoBounds region)
-				return true;
-			long mid = nodeIds[nodeIds.Count / 2];
-			return map.Nodes.TryGetValue(mid, out OsmNode? node) && region.Contains(node.Lat, node.Lon);
-		}
-
 		bool PolygonInRegion(IReadOnlyList<long> nodeIds)
 		{
 			if (regionBounds is not GeoBounds region)
 				return true;
 			(double lat, double lon) = RegionGeometry.GetPolygonCentroid(map, [.. nodeIds]);
 			return region.Contains(lat, lon);
+		}
+
+		/// <summary>
+		/// Projects a linear feature clipped to the tile rectangle. Long ways (park paths,
+		/// avenues, waterways) otherwise stay whole in the tile that owns their midpoint,
+		/// reach hundreds of metres into neighbouring tiles and stretch the tile bounds.
+		/// </summary>
+		Vec3[]? ProjectLineClipped(IReadOnlyList<long> nodeIds, string feature, long id)
+		{
+			if (regionBounds is not GeoBounds clippedRegion)
+				return ProjectLine(nodeIds, feature, id);
+
+			var points = new List<(double Lat, double Lon)>(nodeIds.Count);
+			foreach (long nodeId in nodeIds)
+			{
+				if (!map.Nodes.TryGetValue(nodeId, out OsmNode? node))
+				{
+					WarnSkipped(feature, id, $"referenced node {nodeId} is missing");
+					return null;
+				}
+				points.Add((node.Lat, node.Lon));
+			}
+
+			var best = new List<(double Lat, double Lon)>();
+			var chain = new List<(double Lat, double Lon)>();
+			for (int i = 0; i + 1 < points.Count; i++)
+			{
+				if (!ClipSegment(points[i], points[i + 1], clippedRegion, out (double Lat, double Lon) a, out (double Lat, double Lon) b))
+				{
+					Consider(chain);
+					chain = new List<(double Lat, double Lon)>();
+					continue;
+				}
+
+				if (chain.Count == 0 || Math.Abs(chain[^1].Lat - a.Lat) > 1e-8 || Math.Abs(chain[^1].Lon - a.Lon) > 1e-8)
+				{
+					Consider(chain);
+					chain = new List<(double Lat, double Lon)> { a, b };
+				}
+				else
+					chain.Add(b);
+			}
+			Consider(chain);
+
+			if (best.Count < 2)
+				return null;
+
+			var projected = new List<Vec3>(best.Count);
+			foreach ((double lat, double lon) in best)
+			{
+				Vec3 point = projection.Project(lon, lat);
+				if (projected.Count == 0 || Vec3.DistanceXZ(projected[^1], point) > DuplicateVertexTolerance)
+					projected.Add(point);
+			}
+			return projected.Count >= 2 ? projected.ToArray() : null;
+
+			void Consider(List<(double Lat, double Lon)> candidate)
+			{
+				if (candidate.Count < 2 || candidate.Count < best.Count)
+					return;
+				double length = 0;
+				for (int i = 0; i + 1 < candidate.Count; i++)
+					length += GeoDistance(candidate[i], candidate[i + 1]);
+				if (best.Count < 2 || length >= GeoDistanceSum(best))
+					best = new List<(double Lat, double Lon)>(candidate);
+			}
+		}
+
+		static double GeoDistance((double Lat, double Lon) a, (double Lat, double Lon) b)
+		{
+			double dLat = a.Lat - b.Lat;
+			double dLon = (a.Lon - b.Lon) * Math.Cos((a.Lat + b.Lat) * 0.5 * Math.PI / 180.0);
+			return Math.Sqrt(dLat * dLat + dLon * dLon);
+		}
+
+		static double GeoDistanceSum(List<(double Lat, double Lon)> points)
+		{
+			double sum = 0;
+			for (int i = 0; i + 1 < points.Count; i++)
+				sum += GeoDistance(points[i], points[i + 1]);
+			return sum;
+		}
+
+		// Liang-Barsky segment clip in geographic degrees.
+		static bool ClipSegment(
+			(double Lat, double Lon) p0,
+			(double Lat, double Lon) p1,
+			GeoBounds box,
+			out (double Lat, double Lon) a,
+			out (double Lat, double Lon) b)
+		{
+			double t0 = 0, t1 = 1;
+			double dLon = p1.Lon - p0.Lon;
+			double dLat = p1.Lat - p0.Lat;
+			bool Clip(double p, double q)
+			{
+				if (Math.Abs(p) < 1e-18)
+					return q >= 0;
+				double r = q / p;
+				if (p < 0)
+				{
+					if (r > t1) return false;
+					if (r > t0) t0 = r;
+				}
+				else
+				{
+					if (r < t0) return false;
+					if (r < t1) t1 = r;
+				}
+				return true;
+			}
+			if (!Clip(-dLon, p0.Lon - box.MinLon)
+				|| !Clip(dLon, box.MaxLon - p0.Lon)
+				|| !Clip(-dLat, p0.Lat - box.MinLat)
+				|| !Clip(dLat, box.MaxLat - p0.Lat)
+				|| t0 > t1)
+			{
+				a = default;
+				b = default;
+				return false;
+			}
+			a = (p0.Lat + t0 * dLat, p0.Lon + t0 * dLon);
+			b = (p0.Lat + t1 * dLat, p0.Lon + t1 * dLon);
+			return true;
 		}
 
 		Vec3[]? ProjectLine(IReadOnlyList<long> nodeIds, string feature, long id)
@@ -678,9 +769,7 @@ public sealed class MapLayout
 			{
 				if (water.IsLinear)
 				{
-					if (!LineInRegion(water.NodeIds))
-						continue;
-					Vec3[]? line = ProjectLine(water.NodeIds, "waterway", water.Id);
+					Vec3[]? line = ProjectLineClipped(water.NodeIds, "waterway", water.Id);
 					if (line is not null)
 						placedWaterBodies.Add(new PlacedWaterBody(water, null, line, Math.Clamp(water.WidthMeters, 0.5, 60)));
 				}
@@ -713,9 +802,7 @@ public sealed class MapLayout
 		{
 			foreach (OsmRailway railway in map.Railways)
 			{
-				if (!LineInRegion(railway.NodeIds))
-					continue;
-				Vec3[]? line = ProjectLine(railway.NodeIds, "railway", railway.Id);
+				Vec3[]? line = ProjectLineClipped(railway.NodeIds, "railway", railway.Id);
 				if (line is null)
 					continue;
 				double gauge = railway.GaugeMeters ?? (string.Equals(railway.RailwayType, "tram", StringComparison.OrdinalIgnoreCase) ? 1.524 : 1.435);
@@ -728,9 +815,7 @@ public sealed class MapLayout
 		{
 			foreach (OsmBarrier barrier in map.Barriers)
 			{
-				if (!LineInRegion(barrier.NodeIds))
-					continue;
-				Vec3[]? line = ProjectLine(barrier.NodeIds, "barrier", barrier.Id);
+				Vec3[]? line = ProjectLineClipped(barrier.NodeIds, "barrier", barrier.Id);
 				if (line is null)
 					continue;
 				double defaultHeight = barrier.BarrierType.ToLowerInvariant() switch
@@ -767,9 +852,7 @@ public sealed class MapLayout
 		{
 			foreach (OsmPowerLine line in map.PowerLines)
 			{
-				if (!LineInRegion(line.NodeIds))
-					continue;
-				Vec3[]? projected = ProjectLine(line.NodeIds, "power line", line.Id);
+				Vec3[]? projected = ProjectLineClipped(line.NodeIds, "power line", line.Id);
 				if (projected is not null)
 					placedPowerLines.Add(new PlacedPowerLine(line, projected, Math.Clamp(line.HeightMeters, 2, 30)));
 			}
@@ -780,9 +863,7 @@ public sealed class MapLayout
 		{
 			foreach (OsmBoundary boundary in map.Boundaries)
 			{
-				if (!LineInRegion(boundary.NodeIds))
-					continue;
-				Vec3[]? projected = ProjectLine(boundary.NodeIds, "boundary", boundary.Id);
+				Vec3[]? projected = ProjectLineClipped(boundary.NodeIds, "boundary", boundary.Id);
 				if (projected is not null)
 					placedBoundaries.Add(new PlacedBoundary(boundary, projected));
 			}
@@ -802,9 +883,13 @@ public sealed class MapLayout
 				{
 					if (!roadsById.TryGetValue(wayId, out OsmRoad? memberRoad))
 						continue;
-					Vec3[]? segment = ProjectLine(memberRoad.NodeIds, "route segment", wayId);
-					if (segment is not null)
-						segments.Add(segment);
+					Vec3[]? routeLine = ProjectLineClipped(memberRoad.NodeIds, "route segment", wayId);
+					if (routeLine is null)
+						continue;
+					// The tile rectangle clips each member way, so a bus route that follows a road
+					// across a tile boundary is cut at the boundary instead of dumping the whole
+					// way (once per relation) into one tile.
+					segments.Add(routeLine);
 				}
 				if (segments.Count > 0)
 					placedRoutes.Add(new PlacedRoute(route, segments));
@@ -828,9 +913,7 @@ public sealed class MapLayout
 		{
 			foreach (OsmIndoorPassage passage in map.IndoorPassages)
 			{
-				if (!LineInRegion(passage.NodeIds))
-					continue;
-				Vec3[]? line = ProjectLine(passage.NodeIds, "indoor passage", passage.Id);
+				Vec3[]? line = ProjectLineClipped(passage.NodeIds, "indoor passage", passage.Id);
 				if (line is not null)
 					placedIndoorPassages.Add(new PlacedIndoorPassage(passage, line, Math.Clamp(passage.WidthMeters ?? 3, 1, 12)));
 			}
@@ -868,7 +951,7 @@ public sealed class MapLayout
 	/// Places trees on a deterministic grid inside a forest or wood footprint. A flat
 	/// ground patch alone reads as bare terrain in game, so wooded areas need real trees.
 	/// </summary>
-	private static int AddScatteredTrees(List<PlacedVegetation> placed, OsmVegetation source, Polygon footprint)
+			private static int AddScatteredTrees(List<PlacedVegetation> placed, OsmVegetation source, Polygon footprint, MapProjection projection, GeoBounds? regionBounds)
 	{
 		Vec3 centroid = footprint.Centroid();
 		double minX = double.MaxValue, maxX = double.MinValue;
@@ -895,16 +978,36 @@ public sealed class MapLayout
 				if (!ContainsXZ(footprint, x, z))
 					continue;
 
+				// A large wood polygon can cross several tiles. Only keep the trees that
+				// belong to the region being exported so tiles do not duplicate a forest.
+				if (regionBounds is GeoBounds region)
+				{
+					(double lon, double lat) = projection.Unproject(new Vec3(x, 0, z));
+					if (!region.Contains(lat, lon))
+						continue;
+				}
+
 				placed.Add(new PlacedVegetation(source, new Vec3(x, 0, z), null, VegetationType.Tree));
 				added++;
 			}
 		}
 
 		// Very small wooded areas can miss every grid point; keep one tree instead of none.
+		// Keep the region filter here too: otherwise the centroid tree would be copied into
+		// every tile that touches the polygon even when the centroid belongs to another tile.
 		if (added == 0)
 		{
-			placed.Add(new PlacedVegetation(source, centroid, null, VegetationType.Tree));
-			added = 1;
+			bool centroidInRegion = true;
+			if (regionBounds is GeoBounds region)
+			{
+				(double lon, double lat) = projection.Unproject(centroid);
+				centroidInRegion = region.Contains(lat, lon);
+			}
+			if (centroidInRegion)
+			{
+				placed.Add(new PlacedVegetation(source, centroid, null, VegetationType.Tree));
+				added = 1;
+			}
 		}
 
 		return added;

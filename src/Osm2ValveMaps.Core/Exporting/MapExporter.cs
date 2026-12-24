@@ -12,6 +12,7 @@ public static class MapExporter
 	private const double GoldSrcPlayerSpawnHeight = 36.0; // GoldSrc player hull is centred on the origin.
 	private const double MaximumCoordinateGridUnits = 1.0;
 	private const double ReferenceUnitsPerMeter = 30.0; // Preserve about 3.3 cm of coordinate detail at smaller scales.
+	private const int MaximumConvexCorners = 12; // GoldSrc face cap stays well below hlbsp MAXPOINTS.
 
 	public sealed record MapExportResult(int Brushes, int Entities, int PlaneDefinitions, int DiscardedDegenerateParts);
 
@@ -189,7 +190,7 @@ public static class MapExporter
 		var pending = new Stack<Polygon>();
 		pending.Push(source);
 		int guard = 0;
-		while (pending.Count > 0 && guard++ < 512)
+		while (pending.Count > 0 && guard++ < 4096)
 		{
 			Polygon? cleaned = SimplifyGoldSrcPart(pending.Pop(), unitsPerMeter);
 			if (cleaned is null)
@@ -197,8 +198,20 @@ public static class MapExporter
 
 			if (cleaned.IsConvex())
 			{
-				if (!HasSharpInteriorAngle(cleaned))
-					result.Add(cleaned);
+				if (HasSharpInteriorAngle(cleaned))
+					continue;
+				// GoldSrc hlbsp rejects a face with too many corners (ReadSurfs ...
+				// > MAXPOINTS, seen on round buildings with > ~30 sides). A convex
+				// polygon is exactly a fan of triangles, so split only the rare large
+				// caps and keep every brush safely below the limit.
+				if (cleaned.Count > MaximumConvexCorners)
+				{
+					Vec3 first = cleaned.At(0);
+					for (int i = 1; i + 1 < cleaned.Count; i++)
+						pending.Push(new Polygon(new[] { first, cleaned.At(i), cleaned.At(i + 1) }).EnsureCcw());
+					continue;
+				}
+				result.Add(cleaned);
 			}
 			else
 				foreach (Polygon subPart in ConvexPartitioner.Partition(cleaned))
@@ -500,9 +513,9 @@ public static class MapExporter
 				RegularPolygon(pos, trunkRadius * 0.65, sides),
 				0,
 				trunkHeight,
-				palette.Wall,
-				palette.Wall,
-				palette.Wall,
+				palette.TreeTrunk,
+				palette.TreeTrunk,
+				palette.TreeTrunk,
 				unitsPerMeter);
 			sw.Write("}\n");
 		}
@@ -527,9 +540,9 @@ public static class MapExporter
 				RegularPolygon(pos, radii[tier + 1], sides),
 				bottom,
 				levels[tier + 1],
-				palette.Roof,
-				palette.Roof,
-				palette.Roof,
+				palette.TreeCanopy,
+				palette.TreeCanopy,
+				palette.TreeCanopy,
 				unitsPerMeter);
 			sw.Write("}\n");
 		}
@@ -698,10 +711,12 @@ public static class MapExporter
 		// Water bodies: polygons and linear ribbons slightly below road level.
 		foreach (PlacedWaterBody water in layout.WaterBodies)
 		{
+			// GoldSrc gives a brush the WATER content only when every face uses a water
+			// texture; mixing a solid texture causes CSG "mixed face contents".
 			if (water.Footprint is not null)
-				WritePrismFootprint(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Ground, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WritePrismFootprint(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			if (water.Centerline is not null)
-				WriteRibbon(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteRibbon(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
 
 		// Landuse ground patches.
@@ -735,13 +750,15 @@ public static class MapExporter
 			foreach (Vec3[] segment in route.Segments)
 				WriteRibbon(sw, segment, 1.2, 0, 0.12, 0.2, palette.Route, palette.Route, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
-		// Indoor passages: floor slab plus two side walls.
+		// Indoor passages: floor slab, two side walls and a ceiling slab (a real enclosed corridor).
 		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
 		{
 			WriteRibbon(sw, passage.Centerline, passage.WidthMeters, 0, -0.05, 0.06, palette.Ceiling, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			double half = passage.WidthMeters * 0.5;
 			WriteRibbon(sw, passage.Centerline, 0.24, half, 0, 2.8, palette.Wall, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			WriteRibbon(sw, passage.Centerline, 0.24, -half, 0, 2.8, palette.Wall, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			// Bottom material is the visible corridor ceiling; top material is the slab's upper side.
+			WriteRibbon(sw, passage.Centerline, passage.WidthMeters + 0.24, 0, 2.8, 3.0, palette.Wall, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
 
 		// Indoor areas as floor patches at their level.

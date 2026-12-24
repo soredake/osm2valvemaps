@@ -50,7 +50,7 @@ public static class TileCostEstimator
 
 		foreach (PlacedRoad road in layout.Roads)
 		{
-			if (!region.ContainsAny(road.Centerline))
+			if (!ContainsMidpoint(region, road.Centerline))
 				continue;
 
 			int segments = Math.Max(1, road.Centerline.Length - 1);
@@ -66,7 +66,7 @@ public static class TileCostEstimator
 				planes += Math.Max(4, water.Footprint.Count + 2);
 			}
 
-			if (water.Centerline is not null && region.ContainsAny(water.Centerline))
+			if (water.Centerline is not null && ContainsMidpoint(region, water.Centerline))
 			{
 				int segments = Math.Max(1, water.Centerline.Length - 1);
 				brushes += segments;
@@ -85,7 +85,7 @@ public static class TileCostEstimator
 
 		foreach (PlacedRailway railway in layout.Railways)
 		{
-			if (!region.ContainsAny(railway.Centerline))
+			if (!ContainsMidpoint(region, railway.Centerline))
 				continue;
 
 			int segments = Math.Max(1, railway.Centerline.Length - 1);
@@ -95,7 +95,7 @@ public static class TileCostEstimator
 
 		foreach (PlacedBarrier barrier in layout.Barriers)
 		{
-			if (!region.ContainsAny(barrier.Centerline))
+			if (!ContainsMidpoint(region, barrier.Centerline))
 				continue;
 
 			int segments = Math.Max(1, barrier.Centerline.Length - 1);
@@ -105,7 +105,7 @@ public static class TileCostEstimator
 
 		foreach (PlacedPowerLine line in layout.PowerLines)
 		{
-			if (!region.ContainsAny(line.Centerline))
+			if (!ContainsMidpoint(region, line.Centerline))
 				continue;
 
 			int segments = Math.Max(1, line.Centerline.Length - 1);
@@ -115,7 +115,7 @@ public static class TileCostEstimator
 
 		foreach (PlacedBoundary boundary in layout.Boundaries)
 		{
-			if (!region.ContainsAny(boundary.Centerline))
+			if (!ContainsMidpoint(region, boundary.Centerline))
 				continue;
 
 			int segments = Math.Max(1, boundary.Centerline.Length - 1);
@@ -127,7 +127,7 @@ public static class TileCostEstimator
 		{
 			foreach (Vec3[] segment in route.Segments)
 			{
-				if (!region.ContainsAny(segment))
+				if (!ContainsMidpoint(region, segment))
 					continue;
 
 				int pieces = Math.Max(1, segment.Length - 1);
@@ -138,7 +138,7 @@ public static class TileCostEstimator
 
 		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
 		{
-			if (!region.ContainsAny(passage.Centerline))
+			if (!ContainsMidpoint(region, passage.Centerline))
 				continue;
 
 			int segments = Math.Max(1, passage.Centerline.Length - 1);
@@ -173,8 +173,42 @@ public static class TileCostEstimator
 			planes += 6;
 		}
 
+		// Vegetation is exported as world geometry too: every tree becomes up to four
+		// octagonal frustums (trunk plus three canopy tiers), and every area patch one
+		// convex prism. Omitting them undercounted a park-heavy tile by an order of magnitude.
+		foreach (PlacedVegetation vegetation in layout.Vegetation)
+		{
+			if (vegetation.Type == VegetationType.Tree)
+			{
+				if (!region.Contains(vegetation.Position))
+					continue;
+
+				brushes += 4;
+				planes += 4 * 10;
+			}
+			else if (vegetation.Footprint is not null)
+			{
+				if (!region.Contains(vegetation.Footprint.Centroid()))
+					continue;
+
+				IReadOnlyList<Polygon> parts = ConvexPartitioner.Partition(vegetation.Footprint.EnsureCcw());
+				int count = Math.Max(1, parts.Count);
+				brushes += count;
+				planes += parts.Count == 0
+					? Math.Max(4, vegetation.Footprint.Count + 2)
+					: parts.Sum(part => part.Count + 2);
+			}
+		}
+
 		return (brushes, planes);
 	}
+
+	/// <summary>
+	/// True when the centreline's middle vertex falls inside the region, matching the
+	/// midpoint rule <see cref="MapLayout"/> uses to assign a line feature to one tile.
+	/// </summary>
+	private static bool ContainsMidpoint(TileRegion region, Vec3[] points)
+		=> points.Length > 0 && region.Contains(points[points.Length / 2]);
 
 	/// <summary>Estimates brushes, planes and clipnodes for the part of a layout inside a projected region.</summary>
 	public static Cost Estimate(MapLayout layout, GeoBounds bounds, MapProjection projection)

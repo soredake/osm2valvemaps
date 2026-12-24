@@ -1,0 +1,201 @@
+# `.osm` — OpenStreetMap XML input format
+
+This document describes the OpenStreetMap XML file that `osm2valvemaps` reads, what
+the parser does with each primitive and tag, and where the code implements it.
+Owner files: `src/Osm2ValveMaps.Core/Osm/OsmReader.cs`, `OsmModels.cs`,
+`MeasurementParser.cs`, `Mapping/MapProjection.cs`, `Mapping/MapLayout.cs`.
+
+## 1. What an `.osm` file is
+
+`.osm` is the plain XML flavour of the OSM data model (protocol version 0.6).
+It is not the binary `.osm.pbf` or a compressed `.osm.gz`. Convert those first
+with `osmium cat` (see `docs/OSM_EXPORT.md`). An extract from the editing API
+(`/api/0.6/map?bbox=left,bottom,right,top`, longitude first) or from Overpass
+(`out body; >; out skel qt;`) has this shape:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="..." copyright="OpenStreetMap and contributors">
+  <bounds minlat="52.5163" minlon="13.3777" maxlat="52.5188" maxlon="13.3828"/>
+  <node id="1" lat="52.5163" lon="13.3777">
+    <tag k="highway" v="traffic_signals"/>
+  </node>
+  <way id="10">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/>
+    <tag k="building" v="yes"/>
+  </way>
+  <relation id="20">
+    <member type="way" ref="10" role="outer"/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="building" v="yes"/>
+  </relation>
+</osm>
+```
+
+| Element | Required attributes | Children | Meaning |
+| --- | --- | --- | --- |
+| `<osm>` | `version` | `<bounds>`, `<node>`, `<way>`, `<relation>` | Root element. The version string is informational. |
+| `<bounds>` | `minlat`, `minlon`, `maxlat`, `maxlon` | — | Extract bounding box. If missing or invalid, bounds are derived from all nodes and a warning is added. |
+| `<node>` | `id`, `lat`, `lon` | `<tag>` | Point feature or a vertex referenced by ways. |
+| `<way>` | `id` | `<nd ref>`, `<tag>` | Ordered node references. Closed ways become rings; open ways become lines. |
+| `<relation>` | `id` | `<member type ref role>`, `<tag>` | Groups ways (multipolygons, routes, boundaries) and nodes (`via`). |
+
+Attribute order is irrelevant; tags use `k`/`v` child elements. Full-history
+extracts with several versions of one object are not supported in a defined
+order; use a current extract.
+
+## 2. Loading and validation (`OsmReader`)
+
+- `OsmReader.Load(path)` / `Load(stream)` use `XmlReader` with `DtdProcessing.Prohibit`,
+  `XmlResolver = null`, comments and processing instructions ignored. An entity
+  expansion attack cannot run.
+- A malformed XML document throws `OsmFormatException("Invalid OSM XML: ...")`.
+- A document whose root is not `<osm>` throws `OsmFormatException`.
+- Nodes with a non-numeric id, a non-numeric or non-finite coordinate, or a
+  coordinate outside ±90 latitude / ±180 longitude are skipped and reported as
+  "Ignored N malformed node(s)".
+- A document with no valid `<bounds>` derives bounds from nodes and warns.
+- A document with zero nodes throws `OsmFormatException`. An empty `<osm>` with
+  only `<bounds>` also throws because there are no nodes; an API box over the
+  ocean returns exactly this shape.
+- `<nd ref>` with a non-numeric ref, or a ref to a missing node, makes that way
+  invalid: the building, road or layer feature is skipped and warned about.
+- The converter prints the file version, bounds, node count and building count
+  before export. Check that `Buildings:` is non-zero when the extract should
+  contain buildings.
+
+## 3. Coordinate projection
+
+`MapProjection` is a local tangent plane centred on the requested bounds (or the
+file bounds):
+
+- `x = (lon - centerLon) * (R * π/180) * cos(centerLat)`, east positive.
+- `z = (lat - centerLat) * (R * π/180)`, north positive.
+- `R = 6,371,000 m`; optional `--rotation` rotates X/Z counter-clockwise
+  (east toward north) as an XZ rotation.
+- Layout coordinates are metres. Exporters multiply by `MapOptions.UnitsPerMeter`
+  (default 30 units per metre).
+
+`Unproject` inverts the transform and is used to cut scattered-tree forests at
+tile boundaries.
+
+## 4. Buildings (always imported)
+
+Buildings are not a layer toggle. Classification comes from tags on ways:
+
+| Tag | Handling |
+| --- | --- |
+| `building=*` | Any value except `no` marks a building (case-insensitive `no` disables). The value becomes `BuildingKind`. |
+| `building:part=*` | Marks a part of a building (except `no`). Parts are extruded as separate volumes; a building relation's outline is skipped when it has valid parts. |
+| `height` | Length parsed by `MeasurementParser` (metres by default, also `cm`, `mm`, `km`, `ft`/`'`, `in`/`"`, `5'6"`). Values ≤ 0 or unparseable are ignored. |
+| `min_height` | Bottom of the extrusion in metres. If `min_height >= height`, it is reset to 0 with a warning. |
+| `building:levels` | Leading number of the tag (accepts `13`, `13.5`, `13C`) × 3.0 m. A `height` tag wins over levels. With neither tag the height is 3.0 m (`OsmReader.DefaultLevelHeight`, `BuildingVerticalExtent`). |
+| `addr:street`, `addr:housenumber`, `name` | Carried on the building for addresses and previews. |
+| `building:levels` vs `height` | `height` is primary; `levels` is used only when `height` is absent. |
+
+Processing in `OsmReader.Parse`:
+
+1. Every `<way>` is collected first, then building relations are resolved:
+   - A building relation with `type=building` references an outline (`role=outline`)
+     and parts. When at least one valid part exists, the parts are extruded and
+     the outline is skipped; `building:part=no` excludes a part.
+   - A `type=multipolygon` relation with a `building` tag copies its tags and
+     height to every `outer` member way; `inner` member ways are skipped. Holes
+     are not cut out yet; the converter emits a relation warning.
+2. A way is included when it is a building, a building part, or a relation part.
+3. Footprints are projected, consecutive duplicate vertices removed, the closing
+   vertex removed, checked for at least three distinct points and non-zero area,
+   simplified by removing collinear points, and decomposed into convex polygons
+   with the Bayazit partitioner (`ConvexPartitioner`). Degenerate footprints are
+   skipped with a warning and `SkippedBuilding` count.
+4. Building nodes are not clipped to `--bounds` if the centroid is inside the
+   region; a building is assigned to a tile by its polygon centroid
+   (`RegionGeometry.GetCentroid`), so a building is never split between tiles.
+
+## 5. Roads (`roads` layer)
+
+Highway values accepted: `motorway`, `trunk`, `primary`, `secondary`, `tertiary`,
+the five `*_link` values, `residential`, `service`, `unclassified`, `road`,
+`footway`, `cycleway`, `path`, `pedestrian`, `steps`, `track`, `bridleway`.
+
+| Tag | Handling |
+| --- | --- |
+| `highway` | Must be in the list above; other values are ignored. |
+| `width` | Parsed length in metres. |
+| `lanes` | Integer; width = lanes × lane width for the road class (`RealisticDimensions.LaneWidthMeters`: 3.75 motorway/trunk, 3.5 primary/secondary, 3.25 tertiary, 3.0 local). |
+| `name` | Stored on the road. |
+| `layer`, `bridge`, `tunnel` | Parsed and stored; `tunnel=yes` / `bridge=yes` flags and `layer` are recorded. |
+| `surface`, `oneway` | Parsed and stored (`oneway=yes` or `-1`). |
+
+Default carriageway width by type is in `RealisticDimensions.DefaultRoadWidthMeters`
+(15 m motorway down to 1.8 m path). A road needs at least two distinct projected
+points. Under `--bounds` or tiling, a road is assigned to the tile that contains
+its middle node and exported as one ribbon of box segments.
+
+## 6. Vegetation, trees and grass
+
+| OSM feature | `VegetationType` | Layer |
+| --- | --- | --- |
+| `natural=tree` node (optional `height`, `species`) | `Tree` | `trees` |
+| `natural=wood` closed way | `Wood` | `vegetation` |
+| `landuse=forest` closed way | `Forest` | `vegetation` |
+| `landuse=grass` | `Grass` | `grass` |
+| `landuse=meadow` | `Meadow` | `grass` |
+| `natural=scrub`, `natural=heath` | `Scrub`/`Heath` | `vegetation` |
+
+A polygon needs at least three distinct nodes. Tree height defaults to 10 m
+(`RealisticDimensions.DefaultTreeHeightMeters`), clamped to 1–40 m; trunk radius
+and canopy radius are derived from height. Wooded areas (`Tree` scatter is
+enabled and type is `Forest`/`Wood`) also receive a deterministic grid of trees
+spaced 7.5 m, jittered by a hash, and capped at 200 per polygon. When a tile
+region is exported, only trees inside that region are kept so forests do not
+duplicate across tiles. A grass/meadow polygon is skipped when the `grass` layer
+is off, even if `vegetation` is on.
+
+## 7. Other layers and point features
+
+| Layer (`--layers` name) | Input | Notes |
+| --- | --- | --- |
+| `roads` | Highways and linear railways | Railways: `railway` in `rail`, `tram`, `subway`, `light_rail`, `narrow_gauge`, `monorail`, `funicular`; `gauge` metres (default 1.435, tram 1.524), clamped 0.6–3.0 m. `electrified`, `trolley_wire` parsed. |
+| `water bodies` | `natural=water`, `water=*` polygons; `waterway` in `river`, `stream`, `canal`, `ditch`, `drain` | Linear width from `width` (clamped 0.5–60 m). Empty inner holes are not cut. |
+| `landuse` | `landuse` in `residential`, `commercial`, `industrial`, `retail`, `construction`, `cemetery`, `garages`, `quarry`, `landfill`, `brownfield` | Ground patches. |
+| `trees` | `natural=tree` nodes | Tree brushes in `.map`, `prop_static` models in `.vmf`. |
+| `vegetation` | `natural=wood`/`scrub`/`heath`, `landuse=forest` | Patch plus scattered trees. |
+| `amenities` | `amenity=*`, `tourism=*`, `highway=bus_stop`, `public_transport=platform`, `railway=tram_stop/station/halt` | Marker props. |
+| `power lines` | `power=line/minor_line`, `power=pole` or `man_made=pole` nodes, `trolley_wire`; `voltage` parsed | Overhead ribbon at line height and pole props. |
+| `boundaries` | `boundary=*` ways and relations (`admin_level` parsed); `barrier` in `wall`, `fence`, `hedge`, `retaining_wall`, `city_wall`, `guard_rail`, `barrier=*gate*` nodes | Painted ground lines (boundaries) and low wall/fence ribbons; default heights by barrier type. |
+| `addresses` | `addr:street`, `addr:housenumber`, building `name` | Carried on buildings; no extra geometry. |
+| `indoor mapping` | `indoor=*` areas and passages, `tunnel=building_passage`, nodes with `entrance` | Floor slab at `level × 3.0 m`, passage floor plus two walls. |
+| `relations` | `type=route` (member roles empty/`forward`/`backward`; `route_master` skipped), `type=restriction` with a `via` node | Route ribbons over member roads, restriction sign at `via`. Each route edge is filtered by its own midpoint under tiling. |
+| `nodes` | `highway=traffic_signals/crossing/give_way/stop`, `railway=crossing/level_crossing/tram_level_crossing/tram_crossing/switch` | Post/plate, zebra stripes, barrier arm, switch box. |
+
+Point features are collected from tagged nodes in `ClassifyPoint`. Only nodes
+whose coordinates are valid and that exist in the node table become features.
+Ambient `amenity`/`tourism` nodes are always `AmenityMarker` (they are not
+filtered by individual value).
+
+## 8. Parser limits and gaps
+
+- Only ways and node-referenced relations are used. Route members are projected
+  from their referenced way's own nodes; if a way is not in the extract, it is
+  skipped.
+- Multipolygon inner rings (building courtyards, water islands) are not subtracted.
+- Relations other than `building`, `multipolygon`, `route`, `restriction`, and
+  `boundary` are ignored (`site`, `military`, etc.).
+- Terrain elevation (`ele`), roof shapes, `roof:height`, 3D building details and
+  textures are not imported.
+- An extract may contain objects outside the `<bounds>` element (API map calls
+  return complete ways that cross the box). Only `--bounds` filters the layout;
+  the file's own `<bounds>` is the projection centre when `--bounds` is absent.
+- The full list of tags is in `docs/OSM_XML.md`; download instructions and API
+  limits are in `docs/OSM_EXPORT.md`.
+
+## 9. Practical checks
+
+1. `head -c 200 file.osm` starts with `<?xml` and contains `<osm`.
+2. Run `osm2valvemaps file.osm -novmf -obj` (or the CLI default) and check
+   `Nodes`, `Buildings`, and warnings.
+3. For a dense city, run with `--tile auto --link campaign` and inspect the
+   `<name>.tiles.json` manifest (tile bounds, buildings, faces, clipnodes, links).
+4. Use `bspinfo <name>.bsp` on the compiled result to compare faces, textures
+   and entities with the expected source layers.

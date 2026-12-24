@@ -1,0 +1,2706 @@
+[
+  {
+    "Url": "https://cs-mapper2.narod.ru/tutorials/index.shtml.htm",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://cs-mapping.com.ua/",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Brush",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/BSP_(GoldSrc)",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/BSP_(Source)",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/BSP30",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:FAQ_(Half-Life_SDK)",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Glossary",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Level_Design",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Modding",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Modeling",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Programming",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Sound_System",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Sprites",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Technical",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:GoldSrc_Textures",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:Official_GoldSrc_Tools",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:Third_Party_Tools",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:Third_Party_Tools_(GoldSrc)",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Category:Tutorials_(GoldSrc)",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Command_Line_Options",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Counter-Strike.fgd",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Dimensions",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Dimensions_(Half-Life_2_and_Counter-Strike:_Source)",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/displacements",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Edict",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Entity",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Entity_limit",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Get_a_Life.fgd",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/GoldSrc",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/GoldSrc_(25th_anniversary)",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/GoldSrc_Dimensions",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Half-Life_SDK",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Half-Life_SDK/Installing_and_Launching_Tools",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Hammer_units",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Liblist.gam",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Liblist.gam/Counter-Strike_1.6",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/MAP_(file_format)",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/MAX_MAP_BRUSHSIDES",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Source_BSP_File_Format",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Sven_Co-op_SDK",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Sven_Co-op.fgd",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Svengine",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Template:Engine_Limits",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Valve_Map_Format",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/VMF_(Valve_Map_Format)",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/WAD",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://developer.valvesoftware.com/wiki/Xash3D",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://disenchant.net/files/utils/docs-release/bspinfo.txt",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://disenchant.net/files/utils/docs-release/bsputil.txt",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://disenchant.net/files/utils/docs-release/light.txt",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://disenchant.net/files/utils/docs-release/qbsp.txt",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://disenchant.net/files/utils/docs-release/vis.txt",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://disenchant.net/utils/",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://download.geofabrik.de/",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://download.openstreetmap.fr/extracts/",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://en.wikipedia.org/wiki/Wavefront_.obj_file",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ericwa/ericw-tools",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ericwa/ericw-tools/blob/master/qbsp/map.cc",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ficool2/HammerPlusPlus-Website/blob/main/tools.html",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/fnky/svencoop-mapping",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FreeSlave/vhlt",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/hlsdk-mega-build/releases",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/hlsdk-portable",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/hlsdk-portable/actions/runs/44962940425",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/sdk-decomps/tree/main/tools/release",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/xash3d-fwgs",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/xash3d-fwgs/blob/master/common/bspfile.h",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/xash3d-fwgs/blob/master/Documentation/gameinfo.md",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/xash3d-fwgs/blob/master/engine/common/net_buffer.c",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/xash3d-sdk",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/Xash3DArchive/blob/master/change.log",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/XashXT",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/XashXT/tree/master/utils",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/FWGS/XashXT/tree/master/utils/hlcsg",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/G2Pavon/goldsrcmap",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/khanghugo/gchimp",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/kriswema/zhlt",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/lachbr/libpandabsp-compilers",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/LentoMan/svencoop-lentoman",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/lewa-j/osm2vmf",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/lewa-j/osm2vmf/pull/2",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/LogicAndTrick/sledge-formats",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/Lunna5/lv220c",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/Mikk155/Sven-Co-op",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/notifications?query=is%3Aunread",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Non-source/search",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/oskarlh/ohlt",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/pwitvoet/wadmaker",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/rehlds/ReAPI/blob/master/reapi/include/cssdk/common/const.h",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/rehlds/ReGameDLL_CS/pull/953",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ScriptedSnark/svencoop_sdk",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/seedee/SDHLT",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/seedee/SDHLT/releases/tag/v1.3.1?file=v1.3.1",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/SNMetamorph/PrimeXT",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/Stalker2106/BrushForge",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/TheDerevtso/zhlt.info.mirror-unofficial",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/TrenchBroom/TrenchBroom",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/twhl-community/halflife-unified-sdk",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/twhl-community/halflife-updated/issues/182",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/twhl-community/HalfLife.UnifiedSdk.MapDecompiler",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/twhl-community/VHLT-V34",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/halflife",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/halflife/blob/master/utils/common/bspfile.h",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/halflife/blob/master/utils/common/bsplib.h",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/halflife/issues/1777",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/Source-1-Games/issues/5462",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/source-sdk-2013",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/bspfile.h",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/source-sdk-2013/commit/44f8f18c",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "FAIL",
+    "Code": 502,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 502 (Bad Gateway or Proxy Error)."
+  },
+  {
+    "Url": "https://github.com/ValveSoftware/source-sdk-2013/tree/44f8f18c/src/public",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/wootguy/bspguy",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/wootguy/bspguy/wiki/Porting-Sven-Co%E2%80%90op-Maps-to-Half%E2%80%90Life",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/wootguy/resguy",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/yuraj11/HL-Texture-Tools",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://github.com/ZeqMacaw/Crowbar",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://halflife.fandom.com/ru/wiki/%D0%9A%D0%BE%D0%BD%D1%81%D0%BE%D0%BB%D1%8C%D0%BD%D1%8B%D0%B5_%D0%BA%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D1%8B",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://kreedz.com/forum/threads/400016",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://learnosm.org/en/osm-data/getting-data",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://mpen.ca/406/bayazit",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://nemstools.github.io/pages/BSP_Viewer-Download.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://operations.osmfoundation.org/policies/api/",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://osmcode.org/osmium-tool/",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://quake.zone/files/?cid=3",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://quake.zone/files/?id=21",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://quake.zone/files/?id=25",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://snmetamorph.github.io/posts/compiling-hl1-maps/",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://snmetamorph.github.io/posts/tags/xash-3-d",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://sourceforge.net/p/quark/code/HEAD/tree/",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://steamcommunity.com/sharedfiles/filedetails/?id=1957113032",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3724504173&l=swedish",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://steamcommunity.com/sharedfiles/filedetails/?id=833455569",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://steamdb.info/app/10/config/",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://steamdb.info/app/220/config/",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://steamdb.info/app/225840/config/",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://steamdb.info/app/70/config/",
+    "Sources": "LINKS.md",
+    "Category": "Other",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://store.steampowered.com/app/496450/JACK/",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://svencoop.com/manual/changelog.html",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://the303.org/",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://the303.org/maps/index.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://the303.org/mods/index.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://the303.org/tutorials/index.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/command-reference.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/common-mapping-problems.html",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/credits.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/entity-changes.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/other-software.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/settings-for-final-compiles.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/special-textures.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/using-wad.cfg.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/version-history.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://thederevtso.github.io/zhlt.info.mirror-unofficial/what-the-compile-tools-do.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/thread/view/21090",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/brush_entity",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/BSP",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/CSG",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/delta.lst",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/File_Types_and_Formats",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/func_detail",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/func_wall",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/GoldSource_Error%3A_Brush_Outside_World",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/HULL",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/leaf",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/plane",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/RAD",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Ripent",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Specification%3A_WAD3",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Tools_and_Resources",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Tutorial:_Going_beyond_8192_units:_Part_1",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Tutorial:_Going_beyond_8192_units:_Part_2",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Tutorial:_Tips_for_Beginner_Mappers",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Tutorial:_Total_Map_Optimisation_Part_3_(wpoly,_clipnodes,_engine_limits,_compile_parameters)",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Tutorial%3A_Compiler_charts_and_limits",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/Tutorial%3A_Setting_up_TrenchBroom_for_GoldSource_games",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/VERC%3A_MAP_File_Format_Specification",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/VIS",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/visgroup",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/WAD",
+    "Sources": "LINKS.md",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/worldspawn",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://twhl.info/wiki/page/ZHLT",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://valvearchive.com/Community/Tools/ZHLT/",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://web.archive.org/web/20240414141557/http://www.zhlt.info/common-mapping-problems.html",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/API_v0.6#Retrieving_map_data_by_bounding_box:_GET_.2Fapi.2F0.6.2Fmap",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Elements",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Export",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Node",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/OSM_file_formats",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/OSM_Protocol_Version_0.6/DTD",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/OSM_XML",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/OSM_XML/DTD",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Overpass_API",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Planet.osm/full",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Relation",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Relation:multipolygon",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Relation:multipolygon/Algorithm",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/RU:%D0%AD%D0%BA%D1%81%D0%BF%D0%BE%D1%80%D1%82",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.openstreetmap.org/wiki/Way",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.sourceruns.org/Half-Life-Maps.html",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Change_log/5.0",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Change_log/5.03",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Change_log/5.18",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Command_Line_Options",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Main_Page",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Mapping",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Mapping/Setting_up_the_SDK",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Mapping/Sven_Co-op_FGD",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://wiki.svencoop.com/Mapping/VHLT_command_reference",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.google.com/search?client=firefox-b-d&q=.bsp+viewer",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "BSP/WAD",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.google.com/search?client=firefox-b-d&q=hlcsg+arm64",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.google.com/search?client=firefox-b-d&q=sven+coop+sdk+mapping+tools+soruce+code",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.google.com/search?client=firefox-b-d&q=Valve220",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Non-source/search",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.google.com/search?client=firefox-b-d&q=Zoner%27s+Half-Life+Compilation+Tools+source+code",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.google.com/search?q=zhlt.info+site",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.half-life.com/en/halflife/25th",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.moddb.com/games/half-life/downloads/jack-113773-windows",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://www.moddb.com/mods/goldsource-data-base",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Other",
+    "Status": "FAIL",
+    "Code": 403,
+    "FinalUrl": "",
+    "Type": "",
+    "Error": "Response status code does not indicate success: 403 (Forbidden)."
+  },
+  {
+    "Url": "https://www.nuget.org/packages/Sledge.Formats.Map",
+    "Sources": "LINKS.md",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.openstreetmap.org/",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.openstreetmap.org/export",
+    "Sources": "LINKS.md",
+    "Category": "OSM",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://www.reddit.com/r/svencoop/comments/1vfy8u3/is_there_nowadays_any_practical_limit_to_a_map/",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "MAP/compiler",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://xash.su/#services",
+    "Sources": "osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://xash3d.org/",
+    "Sources": "LINKS.md, osm2valvemaps.txt",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=UTF-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://xash3d.ru/doku.php?id=xash3d:en:other_limits",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  },
+  {
+    "Url": "https://xash3d.ru/doku.php?id=xash3d:en:primary_limits",
+    "Sources": "LINKS.md",
+    "Category": "Engine/tools",
+    "Status": "OK",
+    "Code": 200,
+    "FinalUrl": null,
+    "Type": [
+      "text/html; charset=utf-8"
+    ],
+    "Error": ""
+  }
+]

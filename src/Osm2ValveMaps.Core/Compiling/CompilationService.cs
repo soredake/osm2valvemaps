@@ -71,7 +71,7 @@ public sealed class CompilationService : ICompilationService
 				try
 				{
 					int brushes = MapGeometryProbe.CountBrushes(stagedSource);
-					stageCountHint = $"This map has {brushes} solid brushes, and the plane count is dominated by roads and the imported layers; dropping '--no-import-roads' or the layer geometry reduces it fastest.";
+					stageCountHint = $"This map has {brushes} solid brushes, and the plane count is dominated by roads and the imported layers; passing '--no-import-roads' or --no-layers reduces it fastest.";
 				}
 				catch (IOException)
 				{
@@ -517,6 +517,8 @@ public sealed class CompilationService : ICompilationService
 					int type = reader.ReadByte();
 					reader.ReadBytes(3);
 					byte[] name = reader.ReadBytes(16);
+					// In the WAD directory, type 0x43 marks a miptex in WAD3 (all stock
+					// Half-Life WADs use it) and 0x44 marks a miptex in WAD2 (Quake).
 					if ((signature == "WAD3" && type == 0x43) || (signature == "WAD2" && type == 0x44))
 					{
 						int terminator = Array.IndexOf(name, (byte)0);

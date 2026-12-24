@@ -505,10 +505,12 @@ internal static class ToolchainResolver
 	{
 		string[] names = target switch
 		{
-			MapTarget.Hl1 => ["halflife.wad", "sdhlt.wad", "zhlt.wad"],
-			MapTarget.Cs16 => ["cstrike.wad", "halflife.wad", "sdhlt.wad", "zhlt.wad"],
-			MapTarget.Sven => ["halflife.wad", "svencoop.wad", "svencoop1.wad", "zhlt.wad", "sdhlt.wad"],
-			MapTarget.Xash => ["halflife.wad", "sdhlt.wad", "zhlt.wad"],
+			// liquids.wad carries the stock water textures (!WATER1 etc.); without it a map
+			// that has any water body fails CSG with "texture +0WATER not found".
+			MapTarget.Hl1 => ["halflife.wad", "liquids.wad", "sdhlt.wad", "zhlt.wad"],
+			MapTarget.Cs16 => ["cstrike.wad", "halflife.wad", "liquids.wad", "sdhlt.wad", "zhlt.wad"],
+			MapTarget.Sven => ["halflife.wad", "liquids.wad", "svencoop.wad", "svencoop1.wad", "zhlt.wad", "sdhlt.wad"],
+			MapTarget.Xash => ["halflife.wad", "liquids.wad", "sdhlt.wad", "zhlt.wad"],
 			_ => [],
 		};
 

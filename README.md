@@ -13,6 +13,10 @@ Currently, it uses information only about buildings.
 - [Links and references](docs/LINKS.md) — categorized primary sources for formats, engines, compilers, and limits.
 - [OSM XML input format and parser notes](docs/OSM_XML.md) — OSM XML primitives, extract and relation caveats, and current parser coverage/gaps.
 - [Getting OSM data](docs/OSM_EXPORT.md) — Export tab steps, measured API limits, Overpass queries, and large-extract conversion; `scripts/fetch-osm.ps1` wraps the download.
+- [Format reference: `.osm`](docs/FORMATS_OSM.md) — input grammar, recognized tags, validation, and edge cases.
+- [Format reference: `.map` / `.vmf`](docs/FORMATS_MAP.md) — source geometry grammar, exporter mapping, and compilation workflow.
+- [Format reference: `.bsp`](docs/FORMATS_BSP.md) — compiled GoldSrc/Source structure, pipeline stages, and verification checks.
+- [Format reference: `.wad`](docs/FORMATS_WAD.md) — GoldSrc texture archive structure and texture-resolution workflow.
 - [GUI architecture](docs/GUI_ARCHITECTURE.md) — desktop GUI design, core/CLI/GUI boundaries, and delivery plan; decisions are recorded in [docs/adr/](docs/adr/README.md).
 
 ## Releasing
@@ -70,7 +74,7 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `--no-layers` | Disable every import layer (buildings are always imported). |
    | `--import-roads <bool>` / `--no-import-roads`, `--import-vegetation <bool>` / `--no-import-vegetation` | Legacy toggles; they also switch the `roads` / `trees`+`vegetation`+`grass` layers. |
    | `--wad <value>` | Value written to the `.map` worldspawn `"wad"` key. |
-   | `--wall`, `--roof`, `--ceiling`, `--ground`, `--sky`, `--road`, `--water`, `--grass`, `--rail-bed`, `--rail-steel`, `--fence`, `--route <name>` | Override a texture or material name. Defaults: GoldSrc walls `C1A0_LABW7`, roofs `C1A0_LABW7B`, floors `C1A0_LABFLR(B)`, roads `OUT_PAVE2`, grass `OUT_PAVE1`, water `+0WATER`, sky `SKY`; HL2 uses the matching `building_template/*`, `concrete/concretefloor*`, `concrete/asphalt_001a`, `nature/grassfloor001a`, `water/water_grey01` and `tools/toolsskybox` materials. Rail bed/steel, fence and route default to the ground/wall/roof materials. |
+   | `--wall`, `--roof`, `--ceiling`, `--ground`, `--sky`, `--road`, `--water`, `--grass`, `--rail-bed`, `--rail-steel`, `--fence`, `--route <name>` | Override a texture or material name. Defaults: GoldSrc walls `OUT_WALL1A`, roofs `OUT_ROOF4`, ceilings `C1A0_LABFLRB`, ground `OUT_GRAVEL`, roads `OUT_PAVE2`, grass `OUT_GRND1`, water `!WATER1` (liquids.wad), sky `SKY`, rail bed `OUT_GRAVEL`, rail steel `OUT_GALV1`, fence/barrier `OUT_WALL8`, route `OUT_PAVE1`, tree canopy `OUT_SHRB1`, tree trunk `TRRM_WOOD`; HL2 uses the matching `building_template/*`, `concrete/concretefloor*`, `concrete/asphalt_001a`, `nature/grassfloor001a`, `water/water_grey01` and `tools/toolsskybox` materials. |
    | `--compile` | Compile the exported profile format to BSP. |
    | `--tools <dir>` | Override compiler tools directory (otherwise auto-detected). |
    | `--game-dir <dir>` | Override game directory (otherwise auto-detected where supported). |
@@ -95,7 +99,7 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | Layer | OSM features | Exported as |
    | --- | --- | --- |
    | `roads` | `highway=*` ribbons (width from `width`/`lanes`/type), `railway=rail/tram/...` tracks (gauge from `gauge`, default 1.435 m) | Road prisms; ballast ribbon with two steel rails |
-   | `water bodies` | `natural=water`/`water=*` polygons, `waterway=river/stream/canal/...` | Water-textured slabs/ribbons (`+0WATER` in WADs, `water/water_grey01` in VMF) |
+   | `water bodies` | `natural=water`/`water=*` polygons, `waterway=river/stream/canal/...` | Water-textured slabs/ribbons (`!WATER1` in WADs, `water/water_grey01` in VMF) |
    | `landuse` | `landuse=residential/commercial/industrial/...` polygons | Ground patches under the buildings |
    | `trees` | `natural=tree` nodes | Tree brushes in `.map`, `prop_static` tree models in `.vmf` |
    | `vegetation` | `natural=wood`, `landuse=forest/meadow/...` areas | Ground patch plus scattered trees |

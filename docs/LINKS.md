@@ -1,7 +1,7 @@
 # Links and references
 
 Primary sources and tools gathered while researching `osm2valvemaps` (last
-checked 2026-12-21). For the conclusions those sources support, read
+checked 2026-12-24; source review outcomes are in [LINK_AUDIT.md](LINK_AUDIT.md)). For the conclusions those sources support, read
 [ENGINE_LIMITS.md](ENGINE_LIMITS.md) first. Add new entries under the category
 that owns them, with a short note on what the link supports.
 
@@ -122,14 +122,19 @@ measured limits.
   — world-bound failure mode.
 - [VDC MAX_MAP_BRUSHSIDES](https://developer.valvesoftware.com/wiki/MAX_MAP_BRUSHSIDES)
   — brush-side limit.
+## Limits and milestones
+
 - [Half-Life 25th Anniversary update notes](https://www.half-life.com/en/halflife/25th)
-  — edicts 900 → 1,200 and sentence limit changes.
+  — first-party release notes; consult together with the engine/source baseline
+  before applying changed runtime limits.
 - [ValveSoftware/halflife #1777](https://github.com/ValveSoftware/halflife/issues/1777)
-  — `num_edicts` clamping and the 2,048 protocol maximum.
+  — issue discussion about `num_edicts` clamping and the 2,048 protocol maximum;
+  issue discussion is supporting evidence, not a normative engine specification.
 - [twhl-community/halflife-updated #182](https://github.com/twhl-community/halflife-updated/issues/182)
-  — increasing maximum map bounds; network coordinate reasoning.
+  — community issue discussing larger map bounds and network coordinates.
 - [ValveSoftware/Source-1-Games #5462](https://github.com/ValveSoftware/Source-1-Games/issues/5462)
-  — SDK 2013 SP/MP limit-increase request listing the original values.
+  — SDK 2013 SP/MP limit-increase request listing original values; issue, not a
+  supported limit contract.
 
 ## GoldSrc, Half-Life 1, and Counter-Strike 1.6
 
@@ -249,7 +254,15 @@ measured limits.
   level editor; see
   [TWHL: Setting up TrenchBroom for GoldSource games](https://twhl.info/wiki/page/Tutorial%3A_Setting_up_TrenchBroom_for_GoldSource_games).
 - [SDHLT](https://github.com/seedee/SDHLT) — actively maintained Half-Life 1 map
-  compiler fork (VHLT lineage).
+  compiler fork (VHLT/ZHLT v34 lineage). Release v1.3.1 Win64 (`sdHLCSG/BSP/VIS/RAD`)
+  is the project's `hl1` toolchain; stage `tools/sdhlt.wad` next to the executables.
+- [Sven Co-op compiler command reference](https://wiki.svencoop.com/Mapping/VHLT_command_reference) — compiler options; verify against the tool version shipped with the SDK.
+- [PrimeXT](https://github.com/SNMetamorph/PrimeXT) — modernized Xash3D FWGS mod toolkit (engine/entity extensions), **not** a BSP compiler; not used in the toolchain.
+- [ohlt](https://github.com/oskarlh/ohlt) — fork of SDHLT/VHLT adding macOS and `-fallback-encoding`; same CSG/BSP/VIS/RAD CLI, alternative on non-Windows hosts.
+- [VHLT](https://github.com/FreeSlave/vhlt) — Vluzacn's ZHLT sources with a POSIX thread-count fix; build with `make`; reference for flag/limit behaviour rather than a binary toolchain.
+- [VHLT-V34](https://github.com/twhl-community/VHLT-V34) — TWHL community VHLT v3.4 sources and tools; reference for ZHLT-family behaviour.
+- [TWHL VERC MAP specification](https://twhl.info/wiki/page/VERC%3A_MAP_File_Format_Specification), [ZHLT common mapping problems](https://thederevtso.github.io/zhlt.info.mirror-unofficial/common-mapping-problems.html), and [ZHLT command reference](https://thederevtso.github.io/zhlt.info.mirror-unofficial/command-reference.html) — convex/no-coplanar brush rules, no mixed water/solid contents, `MAXPOINTS` cap, `-subdivide 240`, `-fast` VIS is draft-only, `-chart` prints limits; all reflected in exporter validation and docs.
+
 - [Half-Life Unified SDK Map Decompiler](https://github.com/twhl-community/HalfLife.UnifiedSdk.MapDecompiler)
   — cross-platform BSP-to-`.map` decompiler, useful for checking generated
   geometry against compiled maps.

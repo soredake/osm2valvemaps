@@ -463,10 +463,11 @@ public static class VmfExporter
 	{
 		foreach (PlacedWaterBody water in layout.WaterBodies)
 		{
+			// Source treats a solid as water only when all its faces use the water material.
 			if (water.Footprint is not null)
-				WritePrismFootprintSolid(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Ground, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
+				WritePrismFootprintSolid(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Water, palette.Water, unitsPerMeter, ref nextId, ref solidCount);
 			if (water.Centerline is not null)
-				WriteRibbonSolid(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
+				WriteRibbonSolid(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref nextId, ref solidCount);
 		}
 
 		foreach (PlacedLanduse area in layout.Landuse)

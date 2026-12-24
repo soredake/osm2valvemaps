@@ -806,7 +806,7 @@ public static class Program
 		writer.WriteLine("  hl2   Half-Life 2        world ±16384   spawn info_player_start (Source)");
 		writer.WriteLine();
 		writer.WriteLine("GoldSrc profiles use stock halflife.wad texture names (15 characters max):");
-		writer.WriteLine("wall C1A0_LABW7, roof C1A0_LABW7B, ceiling C1A0_LABFLRB, ground C1A0_LABFLR, sky SKY.");
+		writer.WriteLine("wall OUT_WALL1A, roof OUT_ROOF4, ceiling C1A0_LABFLRB, ground OUT_GRAVEL, sky SKY.");
 		writer.WriteLine("The hl2 profile uses Source material paths (VMF defaults) and Source spawn height.");
 	}
 

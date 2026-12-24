@@ -92,6 +92,25 @@ public static class TilePlanner
 			}
 		}
 
+		// Trees scattered across a park are individual world brushes; they need split
+		// positions of their own or a dense wood stays inside one oversized tile.
+		foreach (PlacedVegetation vegetation in layout.Vegetation)
+		{
+			if (vegetation.Type == VegetationType.Tree)
+			{
+				(double longitude, double latitude) = projection.Unproject(vegetation.Position);
+				features.Add(new FeatureCost(latitude, longitude));
+			}
+			else if (vegetation.Footprint is not null)
+			{
+				foreach (Vec3 vertex in vegetation.Footprint.Vertices)
+				{
+					(double longitude, double latitude) = projection.Unproject(vertex);
+					features.Add(new FeatureCost(latitude, longitude));
+				}
+			}
+		}
+
 		foreach ((Vec3[] points, _) in EnumerateLineFeatures(layout))
 		{
 			foreach (Vec3 point in points)

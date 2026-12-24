@@ -79,7 +79,7 @@ public static class MapGeometryProbe
 		int floor = ClipnodeEstimate.LowerBound(planes);
 		int ceiling = ClipnodeEstimate.GoldSrcLimit;
 		string counts = $"This map has {planes} source face planes in {brushes} solid brushes, which cannot fit the {ceiling} collision clipnodes even at the cheapest measured cost (~{floor} at {ClipnodeEstimate.MinimumCostPerPlane}/plane).";
-		string tiling = " Re-export with '--tile auto' to split the region into maps that each fit the budget; dropping '--no-import-roads' and unused layers also cuts the plane count.";
+		string tiling = " Re-export with '--tile auto' to split the region into maps that each fit the budget; passing '--no-import-roads' or --no-layers also cuts the plane count.";
 
 		return CertaintyPhrase(planes) + counts + tiling;
 	}

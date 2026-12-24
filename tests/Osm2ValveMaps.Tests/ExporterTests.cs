@@ -144,7 +144,7 @@ public class ExporterTests
 		Assert.Contains("\"classname\" \"light_environment\"", map);
 		Assert.Contains("\"classname\" \"info_player_start\"", map);
 		Assert.DoesNotContain("info_player_deathmatch", map);
-		foreach (string texture in new[] { "C1A0_LABW7", "C1A0_LABW7B", "C1A0_LABFLRB", "C1A0_LABFLR", "SKY" })
+		foreach (string texture in new[] { "OUT_WALL1A", "OUT_ROOF4", "C1A0_LABFLRB", "OUT_GRAVEL", "SKY" })
 			Assert.Contains(" " + texture + " ", map);
 
 		List<Vec3> points = ParsePlanePoints(map);
@@ -183,7 +183,7 @@ public class ExporterTests
 		MapExporter.Export(path, layout, new MapOptions { Target = MapTarget.Sven, Scale = scale });
 
 		string map = File.ReadAllText(path);
-		int wallFaces = map.Split(" C1A0_LABW7 ", StringSplitOptions.None).Length - 1;
+		int wallFaces = map.Split(" OUT_WALL1A ", StringSplitOptions.None).Length - 1;
 		Assert.Equal(4, wallFaces);
 	}
 
@@ -208,7 +208,7 @@ public class ExporterTests
 		MapExporter.MapExportResult result = MapExporter.Export(path, layout, new MapOptions { Target = MapTarget.Sven, Scale = scale });
 
 		string map = File.ReadAllText(path);
-		int wallFaces = map.Split(" C1A0_LABW7 ", StringSplitOptions.None).Length - 1;
+		int wallFaces = map.Split(" OUT_WALL1A ", StringSplitOptions.None).Length - 1;
 		Assert.Equal(5, wallFaces);
 		Assert.Equal(43, result.PlaneDefinitions);
 		Assert.Equal(0, result.DiscardedDegenerateParts);
@@ -351,7 +351,7 @@ public class ExporterTests
 		string vmf = File.ReadAllText(path);
 		Assert.Contains("\"classname\" \"info_player_deathmatch\"", vmf);
 		Assert.DoesNotContain("\"classname\" \"info_player_start\"", vmf);
-		Assert.Contains("\"material\" \"C1A0_LABW7\"", vmf);
+		Assert.Contains("\"material\" \"OUT_WALL1A\"", vmf);
 		Assert.Contains("\"material\" \"SKY\"", vmf);
 		Assert.Equal(36.0, GetSpawnOriginZ(vmf));
 		Assert.All(ParsePlanePoints(vmf), point => Assert.True(Math.Abs(point.X) <= 4096 && Math.Abs(point.Z) <= 4096));

@@ -90,16 +90,23 @@ public sealed class MaterialOverrides
 
 public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, string Ground, string Sky)
 {
-	// Classic Half-Life stock textures from halflife.wad (all names are <= 15 characters).
-	public const string DefaultHlWall = "C1A0_LABW7";
-	public const string DefaultHlRoof = "C1A0_LABW7B";
-	public const string DefaultHlCeiling = "C1A0_LABFLRB";
-	public const string DefaultHlGround = "C1A0_LABFLR";
+	// Outdoor-oriented stock Half-Life textures from halflife.wad (all names <= 15 characters),
+	// chosen for real-world plausibility: brick walls, dark roof, natural ground, grass/soil,
+	// gravel ballast, galvanized steel, concrete barrier and asphalt streets.
+	public const string DefaultHlWall = "OUT_WALL1A";
+	public const string DefaultHlRoof = "OUT_ROOF4";
+	public const string DefaultHlCeiling = "C1A0_LABFLRB"; // interior ceiling panel
+	public const string DefaultHlGround = "OUT_GRAVEL";
 	public const string DefaultHlSky = "SKY";
-	public const string DefaultHlWater = "+0WATER";
-	public const string DefaultHlGrass = "OUT_PAVE1";
-	// Asphalt texture from the stock halflife.wad shipped with the GoldSrc profiles (<= 15 characters).
-	public const string DefaultHlRoad = "OUT_PAVE2";
+	// Stock translucent water texture from liquids.wad (WAD3 type 0x43).
+	public const string DefaultHlWater = "!WATER1";
+	public const string DefaultHlGrass = "OUT_GRND1";
+	public const string DefaultHlRoad = "OUT_PAVE2"; // dark asphalt
+	public const string DefaultHlRoute = "OUT_PAVE1"; // lighter asphalt for overlay ribbons
+	public const string DefaultHlRailSteel = "OUT_GALV1"; // galvanized steel
+	public const string DefaultHlFence = "OUT_WALL8"; // concrete barrier
+	public const string DefaultHlTreeCanopy = "OUT_SHRB1"; // shrub/foliage texture for tree crowns
+	public const string DefaultHlTreeTrunk = "TRRM_WOOD"; // bark/wood texture for trunks
 
 	public const string DefaultVmfWall = "building_template/building_template007c";
 	public const string DefaultVmfRoof = "building_template/roof_template001a";
@@ -120,14 +127,20 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 	/// <summary>Railway track-bed texture/material; defaults to the ground material.</summary>
 	public string RailBed { get; init; } = DefaultHlGround;
 
-	/// <summary>Rail steel texture/material; defaults to the wall material.</summary>
-	public string RailSteel { get; init; } = DefaultHlWall;
+	/// <summary>Rail steel texture/material; defaults to a galvanized-metal GoldSrc texture.</summary>
+	public string RailSteel { get; init; } = DefaultHlRailSteel;
 
-	/// <summary>Fence/wall barrier texture/material; defaults to the wall material.</summary>
-	public string Fence { get; init; } = DefaultHlWall;
+	/// <summary>Fence/wall barrier texture/material; defaults to a concrete GoldSrc texture.</summary>
+	public string Fence { get; init; } = DefaultHlFence;
 
-	/// <summary>Route ribbon texture/material; defaults to the roof material.</summary>
-	public string Route { get; init; } = DefaultHlRoof;
+	/// <summary>Route ribbon texture/material; defaults to a lighter asphalt GoldSrc texture.</summary>
+	public string Route { get; init; } = DefaultHlRoute;
+
+	/// <summary>Tree crown texture/material (foliage).</summary>
+	public string TreeCanopy { get; init; } = DefaultHlTreeCanopy;
+
+	/// <summary>Tree trunk texture/material (bark/wood).</summary>
+	public string TreeTrunk { get; init; } = DefaultHlTreeTrunk;
 
 	/// <summary>Road surface texture/material (roads layer).</summary>
 	public string Road { get; init; } = DefaultHlRoad;
@@ -144,10 +157,12 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 			Water = overrides?.Water ?? DefaultHlWater,
 			Grass = overrides?.Grass ?? DefaultHlGrass,
 			RailBed = overrides?.RailBed ?? DefaultHlGround,
-			RailSteel = overrides?.RailSteel ?? DefaultHlWall,
-			Fence = overrides?.Fence ?? DefaultHlWall,
-			Route = overrides?.Route ?? DefaultHlRoof,
-			Road = overrides?.Road ?? DefaultHlRoad
+			RailSteel = overrides?.RailSteel ?? DefaultHlRailSteel,
+			Fence = overrides?.Fence ?? DefaultHlFence,
+			Route = overrides?.Route ?? DefaultHlRoute,
+			Road = overrides?.Road ?? DefaultHlRoad,
+			TreeCanopy = DefaultHlTreeCanopy,
+			TreeTrunk = DefaultHlTreeTrunk
 		};
 		foreach (string name in palette.All())
 			ValidateGoldSrcName(name);
@@ -169,7 +184,9 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 			RailSteel = overrides?.RailSteel ?? DefaultVmfWall,
 			Fence = overrides?.Fence ?? DefaultVmfWall,
 			Route = overrides?.Route ?? DefaultVmfRoof,
-			Road = overrides?.Road ?? DefaultVmfRoad
+			Road = overrides?.Road ?? DefaultVmfRoad,
+			TreeCanopy = DefaultVmfGrass,
+			TreeTrunk = DefaultVmfWall
 		};
 		foreach (string name in palette.All())
 			ValidateMaterialName(name);
@@ -196,6 +213,8 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 		yield return RailSteel;
 		yield return Fence;
 		yield return Route;
+		yield return TreeCanopy;
+		yield return TreeTrunk;
 	}
 
 	/// <summary>Returns a copy with one material replaced; used by tests and the GUI material pickers.</summary>
@@ -213,6 +232,8 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 		nameof(RailSteel) => this with { RailSteel = material },
 		nameof(Fence) => this with { Fence = material },
 		nameof(Route) => this with { Route = material },
+		nameof(TreeCanopy) => this with { TreeCanopy = material },
+		nameof(TreeTrunk) => this with { TreeTrunk = material },
 		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown material kind")
 	};
 

@@ -130,7 +130,7 @@ public class CliTests
 		string vmf = File.ReadAllText(temp.File("building.vmf"));
 		Assert.StartsWith("// Game: Half-Life\n", map);
 		Assert.Contains("\"classname\" \"info_player_start\"", map);
-		Assert.Contains(" C1A0_LABW7 ", map);
+		Assert.Contains(" OUT_WALL1A ", map);
 		Assert.Contains("\"material\" \"tools/toolsskybox\"", vmf);
 	}
 
@@ -174,7 +174,7 @@ public class CliTests
 		Assert.Contains("\"classname\" \"info_player_deathmatch\"", map);
 		Assert.DoesNotContain("\"classname\" \"info_player_start\"", map);
 		Assert.Contains("\"classname\" \"info_player_deathmatch\"", vmf);
-		Assert.Contains("\"material\" \"C1A0_LABW7\"", vmf);
+		Assert.Contains("\"material\" \"OUT_WALL1A\"", vmf);
 		Assert.DoesNotContain("\"material\" \"building_template/building_template007c\"", vmf);
 	}
 
@@ -208,7 +208,7 @@ public class CliTests
 		Assert.Contains("vmf: 7 solids, 2 entities (hl1) -> ", stdout);
 		Assert.False(File.Exists(temp.File("building.map")));
 		string vmf = File.ReadAllText(temp.File("building.vmf"));
-		Assert.Contains("\"material\" \"C1A0_LABW7\"", vmf);
+		Assert.Contains("\"material\" \"OUT_WALL1A\"", vmf);
 		Assert.Contains("\"material\" \"SKY\"", vmf);
 		Assert.DoesNotContain("\"material\" \"building_template/building_template007c\"", vmf);
 	}
