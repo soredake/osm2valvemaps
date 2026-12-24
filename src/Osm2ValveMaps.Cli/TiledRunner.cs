@@ -14,6 +14,7 @@ internal sealed record TiledRunRequest(
 	bool ExportObj,
 	bool LinkCampaign,
 	int FaceBudget,
+	int ClipnodeBudget,
 	bool Compile,
 	MapTarget CompileTarget,
 	CompileOptions CompileOptions);
@@ -36,7 +37,7 @@ internal static class TiledRunner
 		IReadOnlyDictionary<string, IReadOnlyList<CampaignGate>>? campaign = null;
 		try
 		{
-			tilePlan = TilePlanner.Plan(map, request.MapOptions, request.FaceBudget);
+			tilePlan = TilePlanner.Plan(map, request.MapOptions, request.FaceBudget, request.ClipnodeBudget);
 			if (request.LinkCampaign)
 				campaign = CampaignPlanner.Plan(map, tilePlan, request.MapOptions, stem);
 		}
@@ -46,12 +47,19 @@ internal static class TiledRunner
 			return 1;
 		}
 
-		stdout.WriteLine($"Tiles: {tilePlan.Tiles.Count} (face budget {tilePlan.FaceBudget})");
+		stdout.WriteLine($"Tiles: {tilePlan.Tiles.Count} (face budget {tilePlan.FaceBudget}, clipnode budget {tilePlan.ClipnodeBudget})");
 		foreach (MapTile tile in tilePlan.Tiles)
 		{
 			stdout.WriteLine(string.Create(
 				CultureInfo.InvariantCulture,
-				$"tile {tile.Name}: {tile.BuildingCount} buildings, estimated {tile.EstimatedFaceDefinitions}/{tilePlan.FaceBudget} faces"));
+				$"tile {tile.Name}: {tile.BuildingCount} buildings, {tile.EstimatedBrushes} solid brushes, estimated {tile.EstimatedFaceDefinitions}/{tilePlan.FaceBudget} faces, {tile.EstimatedClipnodes}/{tilePlan.ClipnodeBudget} clipnodes"));
+			if (tile.ExceedsClipnodeBudget)
+			{
+				stderr.WriteLine(string.Create(
+					CultureInfo.InvariantCulture,
+					$"warning: tile {tile.Name} is estimated at {tile.EstimatedClipnodes} clipnodes, above the {tilePlan.ClipnodeBudget} clipnode budget; the GoldSrc compiler may fail with MAX_MAP_CLIPNODES. Reduce the area, drop layers, or lower --scale."));
+			}
+
 			if (tile.ExceedsBudget)
 			{
 				stderr.WriteLine(string.Create(

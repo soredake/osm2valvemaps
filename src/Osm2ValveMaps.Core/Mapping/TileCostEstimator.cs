@@ -1,0 +1,145 @@
+namespace Osm2ValveMaps.Core;
+
+/// <summary>
+/// Counts the solid collision brushes and estimates the GoldSrc clipnodes a rectangular region
+/// will produce. Tiles are split from the fully built layout rather than from buildings alone:
+/// roads, railways, barriers and the other layer prisms are emitted as world brushes too, and on
+/// real extracts they outweigh the shell by an order of magnitude, so a buildings-only estimate
+/// reproduces the tile that fails with MAX_MAP_CLIPNODES.
+/// </summary>
+/// <remarks>
+/// The counts mirror <c>MapExporter</c>: each building part is one prism, each road centreline
+/// segment is one box, each ribbon segment is one prism, and the six shell boxes are shared by the
+/// whole tile. Point features become small prop brushes.
+/// </remarks>
+public static class TileCostEstimator
+{
+	/// <summary>Brushes produced by the six shell boxes (sky walls plus ground).</summary>
+	public const int ShellBrushes = 6;
+
+	/// <summary>Safety factor for exporter-side convex splitting of concave footprints.</summary>
+	public const double SplitFactor = 1.15;
+
+	/// <summary>Brushes and clipnodes for one candidate tile.</summary>
+	public readonly record struct Cost(int Brushes, int Clipnodes);
+
+	/// <summary>Counts the solid brushes inside a projected region.</summary>
+	private static int CountBrushes(MapLayout layout, Region2D region)
+	{
+		ArgumentNullException.ThrowIfNull(layout);
+
+		int brushes = ShellBrushes;
+
+		foreach (PlacedBuilding building in layout.Buildings)
+		{
+			if (!region.Contains(building.Footprint.Centroid()))
+				continue;
+
+			brushes += Math.Max(1, (int)Math.Ceiling(building.Parts.Count * SplitFactor));
+		}
+
+		foreach (PlacedRoad road in layout.Roads)
+		{
+			if (!region.ContainsAny(road.Centerline))
+				continue;
+
+			brushes += Math.Max(1, road.Centerline.Length - 1);
+		}
+
+		foreach (PlacedWaterBody water in layout.WaterBodies)
+		{
+			if (water.Footprint is not null && region.Contains(water.Footprint.Centroid()))
+				brushes += (int)Math.Ceiling(SplitFactor);
+			if (water.Centerline is not null && region.ContainsAny(water.Centerline))
+				brushes += Math.Max(1, water.Centerline.Length - 1);
+		}
+
+		foreach (PlacedLanduse area in layout.Landuse)
+			if (region.Contains(area.Centroid))
+				brushes += (int)Math.Ceiling(SplitFactor);
+
+		foreach (PlacedRailway railway in layout.Railways)
+			if (region.ContainsAny(railway.Centerline))
+				brushes += 3 * Math.Max(1, railway.Centerline.Length - 1);
+
+		foreach (PlacedBarrier barrier in layout.Barriers)
+			if (region.ContainsAny(barrier.Centerline))
+				brushes += Math.Max(1, barrier.Centerline.Length - 1);
+
+		foreach (PlacedPowerLine line in layout.PowerLines)
+			if (region.ContainsAny(line.Centerline))
+				brushes += Math.Max(1, line.Centerline.Length - 1);
+
+		foreach (PlacedBoundary boundary in layout.Boundaries)
+			if (region.ContainsAny(boundary.Centerline))
+				brushes += Math.Max(1, boundary.Centerline.Length - 1);
+
+		foreach (PlacedRoute route in layout.Routes)
+			foreach (Vec3[] segment in route.Segments)
+				if (region.ContainsAny(segment))
+					brushes += Math.Max(1, segment.Length - 1);
+
+		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
+			if (region.ContainsAny(passage.Centerline))
+				brushes += 3 * Math.Max(1, passage.Centerline.Length - 1);
+
+		foreach (PlacedIndoorArea area in layout.IndoorAreas)
+			if (region.Contains(area.Footprint.Centroid()))
+				brushes += (int)Math.Ceiling(SplitFactor);
+
+		foreach (PlacedPoint point in layout.Points)
+			if (region.Contains(point.Position))
+				brushes++;
+
+		foreach (PlacedRestriction restriction in layout.Restrictions)
+			if (region.Contains(restriction.Position))
+				brushes++;
+
+		return brushes;
+	}
+
+	/// <summary>Estimates brushes and clipnodes for the part of a layout inside a projected region.</summary>
+	public static Cost Estimate(MapLayout layout, GeoBounds bounds, MapProjection projection)
+	{
+		ArgumentNullException.ThrowIfNull(layout);
+		ArgumentNullException.ThrowIfNull(projection);
+
+		// A rotation makes the geographic box non-axis-aligned in projected space, so test each
+		// feature against the projected bounding rectangle of the region's corner points.
+		Region2D region = Region2D.FromBounds(bounds, projection);
+		int brushes = CountBrushes(layout, region);
+		int clipnodes = ClipnodeEstimate.Estimate(brushes);
+		return new Cost(brushes, clipnodes);
+	}
+
+	/// <summary>Axis-aligned rectangle in projected map space (X east, Z north).</summary>
+	private readonly record struct Region2D(double MinX, double MaxX, double MinZ, double MaxZ)
+	{
+		public double AreaXZ => Math.Abs((MaxX - MinX) * (MaxZ - MinZ));
+
+		public static Region2D FromBounds(GeoBounds bounds, MapProjection projection)
+		{
+			Vec3 a = projection.Project(bounds.MinLon, bounds.MinLat);
+			Vec3 b = projection.Project(bounds.MaxLon, bounds.MinLat);
+			Vec3 c = projection.Project(bounds.MinLon, bounds.MaxLat);
+			Vec3 d = projection.Project(bounds.MaxLon, bounds.MaxLat);
+			double minX = Math.Min(Math.Min(a.X, b.X), Math.Min(c.X, d.X));
+			double maxX = Math.Max(Math.Max(a.X, b.X), Math.Max(c.X, d.X));
+			double minZ = Math.Min(Math.Min(a.Z, b.Z), Math.Min(c.Z, d.Z));
+			double maxZ = Math.Max(Math.Max(a.Z, b.Z), Math.Max(c.Z, d.Z));
+			return new Region2D(minX, maxX, minZ, maxZ);
+		}
+
+		public bool Contains(Vec3 point)
+			=> point.X >= MinX && point.X <= MaxX && point.Z >= MinZ && point.Z <= MaxZ;
+
+		/// <summary>True when any vertex of a centreline falls inside the region.</summary>
+		public bool ContainsAny(Vec3[] points)
+		{
+			foreach (Vec3 point in points)
+				if (Contains(point))
+					return true;
+			return false;
+		}
+	}
+}

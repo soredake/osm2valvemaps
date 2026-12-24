@@ -139,6 +139,7 @@ public static class Program
 					options.ExportObj,
 					options.LinkCampaign,
 					options.TileMaxFaces,
+					options.TileMaxClipnodes,
 					options.Compile,
 					compileTarget,
 					compileOptions),
@@ -410,6 +411,17 @@ public static class Program
 					cli.TileMaxFaces = tileFaces;
 					cli.TileMaxFacesSpecified = true;
 					break;
+				case "--tile-max-clipnodes":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string tileClipText, out error))
+						return false;
+					if (!int.TryParse(tileClipText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int tileClips) || tileClips < 512)
+					{
+						error = $"Invalid --tile-max-clipnodes value '{tileClipText}'. Expected an integer of at least 512.";
+						return false;
+					}
+					cli.TileMaxClipnodes = tileClips;
+					cli.TileMaxClipnodesSpecified = true;
+					break;
 				case "--link":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string linkText, out error))
 						return false;
@@ -626,6 +638,12 @@ public static class Program
 			return false;
 		}
 
+		if (cli.TileMaxClipnodesSpecified && !cli.TileAuto)
+		{
+			error = "--tile-max-clipnodes requires --tile auto.";
+			return false;
+		}
+
 		if (cli.LinkCampaign)
 		{
 			if (!cli.TileAuto)
@@ -742,8 +760,9 @@ public static class Program
 		writer.WriteLine("                        power-lines, boundaries, addresses, indoor-mapping, relations,");
 		writer.WriteLine("                        nodes, grass); '+name' enables and '-name' disables a layer");
 		writer.WriteLine("  --no-layers              disable every import layer (buildings are always imported)");
-		writer.WriteLine("  --tile auto          split the region into maps that fit --tile-max-faces");
+		writer.WriteLine("  --tile auto          split the region into maps that fit --tile-max-faces and --tile-max-clipnodes");
 		writer.WriteLine("  --tile-max-faces N   per-tile estimated face budget including the shell (default 4000)");
+		writer.WriteLine($"  --tile-max-clipnodes N  per-tile GoldSrc collision-hull clipnode budget (default {(int)(ClipnodeEstimate.GoldSrcLimit * ClipnodeEstimate.SafeFraction)})");
 		writer.WriteLine("  --link campaign      connect adjacent tiles with trigger_changelevel and info_landmark");
 		writer.WriteLine("                       (requires --tile auto, -map, a GoldSrc profile, and --rotation 0)");
 		writer.WriteLine("  --compile            compile the exported map into a BSP with the target compiler");
@@ -825,6 +844,8 @@ public static class Program
 		public bool TileAuto { get; set; }
 		public int TileMaxFaces { get; set; } = 4000;
 		public bool TileMaxFacesSpecified { get; set; }
+		public int TileMaxClipnodes { get; set; } = (int)(ClipnodeEstimate.GoldSrcLimit * ClipnodeEstimate.SafeFraction);
+		public bool TileMaxClipnodesSpecified { get; set; }
 		public bool LinkCampaign { get; set; }
 		public MapOptions Map { get; } = new();
 

@@ -7,7 +7,17 @@ public sealed record MapTile(
 	GeoBounds Bounds,
 	int BuildingCount,
 	int EstimatedFaceDefinitions,
-	bool ExceedsBudget);
+	bool ExceedsBudget)
+{
+	/// <summary>Solid world brushes the tile exports.</summary>
+	public int EstimatedBrushes { get; init; }
+
+	/// <summary>Estimated GoldSrc collision-hull clipnodes for the tile.</summary>
+	public int EstimatedClipnodes { get; init; }
+
+	/// <summary>True when the tile's estimated clipnodes exceed the safe share of the compiler ceiling.</summary>
+	public bool ExceedsClipnodeBudget { get; init; }
+}
 
 /// <summary>A deterministic guillotine partition of the requested region into compile-sized tiles.</summary>
 public sealed record MapTilePlan(
@@ -16,26 +26,39 @@ public sealed record MapTilePlan(
 	IReadOnlyList<MapTile> Tiles)
 {
 	public const int ShellFaceDefinitions = 36; // Six boxes, six faces each.
-	public IEnumerable<MapTile> OverBudgetTiles => Tiles.Where(tile => tile.ExceedsBudget);
+
+	/// <summary>Clipnode ceiling a single tile is allowed to plan for (75% of the stock 32,767).</summary>
+	public int ClipnodeBudget { get; init; } = (int)(ClipnodeEstimate.GoldSrcLimit * ClipnodeEstimate.SafeFraction);
+
+	public IEnumerable<MapTile> OverBudgetTiles => Tiles.Where(tile => tile.ExceedsBudget || tile.ExceedsClipnodeBudget);
 }
 
 /// <summary>
-/// Splits a geographic region at building-centroid boundaries until every tile's estimated face
-/// count fits the budget. The estimate includes the six shell boxes and is deliberately based on
-/// pre-snap convex parts, so it is an upper bound for the MAP exporter.
+/// Splits a geographic region by building centroid until every tile fits both the face-plane
+/// budget and the GoldSrc collision-hull clipnode budget.
 /// </summary>
+/// <remarks>
+/// The clipnode estimate is the binding constraint for dense urban extracts: hull 1-3 overflow
+/// long before the 65,535-face ceiling, so faces are only a secondary guard. The estimate is
+/// measured on the built layout, so roads, railways and every other solid layer count toward the
+/// budget; a buildings-only estimate lets through tiles that fail with MAX_MAP_CLIPNODES.
+/// </remarks>
 public static class TilePlanner
 {
 	private const int MaximumDepth = 64;
 
 	private sealed record BuildingCost(double Lat, double Lon, int Faces);
 
-	public static MapTilePlan Plan(OsmMap map, MapOptions options, int faceBudget)
+	public static MapTilePlan Plan(OsmMap map, MapOptions options, int faceBudget, int? clipnodeBudget = null)
 	{
 		ArgumentNullException.ThrowIfNull(map);
 		ArgumentNullException.ThrowIfNull(options);
 		if (faceBudget <= MapTilePlan.ShellFaceDefinitions)
 			throw new ArgumentOutOfRangeException(nameof(faceBudget), $"Face budget must exceed the shell overhead of {MapTilePlan.ShellFaceDefinitions} faces.");
+
+		int resolvedClipnodeBudget = clipnodeBudget ?? (int)(ClipnodeEstimate.GoldSrcLimit * ClipnodeEstimate.SafeFraction);
+		if (resolvedClipnodeBudget <= 0)
+			throw new ArgumentOutOfRangeException(nameof(clipnodeBudget), "Clipnode budget must be positive.");
 
 		options.Validate();
 		GeoBounds region = options.Bounds ?? map.Bounds;
@@ -54,7 +77,7 @@ public static class TilePlanner
 		}
 
 		var leaves = new List<(GeoBounds Bounds, IReadOnlyList<BuildingCost> Buildings)>();
-		Split(region, costs, leaves, 0, faceBudget);
+		Split(bounds: region, costs, layout, projection, leaves, depth: 0, faceBudget, resolvedClipnodeBudget);
 
 		var ordered = leaves
 			.OrderBy(leaf => leaf.Bounds.CenterLat)
@@ -66,41 +89,53 @@ public static class TilePlanner
 		{
 			(GeoBounds bounds, IReadOnlyList<BuildingCost> buildings) = ordered[i];
 			int faces = MapTilePlan.ShellFaceDefinitions + buildings.Sum(item => item.Faces);
+			TileCostEstimator.Cost cost = TileCostEstimator.Estimate(layout, bounds, projection);
 			string name = $"tile_{i + 1:000}";
-			tiles[i] = new MapTile(name, i + 1, bounds, buildings.Count, faces, faces > faceBudget);
+			tiles[i] = new MapTile(name, i + 1, bounds, buildings.Count, faces, faces > faceBudget)
+			{
+				EstimatedBrushes = cost.Brushes,
+				EstimatedClipnodes = cost.Clipnodes,
+				ExceedsClipnodeBudget = cost.Clipnodes > resolvedClipnodeBudget,
+			};
 		}
 
-		return new MapTilePlan(region, faceBudget, tiles);
+		return new MapTilePlan(region, faceBudget, tiles) { ClipnodeBudget = resolvedClipnodeBudget };
 	}
 
 	private static void Split(
 		GeoBounds bounds,
 		IReadOnlyList<BuildingCost> buildings,
+		MapLayout layout,
+		MapProjection projection,
 		List<(GeoBounds Bounds, IReadOnlyList<BuildingCost> Buildings)> leaves,
 		int depth,
-		int faceBudget)
+		int faceBudget,
+		int clipnodeBudget)
 	{
 		int faces = MapTilePlan.ShellFaceDefinitions + buildings.Sum(item => item.Faces);
-		if (faces <= faceBudget || buildings.Count <= 1 || depth >= MaximumDepth)
+		TileCostEstimator.Cost cost = TileCostEstimator.Estimate(layout, bounds, projection);
+
+		bool overBudget = faces > faceBudget || cost.Clipnodes > clipnodeBudget;
+		if (!overBudget || buildings.Count <= 1 || depth >= MaximumDepth)
 		{
 			leaves.Add((bounds, buildings));
 			return;
 		}
 
 		SplitAxis axis = ChooseAxis(bounds);
-		if (!TrySplitByAxis(bounds, buildings, axis, out GeoBounds lower, out GeoBounds upper,
+		if (!TrySplitByAxis(bounds, buildings, axis, faceBudget, clipnodeBudget, out GeoBounds lower, out GeoBounds upper,
 			out IReadOnlyList<BuildingCost> lowerBuildings, out IReadOnlyList<BuildingCost> upperBuildings))
 		{
 			axis = axis == SplitAxis.Latitude ? SplitAxis.Longitude : SplitAxis.Latitude;
-			if (!TrySplitByAxis(bounds, buildings, axis, out lower, out upper, out lowerBuildings, out upperBuildings))
+			if (!TrySplitByAxis(bounds, buildings, axis, faceBudget, clipnodeBudget, out lower, out upper, out lowerBuildings, out upperBuildings))
 			{
 				leaves.Add((bounds, buildings));
 				return;
 			}
 		}
 
-		Split(lower, lowerBuildings, leaves, depth + 1, faceBudget);
-		Split(upper, upperBuildings, leaves, depth + 1, faceBudget);
+		Split(lower, lowerBuildings, layout, projection, leaves, depth + 1, faceBudget, clipnodeBudget);
+		Split(upper, upperBuildings, layout, projection, leaves, depth + 1, faceBudget, clipnodeBudget);
 	}
 
 	private enum SplitAxis
@@ -121,6 +156,8 @@ public static class TilePlanner
 		GeoBounds bounds,
 		IReadOnlyList<BuildingCost> buildings,
 		SplitAxis axis,
+		int faceBudget,
+		int clipnodeBudget,
 		out GeoBounds lower,
 		out GeoBounds upper,
 		out IReadOnlyList<BuildingCost> lowerBuildings,
@@ -141,16 +178,18 @@ public static class TilePlanner
 		int prefixFaces = 0;
 		int totalFaces = sorted.Sum(item => item.Faces);
 		int bestIndex = 0;
-		int bestBalance = int.MaxValue;
+		double bestScore = double.MaxValue;
 		for (int i = 1; i < sorted.Length; i++)
 		{
 			prefixFaces += sorted[i - 1].Faces;
-			int lowerFaces = MapTilePlan.ShellFaceDefinitions + prefixFaces;
-			int upperFaces = MapTilePlan.ShellFaceDefinitions + totalFaces - prefixFaces;
-			int balance = Math.Max(lowerFaces, upperFaces);
-			if (balance < bestBalance)
+
+			// Balance the halves by their worse occupancy; 1.0 is exactly at budget.
+			double lowerScore = (MapTilePlan.ShellFaceDefinitions + prefixFaces) / (double)faceBudget;
+			double upperScore = (MapTilePlan.ShellFaceDefinitions + totalFaces - prefixFaces) / (double)faceBudget;
+			double score = Math.Max(lowerScore, upperScore);
+			if (score < bestScore)
 			{
-				bestBalance = balance;
+				bestScore = score;
 				bestIndex = i;
 			}
 		}
@@ -158,26 +197,28 @@ public static class TilePlanner
 		if (bestIndex <= 0)
 			return false;
 
-		double lowerCoordinate = axis == SplitAxis.Latitude ? sorted[bestIndex - 1].Lat : sorted[bestIndex - 1].Lon;
-		double upperCoordinate = axis == SplitAxis.Latitude ? sorted[bestIndex].Lat : sorted[bestIndex].Lon;
-		double boundary = (lowerCoordinate + upperCoordinate) * 0.5;
-		if (axis == SplitAxis.Latitude)
-		{
-			if (boundary <= bounds.MinLat || boundary >= bounds.MaxLat)
-				return false;
-			lower = bounds with { MaxLat = boundary };
-			upper = bounds with { MinLat = boundary };
-		}
-		else
-		{
-			if (boundary <= bounds.MinLon || boundary >= bounds.MaxLon)
-				return false;
-			lower = bounds with { MaxLon = boundary };
-			upper = bounds with { MinLon = boundary };
-		}
+		double boundary = (Coordinate(sorted[bestIndex - 1], axis) + Coordinate(sorted[bestIndex], axis)) * 0.5;
+		if (!IsInterior(bounds, axis, boundary))
+			return false;
 
+		lower = SliceLower(bounds, axis, boundary);
+		upper = SliceUpper(bounds, axis, boundary);
 		lowerBuildings = sorted.Take(bestIndex).ToArray();
 		upperBuildings = sorted.Skip(bestIndex).ToArray();
 		return lowerBuildings.Count > 0 && upperBuildings.Count > 0;
 	}
+
+	private static double Coordinate(BuildingCost cost, SplitAxis axis)
+		=> axis == SplitAxis.Latitude ? cost.Lat : cost.Lon;
+
+	private static bool IsInterior(GeoBounds bounds, SplitAxis axis, double value)
+		=> axis == SplitAxis.Latitude
+			? value > bounds.MinLat && value < bounds.MaxLat
+			: value > bounds.MinLon && value < bounds.MaxLon;
+
+	private static GeoBounds SliceLower(GeoBounds bounds, SplitAxis axis, double boundary)
+		=> axis == SplitAxis.Latitude ? bounds with { MaxLat = boundary } : bounds with { MaxLon = boundary };
+
+	private static GeoBounds SliceUpper(GeoBounds bounds, SplitAxis axis, double boundary)
+		=> axis == SplitAxis.Latitude ? bounds with { MinLat = boundary } : bounds with { MinLon = boundary };
 }
