@@ -238,6 +238,13 @@ public static class Program
 			if (compilePlan is not null)
 			{
 				stdout.WriteLine($"compile: {compilePlan.ToolchainName} ({compilePlan.Profile.Name}) -> {compilePlan.OutputBspPath}");
+				if (compilePlan.Family == EngineFamily.GoldSrc && compilePlan.SourceFormat == ExportFormat.Map)
+				{
+					string? risk = MapGeometryProbe.DescribeClipnodeRisk(compilePlan.SourcePath);
+					if (risk is not null)
+						stderr.WriteLine($"warning: {risk}");
+				}
+
 				CompilationResult compileResult = compilationService.Compile(compilePlan, progress: new CompileProgressWriter(stdout));
 				if (options.Verbose)
 					WriteVerboseCompilation(stdout, compileResult);

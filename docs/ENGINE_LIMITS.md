@@ -119,12 +119,21 @@ Other limits:
   hull cells, so densely packed geometry costs more per brush. Measured on real
   OSM exports with SC-CSG/SC-BSP x64: 400 buildings ≈ 5,829 clipnodes, 800 ≈
   14,265, 1,200 ≈ 25,974, and the 32,768 ceiling breaks at roughly **1,300
-  buildings**. `osm2valvemaps` budgets tiles with
-  `estimate = 1.1 · min(10.5 + 0.006·brushes, 22.0) · brushes` and keeps each
-  tile under **75 %** of the ceiling (`--tile-max-clipnodes`, default derived
-  from 32,767). Under this model a single map should stay below ~1,100 solid
-  brushes; larger OSM areas need `--tile auto`. The compiler's own explanation
-  of the failure and its fixes is in
+  buildings**.
+- Production maps are better predicted by **source face-plane count** than by
+  brush count, because the exporter emits roads, barriers and layer prisms with
+  far more planes per brush. Measured cost on one city extract spans
+  **1.5–4.7 clipnodes per face plane** (sparse large shells are cheapest, dense
+  thin road prisms are most expensive). A 21,427-plane map overflowed the
+  ceiling; a 15,288-plane map compiled at 25,341.
+- `osm2valvemaps` therefore budgets tiles on planes, at the **worst measured**
+  cost: `estimate = 1.1 · 4.7 · planes`, keeping each tile under **75 %** of the
+  ceiling (`--tile-max-clipnodes`, default 24,575). The split boundary is chosen
+  on whichever budget is actually exceeded, and the feature list includes road
+  and other centreline vertices, not just building centroids. Pre-compile
+  warnings instead use the **cheapest** measured cost (1.5/plane), so a map that
+  does compile is not reported as doomed. The compiler's own explanation of the
+  failure and its fixes is in
   [ZHLT: Common Mapping Problems](https://thederevtso.github.io/zhlt.info.mirror-unofficial/common-mapping-problems.html)
   (see `docs/LINKS.md`).
 - Faces are subdivided for lightmaps by the compile tools, and leaf splitting

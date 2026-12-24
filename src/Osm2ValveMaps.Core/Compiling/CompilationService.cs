@@ -65,6 +65,20 @@ public sealed class CompilationService : ICompilationService
 			}
 
 			int mapPlaneDefinitions = sourceFamily ? 0 : CountMapPlaneDefinitions(stagedSource);
+			string? stageCountHint = null;
+			if (!sourceFamily)
+			{
+				try
+				{
+					int brushes = MapGeometryProbe.CountBrushes(stagedSource);
+					stageCountHint = $"This map has {brushes} solid brushes, and the plane count is dominated by roads and the imported layers; dropping '--no-import-roads' or the layer geometry reduces it fastest.";
+				}
+				catch (IOException)
+				{
+					stageCountHint = null;
+				}
+			}
+
 			issues.AddRange(FindMissingGoldSrcTextures(plan.SourcePath, plan));
 			string stagedBsp = Path.Combine(stagingDirectory, stem + ".bsp");
 			
@@ -146,7 +160,10 @@ public sealed class CompilationService : ICompilationService
 					}
 					else if (run.Output.Contains("MAX_MAP_CLIPNODES", StringComparison.OrdinalIgnoreCase))
 					{
-						message += $"\nThe BSP compiler reached its collision-hull clipnode limit while processing a MAP with {mapPlaneDefinitions} source face plane definitions. Reduce the geographic area or simplify building footprints; changing scale alone is not a reliable fix for this geometry limit.";
+						message += $"\nThe BSP compiler reached its collision-hull clipnode limit while processing a MAP with {mapPlaneDefinitions} source face plane definitions; a single GoldSrc map safely supports about {ClipnodeEstimate.MaximumPlaneDefinitions(ClipnodeEstimate.SafeBudget())} planes at the worst measured cost. Changing scale alone does not help because the plane count does not change.";
+						if (stageCountHint is not null)
+							message += $" {stageCountHint}";
+						message += " Re-export with '--tile auto' to split the region into maps that each fit the budget.";
 					}
 					else if (run.Output.Contains("MAX_WVERTS", StringComparison.OrdinalIgnoreCase)
 						|| run.Output.Contains("MAX_MAP_VERTS", StringComparison.OrdinalIgnoreCase))

@@ -47,4 +47,15 @@ public sealed class MapProjection
 			? Geometry2D.RotateXZ(point, _rotationRadians)
 			: point;
 	}
+
+	/// <summary>Inverts <see cref="Project(double, double)"/>: local map metres back to longitude and latitude.</summary>
+	public (double Longitude, double Latitude) Unproject(Vec3 point)
+	{
+		Vec3 local = Math.Abs(_rotationRadians) > double.Epsilon
+			? Geometry2D.RotateXZ(point, -_rotationRadians)
+			: point;
+		double lon = CenterLon + local.X / (_metersPerDegree * _longitudeFactor);
+		double lat = CenterLat + local.Z / _metersPerDegree;
+		return (lon, lat);
+	}
 }

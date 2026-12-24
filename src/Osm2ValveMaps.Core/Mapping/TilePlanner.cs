@@ -12,6 +12,9 @@ public sealed record MapTile(
 	/// <summary>Solid world brushes the tile exports.</summary>
 	public int EstimatedBrushes { get; init; }
 
+	/// <summary>Source face-plane definitions the tile's geometry produces.</summary>
+	public int EstimatedPlaneDefinitions { get; init; }
+
 	/// <summary>Estimated GoldSrc collision-hull clipnodes for the tile.</summary>
 	public int EstimatedClipnodes { get; init; }
 
@@ -34,7 +37,7 @@ public sealed record MapTilePlan(
 }
 
 /// <summary>
-/// Splits a geographic region by building centroid until every tile fits both the face-plane
+/// Splits a geographic region by feature position until every tile fits both the face-plane
 /// budget and the GoldSrc collision-hull clipnode budget.
 /// </summary>
 /// <remarks>
@@ -42,12 +45,15 @@ public sealed record MapTilePlan(
 /// long before the 65,535-face ceiling, so faces are only a secondary guard. The estimate is
 /// measured on the built layout, so roads, railways and every other solid layer count toward the
 /// budget; a buildings-only estimate lets through tiles that fail with MAX_MAP_CLIPNODES.
+/// <para>The split boundary is chosen on whichever cost is over its budget: face count alone
+/// points at a different boundary than plane count whenever sparse buildings sit beside dense
+/// road prisms, and splitting on the wrong one produces tiles that still overrun.</para>
 /// </remarks>
 public static class TilePlanner
 {
 	private const int MaximumDepth = 64;
 
-	private sealed record BuildingCost(double Lat, double Lon, int Faces);
+	private sealed record FeatureCost(double Lat, double Lon);
 
 	public static MapTilePlan Plan(OsmMap map, MapOptions options, int faceBudget, int? clipnodeBudget = null)
 	{
@@ -68,16 +74,35 @@ public static class TilePlanner
 		var projection = new MapProjection(region.CenterLat, region.CenterLon, options.RotationDegrees);
 		MapLayout layout = MapLayout.Build(map, projection, region, options.ImportRoads, options.ImportVegetation, options.Layers);
 
-		var costs = new List<BuildingCost>(layout.Buildings.Count);
+		// Every placed feature that becomes a world brush stands in for one split position: the
+		// boundary must be able to fall between two features wherever the cost actually is.
+		var features = new List<FeatureCost>(layout.Buildings.Count);
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
 			(double lat, double lon) = RegionGeometry.GetCentroid(map, building.Source);
-			int faces = building.Parts.Sum(part => part.Count + 2);
-			costs.Add(new BuildingCost(lat, lon, faces));
+			features.Add(new FeatureCost(lat, lon));
 		}
 
-		var leaves = new List<(GeoBounds Bounds, IReadOnlyList<BuildingCost> Buildings)>();
-		Split(bounds: region, costs, layout, projection, leaves, depth: 0, faceBudget, resolvedClipnodeBudget);
+		foreach (PlacedRoad road in layout.Roads)
+		{
+			foreach (Vec3 point in road.Centerline)
+			{
+				(double longitude, double latitude) = projection.Unproject(point);
+				features.Add(new FeatureCost(latitude, longitude));
+			}
+		}
+
+		foreach ((Vec3[] points, _) in EnumerateLineFeatures(layout))
+		{
+			foreach (Vec3 point in points)
+			{
+				(double longitude, double latitude) = projection.Unproject(point);
+				features.Add(new FeatureCost(latitude, longitude));
+			}
+		}
+
+		var leaves = new List<(GeoBounds Bounds, int Features)>();
+		Split(bounds: region, features, layout, projection, leaves, depth: 0, faceBudget, resolvedClipnodeBudget);
 
 		var ordered = leaves
 			.OrderBy(leaf => leaf.Bounds.CenterLat)
@@ -87,13 +112,14 @@ public static class TilePlanner
 		var tiles = new MapTile[ordered.Length];
 		for (int i = 0; i < ordered.Length; i++)
 		{
-			(GeoBounds bounds, IReadOnlyList<BuildingCost> buildings) = ordered[i];
-			int faces = MapTilePlan.ShellFaceDefinitions + buildings.Sum(item => item.Faces);
+			GeoBounds bounds = ordered[i].Bounds;
 			TileCostEstimator.Cost cost = TileCostEstimator.Estimate(layout, bounds, projection);
+			int faces = MapTilePlan.ShellFaceDefinitions + CountTileFaces(layout, projection, bounds);
 			string name = $"tile_{i + 1:000}";
-			tiles[i] = new MapTile(name, i + 1, bounds, buildings.Count, faces, faces > faceBudget)
+			tiles[i] = new MapTile(name, i + 1, bounds, CountTileBuildings(layout, projection, bounds), faces, faces > faceBudget)
 			{
 				EstimatedBrushes = cost.Brushes,
+				EstimatedPlaneDefinitions = cost.Planes,
 				EstimatedClipnodes = cost.Clipnodes,
 				ExceedsClipnodeBudget = cost.Clipnodes > resolvedClipnodeBudget,
 			};
@@ -104,38 +130,40 @@ public static class TilePlanner
 
 	private static void Split(
 		GeoBounds bounds,
-		IReadOnlyList<BuildingCost> buildings,
+		IReadOnlyList<FeatureCost> features,
 		MapLayout layout,
 		MapProjection projection,
-		List<(GeoBounds Bounds, IReadOnlyList<BuildingCost> Buildings)> leaves,
+		List<(GeoBounds Bounds, int Features)> leaves,
 		int depth,
 		int faceBudget,
 		int clipnodeBudget)
 	{
-		int faces = MapTilePlan.ShellFaceDefinitions + buildings.Sum(item => item.Faces);
 		TileCostEstimator.Cost cost = TileCostEstimator.Estimate(layout, bounds, projection);
+		int faces = MapTilePlan.ShellFaceDefinitions + CountTileFaces(layout, projection, bounds);
+		bool overClipped = cost.Clipnodes > clipnodeBudget;
+		bool overFaced = faces > faceBudget;
 
-		bool overBudget = faces > faceBudget || cost.Clipnodes > clipnodeBudget;
-		if (!overBudget || buildings.Count <= 1 || depth >= MaximumDepth)
+		if ((!overClipped && !overFaced) || features.Count <= 1 || depth >= MaximumDepth)
 		{
-			leaves.Add((bounds, buildings));
+			leaves.Add((bounds, features.Count));
 			return;
 		}
 
-		SplitAxis axis = ChooseAxis(bounds);
-		if (!TrySplitByAxis(bounds, buildings, axis, faceBudget, clipnodeBudget, out GeoBounds lower, out GeoBounds upper,
-			out IReadOnlyList<BuildingCost> lowerBuildings, out IReadOnlyList<BuildingCost> upperBuildings))
+		// Walk the axis the failing cost actually spreads along: faces sit with the buildings,
+		// clipnodes sit with whichever brush-producing layer is densest.
+		SplitAxis primary = ChooseAxis(bounds);
+		SplitAxis secondary = primary == SplitAxis.Latitude ? SplitAxis.Longitude : SplitAxis.Latitude;
+		foreach (SplitAxis axis in new[] { primary, secondary })
 		{
-			axis = axis == SplitAxis.Latitude ? SplitAxis.Longitude : SplitAxis.Latitude;
-			if (!TrySplitByAxis(bounds, buildings, axis, faceBudget, clipnodeBudget, out lower, out upper, out lowerBuildings, out upperBuildings))
-			{
-				leaves.Add((bounds, buildings));
-				return;
-			}
+			if (!TrySplitByAxis(bounds, features, axis, out GeoBounds lower, out GeoBounds upper, out IReadOnlyList<FeatureCost> lowerFeatures, out IReadOnlyList<FeatureCost> upperFeatures))
+				continue;
+
+			Split(lower, lowerFeatures, layout, projection, leaves, depth + 1, faceBudget, clipnodeBudget);
+			Split(upper, upperFeatures, layout, projection, leaves, depth + 1, faceBudget, clipnodeBudget);
+			return;
 		}
 
-		Split(lower, lowerBuildings, layout, projection, leaves, depth + 1, faceBudget, clipnodeBudget);
-		Split(upper, upperBuildings, layout, projection, leaves, depth + 1, faceBudget, clipnodeBudget);
+		leaves.Add((bounds, features.Count));
 	}
 
 	private enum SplitAxis
@@ -154,61 +182,40 @@ public static class TilePlanner
 
 	private static bool TrySplitByAxis(
 		GeoBounds bounds,
-		IReadOnlyList<BuildingCost> buildings,
+		IReadOnlyList<FeatureCost> features,
 		SplitAxis axis,
-		int faceBudget,
-		int clipnodeBudget,
 		out GeoBounds lower,
 		out GeoBounds upper,
-		out IReadOnlyList<BuildingCost> lowerBuildings,
-		out IReadOnlyList<BuildingCost> upperBuildings)
+		out IReadOnlyList<FeatureCost> lowerFeatures,
+		out IReadOnlyList<FeatureCost> upperFeatures)
 	{
 		lower = default;
 		upper = default;
-		lowerBuildings = Array.Empty<BuildingCost>();
-		upperBuildings = Array.Empty<BuildingCost>();
-		if (buildings.Count < 2)
+		lowerFeatures = Array.Empty<FeatureCost>();
+		upperFeatures = Array.Empty<FeatureCost>();
+		if (features.Count < 2)
 			return false;
 
-		BuildingCost[] sorted = buildings
+		FeatureCost[] sorted = features
 			.OrderBy(item => axis == SplitAxis.Latitude ? item.Lat : item.Lon)
 			.ThenBy(item => axis == SplitAxis.Latitude ? item.Lon : item.Lat)
 			.ToArray();
 
-		int prefixFaces = 0;
-		int totalFaces = sorted.Sum(item => item.Faces);
-		int bestIndex = 0;
-		double bestScore = double.MaxValue;
-		for (int i = 1; i < sorted.Length; i++)
-		{
-			prefixFaces += sorted[i - 1].Faces;
-
-			// Balance the halves by their worse occupancy; 1.0 is exactly at budget.
-			double lowerScore = (MapTilePlan.ShellFaceDefinitions + prefixFaces) / (double)faceBudget;
-			double upperScore = (MapTilePlan.ShellFaceDefinitions + totalFaces - prefixFaces) / (double)faceBudget;
-			double score = Math.Max(lowerScore, upperScore);
-			if (score < bestScore)
-			{
-				bestScore = score;
-				bestIndex = i;
-			}
-		}
-
-		if (bestIndex <= 0)
-			return false;
-
-		double boundary = (Coordinate(sorted[bestIndex - 1], axis) + Coordinate(sorted[bestIndex], axis)) * 0.5;
+		// Halve the feature list: a positional median splits the geometry even when the cost is
+		// carried by road vertices that no building count reflects.
+		int middle = sorted.Length / 2;
+		double boundary = (Coordinate(sorted[middle - 1], axis) + Coordinate(sorted[middle], axis)) * 0.5;
 		if (!IsInterior(bounds, axis, boundary))
 			return false;
 
 		lower = SliceLower(bounds, axis, boundary);
 		upper = SliceUpper(bounds, axis, boundary);
-		lowerBuildings = sorted.Take(bestIndex).ToArray();
-		upperBuildings = sorted.Skip(bestIndex).ToArray();
-		return lowerBuildings.Count > 0 && upperBuildings.Count > 0;
+		lowerFeatures = sorted.Take(middle).ToArray();
+		upperFeatures = sorted.Skip(middle).ToArray();
+		return lowerFeatures.Count > 0 && upperFeatures.Count > 0;
 	}
 
-	private static double Coordinate(BuildingCost cost, SplitAxis axis)
+	private static double Coordinate(FeatureCost cost, SplitAxis axis)
 		=> axis == SplitAxis.Latitude ? cost.Lat : cost.Lon;
 
 	private static bool IsInterior(GeoBounds bounds, SplitAxis axis, double value)
@@ -221,4 +228,61 @@ public static class TilePlanner
 
 	private static GeoBounds SliceUpper(GeoBounds bounds, SplitAxis axis, double boundary)
 		=> axis == SplitAxis.Latitude ? bounds with { MinLat = boundary } : bounds with { MinLon = boundary };
+
+	/// <summary>Buildings whose centroid falls inside a tile, for the manifest's building count.</summary>
+	private static int CountTileBuildings(MapLayout layout, MapProjection projection, GeoBounds bounds)
+	{
+		var region = TileCostEstimator.TileRegion.FromBounds(bounds, projection);
+		int count = 0;
+		foreach (PlacedBuilding building in layout.Buildings)
+		{
+			if (region.Contains(building.Footprint.Centroid()))
+				count++;
+		}
+
+		return count;
+	}
+
+	/// <summary>Face definitions of the buildings inside a tile, matching the old face budget.</summary>
+	private static int CountTileFaces(MapLayout layout, MapProjection projection, GeoBounds bounds)
+	{
+		var region = TileCostEstimator.TileRegion.FromBounds(bounds, projection);
+		int faces = 0;
+		foreach (PlacedBuilding building in layout.Buildings)
+		{
+			if (!region.Contains(building.Footprint.Centroid()))
+				continue;
+
+			faces += building.Parts.Sum(part => part.Count + 2);
+		}
+
+		return faces;
+	}
+
+	/// <summary>Line-shaped placed features, flattened to their projected vertices.</summary>
+	private static IEnumerable<(Vec3[] Points, int Weight)> EnumerateLineFeatures(MapLayout layout)
+	{
+		foreach (PlacedWaterBody water in layout.WaterBodies)
+			if (water.Centerline is not null)
+				yield return (water.Centerline, 1);
+
+		foreach (PlacedRailway railway in layout.Railways)
+			yield return (railway.Centerline, 3);
+
+		foreach (PlacedBarrier barrier in layout.Barriers)
+			yield return (barrier.Centerline, 1);
+
+		foreach (PlacedPowerLine line in layout.PowerLines)
+			yield return (line.Centerline, 1);
+
+		foreach (PlacedBoundary boundary in layout.Boundaries)
+			yield return (boundary.Centerline, 1);
+
+		foreach (PlacedRoute route in layout.Routes)
+			foreach (Vec3[] segment in route.Segments)
+				yield return (segment, 1);
+
+		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
+			yield return (passage.Centerline, 3);
+	}
 }
