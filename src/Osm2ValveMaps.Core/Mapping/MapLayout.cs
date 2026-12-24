@@ -854,8 +854,12 @@ public sealed class MapLayout
 			skippedLayerFeatures);
 	}
 
-	/// <summary>Average spacing between trees scattered across a wooded area, in metres.</summary>
-	private const double TreeSpacingMeters = 9.0;
+	/// <summary>
+	/// Average spacing between trees scattered across a wooded area, in metres. A mature
+	/// crown is about 5 m across, so 7.5 m spacing reads as woodland without crowns
+	/// overlapping into a single blob.
+	/// </summary>
+	private const double TreeSpacingMeters = 7.5;
 
 	/// <summary>Upper bound on scattered trees per wooded area, to keep brush counts bounded.</summary>
 	private const int MaxTreesPerWoodedArea = 200;
@@ -942,35 +946,11 @@ public sealed class MapLayout
 		if (road.Width.HasValue)
 			return road.Width.Value;
 
-		// Estimate from lanes
+		// Estimate from lanes using real lane widths for the road class
 		if (road.Lanes.HasValue && road.Lanes.Value > 0)
-		{
-			double laneWidth = road.HighwayType switch
-			{
-				"motorway" or "trunk" or "primary" => 3.5,
-				"secondary" or "tertiary" => 3.25,
-				_ => 3.0
-			};
-			return road.Lanes.Value * laneWidth;
-		}
+			return road.Lanes.Value * RealisticDimensions.LaneWidthMeters(road.HighwayType);
 
-		// Default widths by highway type (metres)
-		return road.HighwayType switch
-		{
-			"motorway" => 12.0,
-			"trunk" => 10.0,
-			"primary" => 8.0,
-			"secondary" => 7.0,
-			"tertiary" => 6.0,
-			"motorway_link" or "trunk_link" or "primary_link" or "secondary_link" or "tertiary_link" => 4.0,
-			"residential" => 5.5,
-			"service" => 4.0,
-			"unclassified" or "road" => 5.0,
-			"footway" or "cycleway" or "path" or "pedestrian" => 2.0,
-			"steps" => 1.5,
-			"track" => 3.0,
-			"bridleway" => 2.5,
-			_ => 4.0
-		};
+		// Default carriageway/path widths by highway type (metres, see RealisticDimensions)
+		return RealisticDimensions.DefaultRoadWidthMeters(road.HighwayType);
 	}
 }

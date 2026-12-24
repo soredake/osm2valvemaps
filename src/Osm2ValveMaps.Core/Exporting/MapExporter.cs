@@ -430,9 +430,11 @@ public static class MapExporter
 		ref int brushCount,
 		ref int planeDefinitions)
 	{
-		double height = Math.Max(1.0, veg.Source.Height ?? 10.0);
+		double height = RealisticDimensions.TreeHeightMeters(veg.Source.Height);
 		const int sides = 8;
 		double trunkHeight = height * 0.45;
+		double trunkRadius = RealisticDimensions.TreeTrunkRadiusMeters(height);
+		double canopyRadius = RealisticDimensions.TreeCanopyRadiusMeters(height);
 		Vec3 pos = veg.Position;
 
 		// Tapered octagonal trunk instead of a square box.
@@ -441,8 +443,8 @@ public static class MapExporter
 		planeDefinitions += sides + 2;
 		WriteConvexFrustumFaces(
 			sw,
-			RegularPolygon(pos, 0.45, sides),
-			RegularPolygon(pos, 0.3, sides),
+			RegularPolygon(pos, trunkRadius, sides),
+			RegularPolygon(pos, trunkRadius * 0.65, sides),
 			0,
 			trunkHeight,
 			palette.Wall,
@@ -453,7 +455,7 @@ public static class MapExporter
 
 		// Stepped, tapering canopy: a rough cone reads as a tree and avoids the
 		// "stack of boxes" silhouette that plain axis-aligned brushes produce.
-		double[] radii = [3.0, 2.2, 1.4, 0.4];
+		double[] radii = [canopyRadius, canopyRadius * 0.73, canopyRadius * 0.46, canopyRadius * 0.13];
 		double[] levels = [height * 0.3, height * 0.58, height * 0.82, height];
 		for (int tier = 0; tier < radii.Length - 1; tier++)
 		{
@@ -651,7 +653,7 @@ public static class MapExporter
 		foreach (PlacedRailway railway in layout.Railways)
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
-			WriteRibbon(sw, railway.Centerline, railway.GaugeMeters + 1.6, 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
@@ -666,7 +668,8 @@ public static class MapExporter
 
 		// Boundaries as low marker walls.
 		foreach (PlacedBoundary boundary in layout.Boundaries)
-			WriteRibbon(sw, boundary.Centerline, 0.4, 0, 0, 0.5, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			// Administrative boundaries are painted lines on the ground, not walls.
+			WriteRibbon(sw, boundary.Centerline, 0.35, 0, -0.03, 0.03, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
 		// Routes as coloured ribbons above the roads they follow.
 		foreach (PlacedRoute route in layout.Routes)
@@ -718,14 +721,16 @@ public static class MapExporter
 		switch (point.Kind)
 		{
 			case OsmPointKind.TrafficSignals:
-				WriteLocalBox(sw, pos, 0, 0.18, 0.18, 4.2, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				WriteLocalBox(sw, pos, 3.3, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				// 5 m mast with the signal head centred at driver eye height (~4.2 m).
+				WriteLocalBox(sw, pos, 0, 0.18, 0.18, 5.0, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 3.65, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				break;
 			case OsmPointKind.Crossing:
 				for (int i = -2; i <= 2; i++)
 				{
 					var stripe = new Vec3(pos.X + i * 0.9, 0, pos.Z);
-					WriteLocalBox(sw, stripe, 0.12, 0.5, 3.2, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					// Zebra stripes span a typical two-lane carriageway.
+					WriteLocalBox(sw, stripe, 0.12, 0.5, 5.0, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				}
 				break;
 			case OsmPointKind.GiveWay:
@@ -743,6 +748,8 @@ public static class MapExporter
 			case OsmPointKind.RailwayCrossing:
 				WriteLocalBox(sw, pos, 0, 0.15, 0.15, 3.4, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				WriteLocalBox(sw, pos, 2.9, 1.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				// Barrier arm at car-window height, reaching across the lane.
+				WriteLocalBox(sw, pos, 1.05, 3.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				break;
 			case OsmPointKind.RailwaySwitch:
 				WriteLocalBox(sw, pos, 0, 0.6, 0.6, 0.8, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
@@ -751,8 +758,8 @@ public static class MapExporter
 				WriteLocalBox(sw, pos, 0, 0.3, 0.3, 2.2, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				break;
 			case OsmPointKind.Pole:
-				WriteLocalBox(sw, pos, 0, 0.25, 0.25, 7, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				WriteLocalBox(sw, pos, 6.4, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0, 0.25, 0.25, 8, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 7.1, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				break;
 			case OsmPointKind.Entrance:
 				WriteLocalBox(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);

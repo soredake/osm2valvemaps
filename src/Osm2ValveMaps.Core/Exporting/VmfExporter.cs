@@ -475,7 +475,7 @@ public static class VmfExporter
 		foreach (PlacedRailway railway in layout.Railways)
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
-			WriteRibbonSolid(sw, railway.Centerline, railway.GaugeMeters + 1.6, 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
 			WriteRibbonSolid(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
 			WriteRibbonSolid(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
 		}
@@ -487,7 +487,8 @@ public static class VmfExporter
 			WriteRibbonSolid(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 
 		foreach (PlacedBoundary boundary in layout.Boundaries)
-			WriteRibbonSolid(sw, boundary.Centerline, 0.4, 0, 0, 0.5, palette.Fence, palette.Fence, unitsPerMeter, ref nextId, ref solidCount);
+			// Administrative boundaries are painted lines on the ground, not walls.
+			WriteRibbonSolid(sw, boundary.Centerline, 0.35, 0, -0.03, 0.03, palette.Fence, palette.Fence, unitsPerMeter, ref nextId, ref solidCount);
 
 		foreach (PlacedRoute route in layout.Routes)
 			foreach (Vec3[] segment in route.Segments)
@@ -535,14 +536,16 @@ public static class VmfExporter
 		switch (point.Kind)
 		{
 			case OsmPointKind.TrafficSignals:
-				WriteLocalBoxSolid(sw, pos, 0, 0.18, 0.18, 4.2, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-				WriteLocalBoxSolid(sw, pos, 3.3, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				// 5 m mast with the signal head centred at driver eye height (~4.2 m).
+				WriteLocalBoxSolid(sw, pos, 0, 0.18, 0.18, 5.0, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 3.65, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 				break;
 			case OsmPointKind.Crossing:
 				for (int i = -2; i <= 2; i++)
 				{
 					var stripe = new Vec3(pos.X + i * 0.9, 0, pos.Z);
-					WriteLocalBoxSolid(sw, stripe, 0.12, 0.5, 3.2, 0.04, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
+					// Zebra stripes span a typical two-lane carriageway.
+					WriteLocalBoxSolid(sw, stripe, 0.12, 0.5, 5.0, 0.04, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
 				}
 				break;
 			case OsmPointKind.GiveWay:
@@ -560,6 +563,8 @@ public static class VmfExporter
 			case OsmPointKind.RailwayCrossing:
 				WriteLocalBoxSolid(sw, pos, 0, 0.15, 0.15, 3.4, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
 				WriteLocalBoxSolid(sw, pos, 2.9, 1.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				// Barrier arm at car-window height, reaching across the lane.
+				WriteLocalBoxSolid(sw, pos, 1.05, 3.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 				break;
 			case OsmPointKind.RailwaySwitch:
 				WriteLocalBoxSolid(sw, pos, 0, 0.6, 0.6, 0.8, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
@@ -568,8 +573,8 @@ public static class VmfExporter
 				WriteLocalBoxSolid(sw, pos, 0, 0.3, 0.3, 2.2, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
 				break;
 			case OsmPointKind.Pole:
-				WriteLocalBoxSolid(sw, pos, 0, 0.25, 0.25, 7, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-				WriteLocalBoxSolid(sw, pos, 6.4, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0, 0.25, 0.25, 8, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 7.1, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
 				break;
 			case OsmPointKind.Entrance:
 				WriteLocalBoxSolid(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);

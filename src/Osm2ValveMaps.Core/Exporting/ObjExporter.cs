@@ -133,9 +133,10 @@ public static class ObjExporter
 			switch (veg.Type)
 			{
 				case VegetationType.Tree:
-					double height = Math.Max(1.0, veg.Source.Height ?? 10.0);
-					WritePrismObj(sw, RegularPolygonObj(veg.Position, 0.4, 8), 0, height * 0.45, "trunk_mat", "trunk_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-					double[] radii = [3.0, 2.2, 1.4];
+					double height = RealisticDimensions.TreeHeightMeters(veg.Source.Height);
+					WritePrismObj(sw, RegularPolygonObj(veg.Position, RealisticDimensions.TreeTrunkRadiusMeters(height), 8), 0, height * 0.45, "trunk_mat", "trunk_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+					double canopyRadius = RealisticDimensions.TreeCanopyRadiusMeters(height);
+					double[] radii = [canopyRadius, canopyRadius * 0.73, canopyRadius * 0.46];
 					double[] levels = [height * 0.3, height * 0.58, height * 0.85];
 					for (int tier = 0; tier < radii.Length; tier++)
 					{
@@ -175,7 +176,7 @@ public static class ObjExporter
 		foreach (PlacedRailway railway in layout.Railways)
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
-			WriteRibbonObj(sw, railway.Centerline, railway.GaugeMeters + 1.6, 0, -0.14, 0.06, "rail_mat", "rail_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			WriteRibbonObj(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, "rail_mat", "rail_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 			WriteRibbonObj(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 			WriteRibbonObj(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 		}
@@ -187,7 +188,8 @@ public static class ObjExporter
 			WriteRibbonObj(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 
 		foreach (PlacedBoundary boundary in layout.Boundaries)
-			WriteRibbonObj(sw, boundary.Centerline, 0.4, 0, 0, 0.5, "fence_mat", "fence_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			// Administrative boundaries are painted lines on the ground, not walls.
+			WriteRibbonObj(sw, boundary.Centerline, 0.35, 0, -0.03, 0.03, "fence_mat", "fence_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 
 		foreach (PlacedRoute route in layout.Routes)
 			foreach (Vec3[] segment in route.Segments)
@@ -224,12 +226,14 @@ public static class ObjExporter
 		switch (point.Kind)
 		{
 			case OsmPointKind.TrafficSignals:
-				WriteBoxObj(sw, pos, 0, 0.18, 0.18, 4.2, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, 3.3, 0.4, 0.3, 1.1, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				// 5 m mast with the signal head centred at driver eye height (~4.2 m).
+				WriteBoxObj(sw, pos, 0, 0.18, 0.18, 5.0, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, 3.65, 0.4, 0.3, 1.1, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.Crossing:
 				for (int i = -2; i <= 2; i++)
-					WriteBoxObj(sw, new Vec3(pos.X + i * 0.9, 0, pos.Z), 0.12, 0.5, 3.2, 0.04, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+					// Zebra stripes span a typical two-lane carriageway.
+					WriteBoxObj(sw, new Vec3(pos.X + i * 0.9, 0, pos.Z), 0.12, 0.5, 5.0, 0.04, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.GiveWay:
 			case OsmPointKind.StopSign:
@@ -246,6 +250,8 @@ public static class ObjExporter
 			case OsmPointKind.RailwayCrossing:
 				WriteBoxObj(sw, pos, 0, 0.15, 0.15, 3.4, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				WriteBoxObj(sw, pos, 2.9, 1.2, 0.08, 0.3, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				// Barrier arm at car-window height, reaching across the lane.
+				WriteBoxObj(sw, pos, 1.05, 3.2, 0.08, 0.3, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.RailwaySwitch:
 				WriteBoxObj(sw, pos, 0, 0.6, 0.6, 0.8, "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
@@ -254,8 +260,8 @@ public static class ObjExporter
 				WriteBoxObj(sw, pos, 0, 0.3, 0.3, 2.2, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.Pole:
-				WriteBoxObj(sw, pos, 0, 0.25, 0.25, 7, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, 6.4, 1.8, 0.15, 0.15, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, 0, 0.25, 0.25, 8, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, 7.1, 1.8, 0.15, 0.15, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.Entrance:
 				WriteBoxObj(sw, pos, 0.02, 1.4, 0.4, 0.08, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);

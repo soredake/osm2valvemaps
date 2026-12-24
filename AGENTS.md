@@ -7,5 +7,6 @@
 - **Usage and scope** — Read `README.md` before changing command-line flags, export formats, or supported OSM features.
 - **Architecture** — Before changing project layout, GUI framework, UI boundaries, or the conversion-service contract, read `docs/GUI_ARCHITECTURE.md` and the decisions in `docs/adr/README.md`.
 - **Import layers** — The layer list (`roads`, `water bodies`, `landuse`, `trees`, `vegetation`, `amenities`, `power lines`, `boundaries`, `addresses`, `indoor mapping`, `relations`, `nodes`, `grass`) is owned by `OsmLayers`/`OsmLayerSet` in `OsmModels.cs`; buildings are always imported and are not a layer. Parser classification lives in `OsmReader.cs`, placement in `MapLayout.cs`, and per-format geometry in the exporters. When a layer's meaning changes, update the **Import layers** table in `README.md` and the CLI `--layers` help together.
+- **Real-world sizes** — Metre defaults for features without explicit OSM size tags (lane/road widths, tree trunk/crown scaling, track ballast) are owned by `RealisticDimensions` in `Mapping/RealisticDimensions.cs`, shared by `MapLayout` and all three exporters. Keep the values physical (metres as built), not engine-unit guesses; the 30 u/m base scale in `MapOptions` is a deliberate tool default documented in `docs/ENGINE_LIMITS.md`.
 
 When a verified fact changes, update the document that owns it.
