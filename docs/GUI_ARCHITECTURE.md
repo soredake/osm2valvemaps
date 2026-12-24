@@ -33,8 +33,8 @@ Decisions are recorded separately:
 ### Out of scope for v1
 
 - Editing OSM data, map geometry, or entities.
-- Editing WAD files, editing map geometry/entities, 3D rendering, or replacing a full map editor.
-- 3D rendering or a replacement for Hammer, J.A.C.K., or TrenchBroom.
+- Editing WAD files, editing map geometry/entities, or replacing a full map editor.
+- Terrain elevation, photorealistic rendering, or a replacement for Hammer, J.A.C.K., or TrenchBroom. A lightweight building-only axonometric preview is available as an optional mode; the 2D view remains the default for large maps.
 - Projects, batch conversion queues, or multi-document tabs.
 - Telemetry, online services, or automatic update checks.
 
