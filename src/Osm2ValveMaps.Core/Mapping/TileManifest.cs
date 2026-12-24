@@ -22,6 +22,7 @@ public static class TileManifest
 			writer.WriteString("source", stem + ".osm");
 			writer.WriteBoolean("linked", campaign is not null);
 			writer.WriteNumber("faceBudget", plan.FaceBudget);
+			writer.WriteNumber("clipnodeBudget", plan.ClipnodeBudget);
 			writer.WritePropertyName("region");
 			WriteBounds(writer, plan.Region);
 			writer.WriteStartArray("tiles");
@@ -34,7 +35,10 @@ public static class TileManifest
 				WriteBounds(writer, tile.Bounds);
 				writer.WriteNumber("buildings", tile.BuildingCount);
 				writer.WriteNumber("estimatedFaces", tile.EstimatedFaceDefinitions);
+				writer.WriteNumber("estimatedBrushes", tile.EstimatedBrushes);
+				writer.WriteNumber("estimatedClipnodes", tile.EstimatedClipnodes);
 				writer.WriteBoolean("exceedsBudget", tile.ExceedsBudget);
+				writer.WriteBoolean("exceedsClipnodeBudget", tile.ExceedsClipnodeBudget);
 				writer.WriteStartArray("links");
 				if (campaign is not null && campaign.TryGetValue(tile.Name, out IReadOnlyList<CampaignGate>? gates))
 				{

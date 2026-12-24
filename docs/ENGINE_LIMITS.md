@@ -114,6 +114,16 @@ Other limits:
 - A simple six-sided brush produces **18 clipnodes** in the compiler chart's
   sample (six planes × three collision hulls). Clipnodes therefore run out
   much sooner than raw brush counts suggest.
+- Clipnode cost is **quadratic in the brush count** of a single map, not linear:
+  the collision compilers split each brush against its neighbours in the same
+  hull cells, so densely packed geometry costs more per brush. Measured on real
+  OSM exports with SC-CSG/SC-BSP x64: 400 buildings ≈ 5,829 clipnodes, 800 ≈
+  14,265, 1,200 ≈ 25,974, and the 32,768 ceiling breaks at roughly **1,300
+  buildings**. `osm2valvemaps` budgets tiles with
+  `estimate = 1.1 · min(10.5 + 0.006·brushes, 22.0) · brushes` and keeps each
+  tile under **75 %** of the ceiling (`--tile-max-clipnodes`, default derived
+  from 32,767). Under this model a single map should stay below ~1,100 solid
+  brushes; larger OSM areas need `--tile auto`.
 - Faces are subdivided for lightmaps by the compile tools, and leaf splitting
   multiplies faces, marksurfaces, and surfedges. Budgets based only on `6 ×
   buildings` are optimistic.
