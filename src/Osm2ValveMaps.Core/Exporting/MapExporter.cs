@@ -172,33 +172,68 @@ public static class MapExporter
 
 	private static List<Polygon> PrepareGoldSrcParts(Polygon part, double unitsPerMeter)
 	{
-		Polygon? snapped = SimplifyGoldSrcPart(part, unitsPerMeter);
-		if (snapped is null)
-			return [];
+		return PreparePrismParts(part, unitsPerMeter);
+	}
 
-		IReadOnlyList<Polygon> candidates = snapped.IsConvex()
-			? [snapped]
-			: ConvexPartitioner.Partition(snapped);
-		var result = new List<Polygon>(candidates.Count);
-		foreach (Polygon candidate in candidates)
+	/// <summary>
+	/// Snaps a footprint to the GoldSrc coordinate grid, removes duplicate and collinear
+	/// vertices, and partitions the result into convex parts — re-cleaning every part
+	/// produced by partitioning. Raw OSM polygons routinely carry collinear nodes along
+	/// straight edges; left in place they produce adjacent coplanar side faces, which
+	/// makes ZHLT CSG fail with "brush with coplanar faces". Parts that collapse below
+	/// three vertices (or a negligible area) are dropped instead of emitted.
+	/// </summary>
+	private static List<Polygon> PreparePrismParts(Polygon source, double unitsPerMeter)
+	{
+		var result = new List<Polygon>();
+		var pending = new Stack<Polygon>();
+		pending.Push(source);
+		int guard = 0;
+		while (pending.Count > 0 && guard++ < 512)
 		{
-			Polygon? cleaned = SimplifyGoldSrcPart(candidate, unitsPerMeter);
+			Polygon? cleaned = SimplifyGoldSrcPart(pending.Pop(), unitsPerMeter);
 			if (cleaned is null)
 				continue;
 
 			if (cleaned.IsConvex())
-				result.Add(cleaned);
+			{
+				if (!HasSharpInteriorAngle(cleaned))
+					result.Add(cleaned);
+			}
 			else
-				result.AddRange(ConvexPartitioner.Partition(cleaned));
+				foreach (Polygon subPart in ConvexPartitioner.Partition(cleaned))
+					pending.Push(subPart);
 		}
 
 		return result;
 	}
 
+	/// <summary>True when any vertex has an interior angle under ~2 degrees (a sliver spike CSG rejects).</summary>
+	private static bool HasSharpInteriorAngle(Polygon polygon)
+	{
+		for (int i = 0; i < polygon.Count; i++)
+		{
+			Vec3 current = polygon.At(i);
+			double dot = Vec3.Dot(
+				(polygon.At(i - 1) - current).Normalized(),
+				(polygon.At(i + 1) - current).Normalized());
+			if (dot > 0.99939)
+				return true;
+		}
+
+		return false;
+	}
+
 	private static Polygon? SimplifyGoldSrcPart(Polygon part, double unitsPerMeter)
 	{
 		double gridUnits = Math.Min(MaximumCoordinateGridUnits, unitsPerMeter / ReferenceUnitsPerMeter);
-		double minimumWallAltitude = gridUnits * 0.5;
+		// ZHLT CSG merges planes whose normals match within ~0.01 per component
+		// (roughly a degree) and then rejects the brush for coplanar faces. Shallow
+		// vertices a few units off their neighbours' baseline therefore have to go,
+		// even though they are geometrically meaningful: at typical edge lengths a
+		// 1-degree kink is several units of altitude. 3 grid units is about 10 cm at
+		// any export scale — well below OSM footprint accuracy, so this is invisible.
+		double minimumWallAltitude = gridUnits * 3.0;
 		var vertices = new List<Vec3>(part.Count);
 		foreach (Vec3 vertex in part.Vertices)
 		{
@@ -226,7 +261,20 @@ public static class MapExporter
 				double altitude = baselineLength <= 1e-6
 					? 0
 					: Math.Abs(Geometry2D.Area(previous, current, next)) * unitsPerMeter * unitsPerMeter / baselineLength;
-				if (altitude <= minimumWallAltitude)
+				// CSG plane merging is angle-based (normal components within ~0.01), so a
+				// shallow kink on a long edge can be coplanar-flagged even at several units
+				// of altitude. Drop near-straight vertices unless removing one would move
+				// the outline by more than 2% of the baseline.
+				double edgeDot = Vec3.Dot(
+					(current - previous).Normalized(), (next - current).Normalized());
+				bool shallowAngle = edgeDot > 0.9998 && altitude <= baselineLength * 0.02;
+				// Sharp spike tips (interior angle under ~2 degrees) are the other
+				// CSG-illegal shape; right-angle corners are never removed by altitude
+				// alone, so thin rectangles (rails, barriers) stay rectangles.
+				double interiorDot = Vec3.Dot(
+					(previous - current).Normalized(), (next - current).Normalized());
+				bool sharpTip = interiorDot > 0.99939 && altitude <= minimumWallAltitude;
+				if (altitude <= minimumWallAltitude * 0.5 || shallowAngle || sharpTip)
 				{
 					vertices.RemoveAt(i);
 					removed = true;
@@ -312,7 +360,7 @@ public static class MapExporter
 
 				Vec3 dir = new Vec3(b.X - a.X, 0, b.Z - a.Z);
 				double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
-				if (len < 1e-6)
+				if (len * unitsPerMeter < 1.0)
 					continue;
 
 				dir = new Vec3(dir.X / len, 0, dir.Z / len);
@@ -325,12 +373,14 @@ public static class MapExporter
 				Vec3 c3 = new(b.X - perp.X * halfWidth, 0, b.Z - perp.Z * halfWidth);
 				Vec3 c4 = new(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth);
 				Polygon corners = new Polygon(new[] { c1, c2, c3, c4 }).EnsureCcw();
-
-				sw.Write("\n{\n");
-				brushCount++;
-				planeDefinitions += corners.Count + 2;
-				WriteConvexPrismFaces(sw, corners, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
-				sw.Write("}\n");
+				foreach (Polygon part in PreparePrismParts(corners, unitsPerMeter))
+				{
+					sw.Write("\n{\n");
+					brushCount++;
+					planeDefinitions += part.Count + 2;
+					WriteConvexPrismFaces(sw, part, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
+					sw.Write("}\n");
+				}
 			}
 		}
 	}
@@ -437,21 +487,25 @@ public static class MapExporter
 		double canopyRadius = RealisticDimensions.TreeCanopyRadiusMeters(height);
 		Vec3 pos = veg.Position;
 
-		// Tapered octagonal trunk instead of a square box.
-		sw.Write("\n{\n");
-		brushCount++;
-		planeDefinitions += sides + 2;
-		WriteConvexFrustumFaces(
-			sw,
-			RegularPolygon(pos, trunkRadius, sides),
-			RegularPolygon(pos, trunkRadius * 0.65, sides),
-			0,
-			trunkHeight,
-			palette.Wall,
-			palette.Wall,
-			palette.Wall,
-			unitsPerMeter);
-		sw.Write("}\n");
+		// Tapered octagonal trunk instead of a square box. Sub-unit radii collapse
+		// into degenerate faces after coordinate rounding, so skip the brush then.
+		if (trunkRadius * unitsPerMeter >= 1.0)
+		{
+			sw.Write("\n{\n");
+			brushCount++;
+			planeDefinitions += sides + 2;
+			WriteConvexFrustumFaces(
+				sw,
+				RegularPolygon(pos, trunkRadius, sides),
+				RegularPolygon(pos, trunkRadius * 0.65, sides),
+				0,
+				trunkHeight,
+				palette.Wall,
+				palette.Wall,
+				palette.Wall,
+				unitsPerMeter);
+			sw.Write("}\n");
+		}
 
 		// Stepped, tapering canopy: a rough cone reads as a tree and avoids the
 		// "stack of boxes" silhouette that plain axis-aligned brushes produce.
@@ -459,6 +513,9 @@ public static class MapExporter
 		double[] levels = [height * 0.3, height * 0.58, height * 0.82, height];
 		for (int tier = 0; tier < radii.Length - 1; tier++)
 		{
+			if (radii[tier + 1] * unitsPerMeter < 1.0)
+				continue;
+
 			// Slightly overlap tiers so no two brush faces are coplanar.
 			double bottom = levels[tier] - (tier == 0 ? 0 : 0.05);
 			sw.Write("\n{\n");
@@ -542,8 +599,7 @@ public static class MapExporter
 		ref int brushCount,
 		ref int planeDefinitions)
 	{
-		Polygon normalized = footprint.EnsureCcw();
-		IReadOnlyList<Polygon> parts = normalized.IsConvex() ? [normalized] : ConvexPartitioner.Partition(normalized);
+		IReadOnlyList<Polygon> parts = PreparePrismParts(footprint.EnsureCcw(), unitsPerMeter);
 		int written = 0;
 		foreach (Polygon part in parts)
 		{
@@ -596,11 +652,14 @@ public static class MapExporter
 		for (int i = 0; i < centerline.Length - 1; i++)
 		{
 			Polygon corners = RibbonCorners(centerline[i], centerline[i + 1], halfWidth, lateralOffset);
-			sw.Write("\n{\n");
-			brushCount++;
-			planeDefinitions += corners.Count + 2;
-			WriteConvexPrismFaces(sw, corners, topHeight, bottomHeight, topMaterial, sideMaterial, sideMaterial, unitsPerMeter);
-			sw.Write("}\n");
+			foreach (Polygon part in PreparePrismParts(corners, unitsPerMeter))
+			{
+				sw.Write("\n{\n");
+				brushCount++;
+				planeDefinitions += part.Count + 2;
+				WriteConvexPrismFaces(sw, part, topHeight, bottomHeight, topMaterial, sideMaterial, sideMaterial, unitsPerMeter);
+				sw.Write("}\n");
+			}
 		}
 	}
 
@@ -787,8 +846,7 @@ public static class MapExporter
 		const double bottomHeight = -0.05;
 
 		// Export the vegetation footprint as thin convex ground patches.
-		Polygon footprint = veg.Footprint.EnsureCcw();
-		IReadOnlyList<Polygon> parts = footprint.IsConvex() ? [footprint] : ConvexPartitioner.Partition(footprint);
+		IReadOnlyList<Polygon> parts = PreparePrismParts(veg.Footprint.EnsureCcw(), unitsPerMeter);
 		foreach (Polygon part in parts)
 		{
 			sw.Write("\n{\n");

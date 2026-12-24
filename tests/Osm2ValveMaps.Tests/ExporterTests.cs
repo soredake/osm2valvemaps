@@ -190,7 +190,7 @@ public class ExporterTests
 	[Theory]
 	[InlineData(1.0)]
 	[InlineData(0.1)]
-	public void MapExporter_PreservesBoundaryVertexAboveGoldSrcPrecisionThreshold(double scale)
+	public void MapExporter_PreservesBoundaryVertexAboveCsgSafetyThreshold(double scale)
 	{
 		using var temp = new TempDirectory();
 		string path = temp.File("preserved-corner.map");
@@ -199,7 +199,7 @@ public class ExporterTests
 			new Vec3(0, 0, 0),
 			new Vec3(10, 0, 0),
 			new Vec3(10, 0, 10),
-			new Vec3(5, 0, 10.02),
+			new Vec3(5, 0, 10.2),
 			new Vec3(0, 0, 10)
 		}).EnsureCcw();
 		var building = new OsmBuilding(1, new long[] { 1, 2, 3, 4, 5 }, 10, 0, 0, false);
