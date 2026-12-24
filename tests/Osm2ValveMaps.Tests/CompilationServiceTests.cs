@@ -107,7 +107,7 @@ public sealed class CompilationServiceTests
 		Assert.False(result.Succeeded);
 		ConversionIssue issue = Assert.Single(result.Issues);
 		Assert.Contains("collision-hull clipnode limit", issue.Message);
-		Assert.Contains("Reduce the geographic area or simplify building footprints", issue.Message);
+		Assert.Contains("--tile auto", issue.Message);
 	}
 
 	[Fact]

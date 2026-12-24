@@ -1,41 +1,51 @@
 namespace Osm2ValveMaps.Core;
 
 /// <summary>
-/// Counts the solid collision brushes and estimates the GoldSrc clipnodes a rectangular region
-/// will produce. Tiles are split from the fully built layout rather than from buildings alone:
-/// roads, railways, barriers and the other layer prisms are emitted as world brushes too, and on
-/// real extracts they outweigh the shell by an order of magnitude, so a buildings-only estimate
-/// reproduces the tile that fails with MAX_MAP_CLIPNODES.
+/// Counts the solid collision brushes and estimates the GoldSrc face planes and clipnodes a
+/// rectangular region will produce. Tiles are split from the fully built layout rather than from
+/// buildings alone: roads, railways, barriers and the other layer prisms are emitted as world
+/// brushes too, and on real extracts they outweigh the shell by an order of magnitude, so a
+/// buildings-only estimate reproduces the tile that fails with MAX_MAP_CLIPNODES.
 /// </summary>
 /// <remarks>
 /// The counts mirror <c>MapExporter</c>: each building part is one prism, each road centreline
 /// segment is one box, each ribbon segment is one prism, and the six shell boxes are shared by the
-/// whole tile. Point features become small prop brushes.
+/// whole tile. Point features become small prop brushes. Clipnodes are derived from the plane
+/// count, not the brush count, because the compiler cost tracks triangle density rather than
+/// brush number (see <see cref="ClipnodeEstimate"/>).
 /// </remarks>
 public static class TileCostEstimator
 {
 	/// <summary>Brushes produced by the six shell boxes (sky walls plus ground).</summary>
 	public const int ShellBrushes = 6;
 
+	/// <summary>Face planes the six shell boxes contribute (six per box).</summary>
+	public const int ShellPlanes = ShellBrushes * 6;
+
 	/// <summary>Safety factor for exporter-side convex splitting of concave footprints.</summary>
 	public const double SplitFactor = 1.15;
 
-	/// <summary>Brushes and clipnodes for one candidate tile.</summary>
-	public readonly record struct Cost(int Brushes, int Clipnodes);
+	/// <summary>Brushes, source face planes and clipnodes for one candidate tile.</summary>
+	public readonly record struct Cost(int Brushes, int Planes, int Clipnodes);
 
-	/// <summary>Counts the solid brushes inside a projected region.</summary>
-	private static int CountBrushes(MapLayout layout, Region2D region)
+	/// <summary>Counts the solid brushes and face planes inside a projected region.</summary>
+	private static (int Brushes, int Planes) Count(MapLayout layout, TileRegion region)
 	{
 		ArgumentNullException.ThrowIfNull(layout);
 
 		int brushes = ShellBrushes;
+		int planes = ShellPlanes;
 
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
 			if (!region.Contains(building.Footprint.Centroid()))
 				continue;
 
-			brushes += Math.Max(1, (int)Math.Ceiling(building.Parts.Count * SplitFactor));
+			// Building parts are prisms of 6 + 2·(sides - 3) corners; the exporter writes one plane
+			// per corner, which the MAP summary reports as plane definitions.
+			int parts = Math.Max(1, (int)Math.Ceiling(building.Parts.Count * SplitFactor));
+			brushes += parts;
+			planes += building.Parts.Sum(part => Math.Max(4, part.Count + 2));
 		}
 
 		foreach (PlacedRoad road in layout.Roads)
@@ -43,62 +53,130 @@ public static class TileCostEstimator
 			if (!region.ContainsAny(road.Centerline))
 				continue;
 
-			brushes += Math.Max(1, road.Centerline.Length - 1);
+			int segments = Math.Max(1, road.Centerline.Length - 1);
+			brushes += segments;
+			planes += segments * 6;
 		}
 
 		foreach (PlacedWaterBody water in layout.WaterBodies)
 		{
 			if (water.Footprint is not null && region.Contains(water.Footprint.Centroid()))
+			{
 				brushes += (int)Math.Ceiling(SplitFactor);
+				planes += Math.Max(4, water.Footprint.Count + 2);
+			}
+
 			if (water.Centerline is not null && region.ContainsAny(water.Centerline))
-				brushes += Math.Max(1, water.Centerline.Length - 1);
+			{
+				int segments = Math.Max(1, water.Centerline.Length - 1);
+				brushes += segments;
+				planes += segments * 6;
+			}
 		}
 
 		foreach (PlacedLanduse area in layout.Landuse)
-			if (region.Contains(area.Centroid))
-				brushes += (int)Math.Ceiling(SplitFactor);
+		{
+			if (!region.Contains(area.Centroid))
+				continue;
+
+			brushes += (int)Math.Ceiling(SplitFactor);
+			planes += Math.Max(4, area.Footprint.Count + 2);
+		}
 
 		foreach (PlacedRailway railway in layout.Railways)
-			if (region.ContainsAny(railway.Centerline))
-				brushes += 3 * Math.Max(1, railway.Centerline.Length - 1);
+		{
+			if (!region.ContainsAny(railway.Centerline))
+				continue;
+
+			int segments = Math.Max(1, railway.Centerline.Length - 1);
+			brushes += 3 * segments;
+			planes += 3 * segments * 6;
+		}
 
 		foreach (PlacedBarrier barrier in layout.Barriers)
-			if (region.ContainsAny(barrier.Centerline))
-				brushes += Math.Max(1, barrier.Centerline.Length - 1);
+		{
+			if (!region.ContainsAny(barrier.Centerline))
+				continue;
+
+			int segments = Math.Max(1, barrier.Centerline.Length - 1);
+			brushes += segments;
+			planes += segments * 6;
+		}
 
 		foreach (PlacedPowerLine line in layout.PowerLines)
-			if (region.ContainsAny(line.Centerline))
-				brushes += Math.Max(1, line.Centerline.Length - 1);
+		{
+			if (!region.ContainsAny(line.Centerline))
+				continue;
+
+			int segments = Math.Max(1, line.Centerline.Length - 1);
+			brushes += segments;
+			planes += segments * 6;
+		}
 
 		foreach (PlacedBoundary boundary in layout.Boundaries)
-			if (region.ContainsAny(boundary.Centerline))
-				brushes += Math.Max(1, boundary.Centerline.Length - 1);
+		{
+			if (!region.ContainsAny(boundary.Centerline))
+				continue;
+
+			int segments = Math.Max(1, boundary.Centerline.Length - 1);
+			brushes += segments;
+			planes += segments * 6;
+		}
 
 		foreach (PlacedRoute route in layout.Routes)
+		{
 			foreach (Vec3[] segment in route.Segments)
-				if (region.ContainsAny(segment))
-					brushes += Math.Max(1, segment.Length - 1);
+			{
+				if (!region.ContainsAny(segment))
+					continue;
+
+				int pieces = Math.Max(1, segment.Length - 1);
+				brushes += pieces;
+				planes += pieces * 6;
+			}
+		}
 
 		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
-			if (region.ContainsAny(passage.Centerline))
-				brushes += 3 * Math.Max(1, passage.Centerline.Length - 1);
+		{
+			if (!region.ContainsAny(passage.Centerline))
+				continue;
+
+			int segments = Math.Max(1, passage.Centerline.Length - 1);
+			brushes += 3 * segments;
+			planes += 3 * segments * 6;
+		}
 
 		foreach (PlacedIndoorArea area in layout.IndoorAreas)
-			if (region.Contains(area.Footprint.Centroid()))
-				brushes += (int)Math.Ceiling(SplitFactor);
+		{
+			if (!region.Contains(area.Footprint.Centroid()))
+				continue;
+
+			brushes += (int)Math.Ceiling(SplitFactor);
+			planes += Math.Max(4, area.Footprint.Count + 2);
+		}
 
 		foreach (PlacedPoint point in layout.Points)
-			if (region.Contains(point.Position))
-				brushes++;
+		{
+			if (!region.Contains(point.Position))
+				continue;
+
+			brushes++;
+			planes += 6;
+		}
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
-			if (region.Contains(restriction.Position))
-				brushes++;
+		{
+			if (!region.Contains(restriction.Position))
+				continue;
 
-		return brushes;
+			brushes++;
+			planes += 6;
+		}
+
+		return (brushes, planes);
 	}
 
-	/// <summary>Estimates brushes and clipnodes for the part of a layout inside a projected region.</summary>
+	/// <summary>Estimates brushes, planes and clipnodes for the part of a layout inside a projected region.</summary>
 	public static Cost Estimate(MapLayout layout, GeoBounds bounds, MapProjection projection)
 	{
 		ArgumentNullException.ThrowIfNull(layout);
@@ -106,18 +184,15 @@ public static class TileCostEstimator
 
 		// A rotation makes the geographic box non-axis-aligned in projected space, so test each
 		// feature against the projected bounding rectangle of the region's corner points.
-		Region2D region = Region2D.FromBounds(bounds, projection);
-		int brushes = CountBrushes(layout, region);
-		int clipnodes = ClipnodeEstimate.Estimate(brushes);
-		return new Cost(brushes, clipnodes);
+		TileRegion region = TileRegion.FromBounds(bounds, projection);
+		(int brushes, int planes) = Count(layout, region);
+		return new Cost(brushes, planes, ClipnodeEstimate.Estimate(planes));
 	}
 
-	/// <summary>Axis-aligned rectangle in projected map space (X east, Z north).</summary>
-	private readonly record struct Region2D(double MinX, double MaxX, double MinZ, double MaxZ)
+	/// <summary>Axis-aligned rectangle in projected map space (X east, Z north); shared with the tile splitter.</summary>
+	public readonly record struct TileRegion(double MinX, double MaxX, double MinZ, double MaxZ)
 	{
-		public double AreaXZ => Math.Abs((MaxX - MinX) * (MaxZ - MinZ));
-
-		public static Region2D FromBounds(GeoBounds bounds, MapProjection projection)
+		public static TileRegion FromBounds(GeoBounds bounds, MapProjection projection)
 		{
 			Vec3 a = projection.Project(bounds.MinLon, bounds.MinLat);
 			Vec3 b = projection.Project(bounds.MaxLon, bounds.MinLat);
@@ -127,7 +202,7 @@ public static class TileCostEstimator
 			double maxX = Math.Max(Math.Max(a.X, b.X), Math.Max(c.X, d.X));
 			double minZ = Math.Min(Math.Min(a.Z, b.Z), Math.Min(c.Z, d.Z));
 			double maxZ = Math.Max(Math.Max(a.Z, b.Z), Math.Max(c.Z, d.Z));
-			return new Region2D(minX, maxX, minZ, maxZ);
+			return new TileRegion(minX, maxX, minZ, maxZ);
 		}
 
 		public bool Contains(Vec3 point)
