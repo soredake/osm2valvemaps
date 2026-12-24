@@ -92,6 +92,7 @@ public static class VmfExporter
 		// Export roads and vegetation ground patches inside world
 		ExportRoads(sw, layout, options, profile, palette, unitsPerMeter, ref nextId, ref solidCount);
 		ExportVegetationSolids(sw, layout, options, profile, palette, unitsPerMeter, ref nextId, ref solidCount);
+		ExportLayerFeatureSolids(sw, layout, palette, unitsPerMeter, ref nextId, ref solidCount);
 
 		sw.Write("}\n"); // end world
 
@@ -368,6 +369,215 @@ public static class VmfExporter
 		sw.Write("\t\"max_angular_dampening\" \"1\"\n");
 		sw.Write("\t\"spawnflags\" \"0\"\n");
 		sw.Write("}\n");
+	}
+
+	/// <summary>Four corners of a ribbon segment, optionally offset laterally from the centreline.</summary>
+	private static Polygon RibbonCorners(Vec3 a, Vec3 b, double halfWidth, double lateralOffset)
+	{
+		Vec3 dir = new Vec3(b.X - a.X, 0, b.Z - a.Z);
+		double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+		if (len < 1e-6)
+			return new Polygon(new[] { a, a, b, b });
+		dir = new Vec3(dir.X / len, 0, dir.Z / len);
+		Vec3 perp = new Vec3(-dir.Z, 0, dir.X);
+		Vec3 Offset(Vec3 p, double amount) => new(p.X + perp.X * amount, 0, p.Z + perp.Z * amount);
+		return new Polygon(new[]
+		{
+			Offset(a, lateralOffset + halfWidth),
+			Offset(a, lateralOffset - halfWidth),
+			Offset(b, lateralOffset - halfWidth),
+			Offset(b, lateralOffset + halfWidth)
+		}).EnsureCcw();
+	}
+
+	private static void WriteRibbonSolid(
+		StreamWriter sw,
+		Vec3[] centerline,
+		double width,
+		double lateralOffset,
+		double bottomHeight,
+		double topHeight,
+		string topMaterial,
+		string sideMaterial,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		if (centerline.Length < 2 || width <= 0)
+			return;
+		double halfWidth = width * 0.5;
+		for (int i = 0; i < centerline.Length - 1; i++)
+		{
+			Polygon corners = RibbonCorners(centerline[i], centerline[i + 1], halfWidth, lateralOffset);
+			WritePrismSolid(sw, nextId++, corners, topHeight, bottomHeight, topMaterial, sideMaterial, sideMaterial, unitsPerMeter, ref solidCount);
+		}
+	}
+
+	private static void WritePrismFootprintSolid(
+		StreamWriter sw,
+		Polygon footprint,
+		double bottomHeight,
+		double topHeight,
+		string topMaterial,
+		string sideMaterial,
+		string bottomMaterial,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		Polygon normalized = footprint.EnsureCcw();
+		IReadOnlyList<Polygon> parts = normalized.IsConvex() ? [normalized] : ConvexPartitioner.Partition(normalized);
+		foreach (Polygon part in parts)
+			WritePrismSolid(sw, nextId++, part, topHeight, bottomHeight, topMaterial, sideMaterial, bottomMaterial, unitsPerMeter, ref solidCount);
+	}
+
+	private static void WriteLocalBoxSolid(
+		StreamWriter sw,
+		Vec3 center,
+		double bottomMeters,
+		double sizeXMeters,
+		double sizeZMeters,
+		double heightMeters,
+		string material,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		Vec3 mapCenter = ExportHelpers.ToMapCoordinates(center, 0, unitsPerMeter);
+		double hx = sizeXMeters * unitsPerMeter * 0.5;
+		double hy = sizeZMeters * unitsPerMeter * 0.5;
+		var bbmin = new Vec3(mapCenter.X - hx, mapCenter.Y - hy, bottomMeters * unitsPerMeter);
+		var bbmax = new Vec3(mapCenter.X + hx, mapCenter.Y + hy, (bottomMeters + heightMeters) * unitsPerMeter);
+		WriteBoxSolid(sw, nextId++, bbmin, bbmax, material);
+		solidCount++;
+	}
+
+	/// <summary>Exports the newer import layers as world solids inside worldspawn.</summary>
+	private static void ExportLayerFeatureSolids(
+		StreamWriter sw,
+		MapLayout layout,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		foreach (PlacedWaterBody water in layout.WaterBodies)
+		{
+			if (water.Footprint is not null)
+				WritePrismFootprintSolid(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Ground, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
+			if (water.Centerline is not null)
+				WriteRibbonSolid(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
+		}
+
+		foreach (PlacedLanduse area in layout.Landuse)
+			WritePrismFootprintSolid(sw, area.Footprint, -0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
+
+		foreach (PlacedRailway railway in layout.Railways)
+		{
+			double halfGauge = railway.GaugeMeters * 0.5;
+			WriteRibbonSolid(sw, railway.Centerline, railway.GaugeMeters + 1.6, 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
+		}
+
+		foreach (PlacedBarrier barrier in layout.Barriers)
+			WriteRibbonSolid(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref nextId, ref solidCount);
+
+		foreach (PlacedPowerLine line in layout.PowerLines)
+			WriteRibbonSolid(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+
+		foreach (PlacedBoundary boundary in layout.Boundaries)
+			WriteRibbonSolid(sw, boundary.Centerline, 0.4, 0, 0, 0.5, palette.Fence, palette.Fence, unitsPerMeter, ref nextId, ref solidCount);
+
+		foreach (PlacedRoute route in layout.Routes)
+			foreach (Vec3[] segment in route.Segments)
+				WriteRibbonSolid(sw, segment, 1.2, 0, 0.12, 0.2, palette.Route, palette.Route, unitsPerMeter, ref nextId, ref solidCount);
+
+		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
+		{
+			WriteRibbonSolid(sw, passage.Centerline, passage.WidthMeters, 0, -0.05, 0.06, palette.Ceiling, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+			double half = passage.WidthMeters * 0.5;
+			WriteRibbonSolid(sw, passage.Centerline, 0.24, half, 0, 2.8, palette.Wall, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, passage.Centerline, 0.24, -half, 0, 2.8, palette.Wall, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+		}
+
+		foreach (PlacedIndoorArea area in layout.IndoorAreas)
+			WritePrismFootprintSolid(sw, area.Footprint, area.LevelMeters - 0.1, area.LevelMeters + 0.06, palette.Ceiling, palette.Wall, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+
+		foreach (PlacedPoint point in layout.Points)
+			ExportPointPropSolid(sw, point.Source, point.Position, palette, unitsPerMeter, ref nextId, ref solidCount);
+
+		foreach (PlacedRestriction restriction in layout.Restrictions)
+			ExportSignPostSolid(sw, restriction.Position, palette, unitsPerMeter, ref nextId, ref solidCount);
+	}
+
+	private static void ExportSignPostSolid(
+		StreamWriter sw,
+		Vec3 position,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		WriteLocalBoxSolid(sw, position, 0, 0.12, 0.12, 2.4, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+		WriteLocalBoxSolid(sw, position, 1.9, 0.75, 0.08, 0.75, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+	}
+
+	private static void ExportPointPropSolid(
+		StreamWriter sw,
+		OsmPointFeature point,
+		Vec3 pos,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		switch (point.Kind)
+		{
+			case OsmPointKind.TrafficSignals:
+				WriteLocalBoxSolid(sw, pos, 0, 0.18, 0.18, 4.2, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 3.3, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+			case OsmPointKind.Crossing:
+				for (int i = -2; i <= 2; i++)
+				{
+					var stripe = new Vec3(pos.X + i * 0.9, 0, pos.Z);
+					WriteLocalBoxSolid(sw, stripe, 0.12, 0.5, 3.2, 0.04, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
+				}
+				break;
+			case OsmPointKind.GiveWay:
+			case OsmPointKind.StopSign:
+			case OsmPointKind.RestrictionSign:
+				ExportSignPostSolid(sw, pos, palette, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+			case OsmPointKind.BusStop:
+			case OsmPointKind.TramStop:
+				WriteLocalBoxSolid(sw, pos, 0, 4.0, 1.4, 0.18, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 2.5, 4.4, 1.8, 0.1, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, new Vec3(pos.X - 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, new Vec3(pos.X + 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+			case OsmPointKind.RailwayCrossing:
+				WriteLocalBoxSolid(sw, pos, 0, 0.15, 0.15, 3.4, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 2.9, 1.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+			case OsmPointKind.RailwaySwitch:
+				WriteLocalBoxSolid(sw, pos, 0, 0.6, 0.6, 0.8, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+			case OsmPointKind.Gate:
+				WriteLocalBoxSolid(sw, pos, 0, 0.3, 0.3, 2.2, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+			case OsmPointKind.Pole:
+				WriteLocalBoxSolid(sw, pos, 0, 0.25, 0.25, 7, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 6.4, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+			case OsmPointKind.Entrance:
+				WriteLocalBoxSolid(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+			default:
+				WriteLocalBoxSolid(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				break;
+		}
 	}
 
 	private static void ExportVegetationSolid(

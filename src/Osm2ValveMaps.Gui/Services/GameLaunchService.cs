@@ -45,19 +45,19 @@ public sealed class GameLaunchService : IGameLauncher
 			case MapTarget.Hl1:
 			case MapTarget.Cs16:
 				resolvedGameDirectory = Path.Combine(common, "Half-Life");
-				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["hl.exe"] : ["hl.sh", "hl"]);
+				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["hl.exe", "hl.sh", "hl"] : ["hl.sh", "hl", "hl.exe"]);
 				arguments = target == MapTarget.Cs16
 					? ["-steam", "-game", "cstrike", "-console", "+sv_cheats 1", "+map", mapName]
 					: ["-steam", "-console", "+sv_cheats 1", "+map", mapName];
 				break;
 			case MapTarget.Sven:
 				resolvedGameDirectory = Path.Combine(common, "Sven Co-op");
-				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["svencoop.exe"] : ["svencoop.sh", "svencoop"]);
+				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["svencoop.exe", "svencoop.sh", "svencoop"] : ["svencoop.sh", "svencoop", "svencoop.exe"]);
 				arguments = ["-console", "+sv_cheats 1", "+map", mapName];
 				break;
 			case MapTarget.Hl2:
 				resolvedGameDirectory = Path.Combine(common, "Half-Life 2");
-				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["hl2.exe", Path.Combine("bin", "hl2.exe")] : ["hl2.sh", "hl2", Path.Combine("bin", "hl2.sh")]);
+				executableCandidates = CandidatePaths(resolvedGameDirectory, OperatingSystem.IsWindows() ? ["hl2.exe", Path.Combine("bin", "hl2.exe"), "hl2.sh", "hl2", Path.Combine("bin", "hl2.sh")] : ["hl2.sh", "hl2", Path.Combine("bin", "hl2.sh"), "hl2.exe", Path.Combine("bin", "hl2.exe")]);
 				arguments = ["-steam", "-game", "hl2", "-console", "+sv_cheats 1", "+map", mapName];
 				break;
 			case MapTarget.Xash:
@@ -69,7 +69,7 @@ public sealed class GameLaunchService : IGameLauncher
 				if (workingDirectoryOverride is null)
 					throw new InvalidOperationException($"The Xash3D game directory is invalid: '{resolvedGameDirectory}'.");
 
-				executableCandidates = CandidatePaths(workingDirectoryOverride, OperatingSystem.IsWindows() ? ["xash3d.exe"] : ["xash3d.sh", "xash3d"]);
+				executableCandidates = CandidatePaths(workingDirectoryOverride, OperatingSystem.IsWindows() ? ["xash3d.exe", "xash3d.sh", "xash3d"] : ["xash3d.sh", "xash3d", "xash3d.exe"]);
 				expectedMapsDirectory = Path.Combine(resolvedGameDirectory, "maps");
 				arguments = ["-game", Path.GetFileName(resolvedGameDirectory), "-console", "+sv_cheats 1", "+map", mapName];
 				break;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Osm2ValveMaps.Core;
 
@@ -85,6 +86,28 @@ public sealed class ResultItem
 		ExportFormat.Map => MapBrush,
 		_ => ObjBrush
 	};
+}
+
+/// <summary>One import-layer toggle shown in the layers panel.</summary>
+public partial class LayerToggleItem : ObservableObject
+{
+	private readonly Action<LayerToggleItem>? _changed;
+
+	public LayerToggleItem(OsmLayer layer, string name, bool isChecked, Action<LayerToggleItem>? changed)
+	{
+		Layer = layer;
+		Name = name;
+		_isChecked = isChecked;
+		_changed = changed;
+	}
+
+	public OsmLayer Layer { get; }
+	public string Name { get; }
+
+	[ObservableProperty]
+	private bool _isChecked;
+
+	partial void OnIsCheckedChanged(bool value) => _changed?.Invoke(this);
 }
 
 /// <summary>Per-stage compilation detail for the results panel.</summary>

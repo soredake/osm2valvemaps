@@ -153,6 +153,35 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,8">
+                            <StackPanel Spacing="2">
+                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                    <TextBlock Grid.Column="0" Text="Import layers" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="All" Margin="0,0,4,0"
+                                            Command="{Binding SelectAllLayersCommand}" />
+                                    <Button Grid.Column="2" Content="None"
+                                            Command="{Binding SelectNoLayersCommand}" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding LayerToggles}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding Name}"
+                                                      IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Buildings are always imported. Unchecked layers are skipped during conversion."
+                                           Margin="0,4,0,2"
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
                         <StackPanel Spacing="5">
                             <TextBlock Text="Target profile" FontWeight="SemiBold" FontSize="13" />
                             <ComboBox ItemsSource="{Binding ProfileOptions}"

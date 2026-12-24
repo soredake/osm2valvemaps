@@ -49,6 +49,165 @@ public sealed class PlacedVegetation
 	public VegetationType Type { get; }
 }
 
+/// <summary>Water body projected to local metres: a polygon footprint or a linear centreline.</summary>
+public sealed class PlacedWaterBody
+{
+	public PlacedWaterBody(OsmWaterBody source, Polygon? footprint, Vec3[]? centerline, double width)
+	{
+		Source = source;
+		Footprint = footprint;
+		Centerline = centerline;
+		Width = width;
+	}
+
+	public OsmWaterBody Source { get; }
+	public Polygon? Footprint { get; }
+	public Vec3[]? Centerline { get; }
+	public double Width { get; }
+}
+
+/// <summary>Landuse polygon projected to local metres.</summary>
+public sealed class PlacedLanduse
+{
+	public PlacedLanduse(OsmLandusePolygon source, Polygon footprint, Vec3 centroid)
+	{
+		Source = source;
+		Footprint = footprint;
+		Centroid = centroid;
+	}
+
+	public OsmLandusePolygon Source { get; }
+	public Polygon Footprint { get; }
+	public Vec3 Centroid { get; }
+}
+
+/// <summary>Railway/tram centreline projected to local metres with resolved gauge.</summary>
+public sealed class PlacedRailway
+{
+	public PlacedRailway(OsmRailway source, Vec3[] centerline, double gaugeMeters)
+	{
+		Source = source;
+		Centerline = centerline;
+		GaugeMeters = gaugeMeters;
+	}
+
+	public OsmRailway Source { get; }
+	public Vec3[] Centerline { get; }
+	public double GaugeMeters { get; }
+}
+
+/// <summary>Linear barrier projected to local metres with resolved height.</summary>
+public sealed class PlacedBarrier
+{
+	public PlacedBarrier(OsmBarrier source, Vec3[] centerline, double heightMeters)
+	{
+		Source = source;
+		Centerline = centerline;
+		HeightMeters = heightMeters;
+	}
+
+	public OsmBarrier Source { get; }
+	public Vec3[] Centerline { get; }
+	public double HeightMeters { get; }
+}
+
+/// <summary>Point feature projected to local metres.</summary>
+public sealed class PlacedPoint
+{
+	public PlacedPoint(OsmPointFeature source, Vec3 position)
+	{
+		Source = source;
+		Position = position;
+	}
+
+	public OsmPointFeature Source { get; }
+	public Vec3 Position { get; }
+}
+
+/// <summary>Power line centreline projected to local metres.</summary>
+public sealed class PlacedPowerLine
+{
+	public PlacedPowerLine(OsmPowerLine source, Vec3[] centerline, double heightMeters)
+	{
+		Source = source;
+		Centerline = centerline;
+		HeightMeters = heightMeters;
+	}
+
+	public OsmPowerLine Source { get; }
+	public Vec3[] Centerline { get; }
+	public double HeightMeters { get; }
+}
+
+/// <summary>Boundary centreline projected to local metres.</summary>
+public sealed class PlacedBoundary
+{
+	public PlacedBoundary(OsmBoundary source, Vec3[] centerline)
+	{
+		Source = source;
+		Centerline = centerline;
+	}
+
+	public OsmBoundary Source { get; }
+	public Vec3[] Centerline { get; }
+}
+
+/// <summary>Route relation resolved to the projected centrelines of its member ways.</summary>
+public sealed class PlacedRoute
+{
+	public PlacedRoute(OsmRoute source, IReadOnlyList<Vec3[]> segments)
+	{
+		Source = source;
+		Segments = segments;
+	}
+
+	public OsmRoute Source { get; }
+	public IReadOnlyList<Vec3[]> Segments { get; }
+}
+
+/// <summary>Turn restriction marker at the via node.</summary>
+public sealed class PlacedRestriction
+{
+	public PlacedRestriction(OsmRestriction source, Vec3 position)
+	{
+		Source = source;
+		Position = position;
+	}
+
+	public OsmRestriction Source { get; }
+	public Vec3 Position { get; }
+}
+
+/// <summary>Indoor passage centreline projected to local metres.</summary>
+public sealed class PlacedIndoorPassage
+{
+	public PlacedIndoorPassage(OsmIndoorPassage source, Vec3[] centerline, double widthMeters)
+	{
+		Source = source;
+		Centerline = centerline;
+		WidthMeters = widthMeters;
+	}
+
+	public OsmIndoorPassage Source { get; }
+	public Vec3[] Centerline { get; }
+	public double WidthMeters { get; }
+}
+
+/// <summary>Indoor area polygon projected to local metres at its level height.</summary>
+public sealed class PlacedIndoorArea
+{
+	public PlacedIndoorArea(OsmIndoorArea source, Polygon footprint, double levelMeters)
+	{
+		Source = source;
+		Footprint = footprint;
+		LevelMeters = levelMeters;
+	}
+
+	public OsmIndoorArea Source { get; }
+	public Polygon Footprint { get; }
+	public double LevelMeters { get; }
+}
+
 /// <summary>All valid geometry projected and decomposed, ready for an exporter.</summary>
 public sealed class MapLayout
 {
@@ -61,7 +220,19 @@ public sealed class MapLayout
 		IReadOnlyList<string> warnings,
 		int skippedBuildings,
 		int skippedRoads,
-		int skippedVegetation)
+		int skippedVegetation,
+		IReadOnlyList<PlacedWaterBody>? waterBodies = null,
+		IReadOnlyList<PlacedLanduse>? landuse = null,
+		IReadOnlyList<PlacedRailway>? railways = null,
+		IReadOnlyList<PlacedBarrier>? barriers = null,
+		IReadOnlyList<PlacedPoint>? points = null,
+		IReadOnlyList<PlacedPowerLine>? powerLines = null,
+		IReadOnlyList<PlacedBoundary>? boundaries = null,
+		IReadOnlyList<PlacedRoute>? routes = null,
+		IReadOnlyList<PlacedRestriction>? restrictions = null,
+		IReadOnlyList<PlacedIndoorPassage>? indoorPassages = null,
+		IReadOnlyList<PlacedIndoorArea>? indoorAreas = null,
+		int skippedLayerFeatures = 0)
 	{
 		Buildings = buildings;
 		Roads = roads;
@@ -70,6 +241,18 @@ public sealed class MapLayout
 		SkippedBuildings = skippedBuildings;
 		SkippedRoads = skippedRoads;
 		SkippedVegetation = skippedVegetation;
+		WaterBodies = waterBodies ?? Array.Empty<PlacedWaterBody>();
+		Landuse = landuse ?? Array.Empty<PlacedLanduse>();
+		Railways = railways ?? Array.Empty<PlacedRailway>();
+		Barriers = barriers ?? Array.Empty<PlacedBarrier>();
+		Points = points ?? Array.Empty<PlacedPoint>();
+		PowerLines = powerLines ?? Array.Empty<PlacedPowerLine>();
+		Boundaries = boundaries ?? Array.Empty<PlacedBoundary>();
+		Routes = routes ?? Array.Empty<PlacedRoute>();
+		Restrictions = restrictions ?? Array.Empty<PlacedRestriction>();
+		IndoorPassages = indoorPassages ?? Array.Empty<PlacedIndoorPassage>();
+		IndoorAreas = indoorAreas ?? Array.Empty<PlacedIndoorArea>();
+		SkippedLayerFeatures = skippedLayerFeatures;
 
 		bool first = true;
 		foreach (PlacedBuilding building in buildings)
@@ -129,6 +312,52 @@ public sealed class MapLayout
 				MaxZ = Math.Max(MaxZ, veg.Position.Z);
 			}
 		}
+
+		void Include(Vec3 vertex)
+		{
+			if (first)
+			{
+				MinX = MaxX = vertex.X;
+				MinZ = MaxZ = vertex.Z;
+				first = false;
+			}
+			else
+			{
+				MinX = Math.Min(MinX, vertex.X);
+				MaxX = Math.Max(MaxX, vertex.X);
+				MinZ = Math.Min(MinZ, vertex.Z);
+				MaxZ = Math.Max(MaxZ, vertex.Z);
+			}
+		}
+
+		foreach (PlacedWaterBody water in WaterBodies)
+		{
+			if (water.Footprint is not null)
+				foreach (Vec3 vertex in water.Footprint.Vertices) Include(vertex);
+			if (water.Centerline is not null)
+				foreach (Vec3 vertex in water.Centerline) Include(vertex);
+		}
+		foreach (PlacedLanduse area in Landuse)
+			foreach (Vec3 vertex in area.Footprint.Vertices) Include(vertex);
+		foreach (PlacedRailway railway in Railways)
+			foreach (Vec3 vertex in railway.Centerline) Include(vertex);
+		foreach (PlacedBarrier barrier in Barriers)
+			foreach (Vec3 vertex in barrier.Centerline) Include(vertex);
+		foreach (PlacedPoint point in Points)
+			Include(point.Position);
+		foreach (PlacedPowerLine line in PowerLines)
+			foreach (Vec3 vertex in line.Centerline) Include(vertex);
+		foreach (PlacedBoundary boundary in Boundaries)
+			foreach (Vec3 vertex in boundary.Centerline) Include(vertex);
+		foreach (PlacedRoute route in Routes)
+			foreach (Vec3[] segment in route.Segments)
+				foreach (Vec3 vertex in segment) Include(vertex);
+		foreach (PlacedRestriction restriction in Restrictions)
+			Include(restriction.Position);
+		foreach (PlacedIndoorPassage passage in IndoorPassages)
+			foreach (Vec3 vertex in passage.Centerline) Include(vertex);
+		foreach (PlacedIndoorArea area in IndoorAreas)
+			foreach (Vec3 vertex in area.Footprint.Vertices) Include(vertex);
 	}
 
 	public IReadOnlyList<PlacedBuilding> Buildings { get; }
@@ -138,29 +367,65 @@ public sealed class MapLayout
 	public int SkippedBuildings { get; }
 	public int SkippedRoads { get; }
 	public int SkippedVegetation { get; }
-	public double MinX { get; }
-	public double MaxX { get; }
-	public double MinZ { get; }
-	public double MaxZ { get; }
+	public IReadOnlyList<PlacedWaterBody> WaterBodies { get; }
+	public IReadOnlyList<PlacedLanduse> Landuse { get; }
+	public IReadOnlyList<PlacedRailway> Railways { get; }
+	public IReadOnlyList<PlacedBarrier> Barriers { get; }
+	public IReadOnlyList<PlacedPoint> Points { get; }
+	public IReadOnlyList<PlacedPowerLine> PowerLines { get; }
+	public IReadOnlyList<PlacedBoundary> Boundaries { get; }
+	public IReadOnlyList<PlacedRoute> Routes { get; }
+	public IReadOnlyList<PlacedRestriction> Restrictions { get; }
+	public IReadOnlyList<PlacedIndoorPassage> IndoorPassages { get; }
+	public IReadOnlyList<PlacedIndoorArea> IndoorAreas { get; }
+	public int SkippedLayerFeatures { get; }
+	public double MinX { get; private set; }
+	public double MaxX { get; private set; }
+	public double MinZ { get; private set; }
+	public double MaxZ { get; private set; }
 	public double MaxHeight { get; }
-	public bool IsEmpty => Buildings.Count == 0 && Roads.Count == 0 && Vegetation.Count == 0;
+	public bool IsEmpty =>
+		Buildings.Count == 0 && Roads.Count == 0 && Vegetation.Count == 0
+		&& WaterBodies.Count == 0 && Landuse.Count == 0 && Railways.Count == 0
+		&& Barriers.Count == 0 && Points.Count == 0 && PowerLines.Count == 0
+		&& Boundaries.Count == 0 && Routes.Count == 0 && Restrictions.Count == 0
+		&& IndoorPassages.Count == 0 && IndoorAreas.Count == 0;
 
 	public static MapLayout Build(
 		OsmMap map,
 		MapProjection projection,
 		GeoBounds? regionBounds = null,
 		bool importRoads = true,
-		bool importVegetation = true)
+		bool importVegetation = true,
+		OsmLayerSet? layers = null)
 	{
 		ArgumentNullException.ThrowIfNull(map);
 		ArgumentNullException.ThrowIfNull(projection);
+		OsmLayerSet enabledLayers = layers ?? OsmLayerSet.All;
+		bool roadsEnabled = importRoads && enabledLayers.Contains(OsmLayer.Roads);
+		bool treesEnabled = importVegetation && enabledLayers.Contains(OsmLayer.Trees);
+		bool vegetationEnabled = importVegetation && enabledLayers.Contains(OsmLayer.Vegetation);
+		bool grassEnabled = enabledLayers.Contains(OsmLayer.Grass);
+
 		var placedBuildings = new List<PlacedBuilding>();
 		var placedRoads = new List<PlacedRoad>();
 		var placedVegetation = new List<PlacedVegetation>();
+		var placedWaterBodies = new List<PlacedWaterBody>();
+		var placedLanduse = new List<PlacedLanduse>();
+		var placedRailways = new List<PlacedRailway>();
+		var placedBarriers = new List<PlacedBarrier>();
+		var placedPoints = new List<PlacedPoint>();
+		var placedPowerLines = new List<PlacedPowerLine>();
+		var placedBoundaries = new List<PlacedBoundary>();
+		var placedRoutes = new List<PlacedRoute>();
+		var placedRestrictions = new List<PlacedRestriction>();
+		var placedIndoorPassages = new List<PlacedIndoorPassage>();
+		var placedIndoorAreas = new List<PlacedIndoorArea>();
 		var warnings = new List<string>();
 		int skippedBuildings = 0;
 		int skippedRoads = 0;
 		int skippedVegetation = 0;
+		int skippedLayerFeatures = 0;
 
 		foreach (OsmBuilding building in map.Buildings)
 		{
@@ -218,7 +483,7 @@ public sealed class MapLayout
 		}
 
 		// Process roads
-		IEnumerable<OsmRoad> roadsToProcess = importRoads ? map.Roads : Array.Empty<OsmRoad>();
+		IEnumerable<OsmRoad> roadsToProcess = roadsEnabled ? map.Roads : Array.Empty<OsmRoad>();
 		foreach (OsmRoad road in roadsToProcess)
 		{
 			if (regionBounds is GeoBounds region)
@@ -259,11 +524,13 @@ public sealed class MapLayout
 		}
 
 		// Process vegetation
-		IEnumerable<OsmVegetation> vegetationToProcess = importVegetation ? map.Vegetation : Array.Empty<OsmVegetation>();
+		IEnumerable<OsmVegetation> vegetationToProcess = (treesEnabled || vegetationEnabled) ? map.Vegetation : Array.Empty<OsmVegetation>();
 		foreach (OsmVegetation veg in vegetationToProcess)
 		{
 			if (veg.NodeIds.Length == 1)
 			{
+				if (!treesEnabled)
+					continue;
 				// Point feature (tree)
 				long nodeId = veg.NodeIds[0];
 				if (!map.Nodes.TryGetValue(nodeId, out OsmNode? node))
@@ -281,6 +548,10 @@ public sealed class MapLayout
 			}
 			else if (veg.NodeIds.Length >= 3)
 			{
+				if (!vegetationEnabled)
+					continue;
+				if (veg.Type is VegetationType.Grass or VegetationType.Meadow && !grassEnabled)
+					continue;
 				// Polygon feature (forest, grass, etc.)
 				if (regionBounds is GeoBounds region)
 				{
@@ -321,12 +592,266 @@ public sealed class MapLayout
 
 				// A flat ground patch alone is barely visible, so wooded areas also get
 				// individual trees scattered deterministically across their footprint.
-				if (veg.Type is VegetationType.Forest or VegetationType.Wood)
+				if (treesEnabled && veg.Type is VegetationType.Forest or VegetationType.Wood)
 					AddScatteredTrees(placedVegetation, veg, footprint);
 			}
 		}
 
-		return new MapLayout(placedBuildings, placedRoads, placedVegetation, warnings, skippedBuildings, skippedRoads, skippedVegetation);
+		void WarnSkipped(string feature, long id, string reason)
+		{
+			warnings.Add($"Skipped {feature} {id}: {reason}");
+			skippedLayerFeatures++;
+		}
+
+		bool LineInRegion(IReadOnlyList<long> nodeIds)
+		{
+			if (regionBounds is not GeoBounds region)
+				return true;
+			long mid = nodeIds[nodeIds.Count / 2];
+			return map.Nodes.TryGetValue(mid, out OsmNode? node) && region.Contains(node.Lat, node.Lon);
+		}
+
+		bool PolygonInRegion(IReadOnlyList<long> nodeIds)
+		{
+			if (regionBounds is not GeoBounds region)
+				return true;
+			(double lat, double lon) = RegionGeometry.GetPolygonCentroid(map, [.. nodeIds]);
+			return region.Contains(lat, lon);
+		}
+
+		Vec3[]? ProjectLine(IReadOnlyList<long> nodeIds, string feature, long id)
+		{
+			var projected = new List<Vec3>(nodeIds.Count);
+			foreach (long nodeId in nodeIds)
+			{
+				if (!map.Nodes.TryGetValue(nodeId, out OsmNode? node))
+				{
+					WarnSkipped(feature, id, $"referenced node {nodeId} is missing");
+					return null;
+				}
+				Vec3 point = projection.Project(node);
+				if (projected.Count == 0 || Vec3.DistanceXZ(projected[^1], point) > DuplicateVertexTolerance)
+					projected.Add(point);
+			}
+			if (projected.Count < 2)
+			{
+				WarnSkipped(feature, id, "centreline collapses to fewer than two distinct points");
+				return null;
+			}
+			return projected.ToArray();
+		}
+
+		Polygon? ProjectPolygon(IReadOnlyList<long> nodeIds, string feature, long id)
+		{
+			var projected = new List<Vec3>(nodeIds.Count);
+			foreach (long nodeId in nodeIds)
+			{
+				if (!map.Nodes.TryGetValue(nodeId, out OsmNode? node))
+				{
+					WarnSkipped(feature, id, $"referenced node {nodeId} is missing");
+					return null;
+				}
+				Vec3 point = projection.Project(node);
+				if (projected.Count == 0 || Vec3.DistanceXZ(projected[^1], point) > DuplicateVertexTolerance)
+					projected.Add(point);
+			}
+			if (projected.Count > 1 && Vec3.DistanceXZ(projected[0], projected[^1]) <= DuplicateVertexTolerance)
+				projected.RemoveAt(projected.Count - 1);
+			if (projected.Count < 3)
+			{
+				WarnSkipped(feature, id, "polygon collapses to fewer than three distinct points");
+				return null;
+			}
+			Polygon polygon = new Polygon(projected.ToArray()).EnsureCcw();
+			if (polygon.SignedArea() <= ConvexPartitioner.DefaultCollinearTolerance)
+			{
+				WarnSkipped(feature, id, "polygon has no area");
+				return null;
+			}
+			return polygon;
+		}
+
+		// Water bodies
+		if (enabledLayers.Contains(OsmLayer.WaterBodies))
+		{
+			foreach (OsmWaterBody water in map.WaterBodies)
+			{
+				if (water.IsLinear)
+				{
+					if (!LineInRegion(water.NodeIds))
+						continue;
+					Vec3[]? line = ProjectLine(water.NodeIds, "waterway", water.Id);
+					if (line is not null)
+						placedWaterBodies.Add(new PlacedWaterBody(water, null, line, Math.Clamp(water.WidthMeters, 0.5, 60)));
+				}
+				else
+				{
+					if (!PolygonInRegion(water.NodeIds))
+						continue;
+					Polygon? footprint = ProjectPolygon(water.NodeIds, "water body", water.Id);
+					if (footprint is not null)
+						placedWaterBodies.Add(new PlacedWaterBody(water, footprint, null, 0));
+				}
+			}
+		}
+
+		// Landuse ground patches
+		if (enabledLayers.Contains(OsmLayer.Landuse))
+		{
+			foreach (OsmLandusePolygon area in map.LandusePolygons)
+			{
+				if (!PolygonInRegion(area.NodeIds))
+					continue;
+				Polygon? footprint = ProjectPolygon(area.NodeIds, "landuse area", area.Id);
+				if (footprint is not null)
+					placedLanduse.Add(new PlacedLanduse(area, footprint, footprint.Centroid()));
+			}
+		}
+
+		// Railways and tram tracks
+		if (enabledLayers.Contains(OsmLayer.Roads))
+		{
+			foreach (OsmRailway railway in map.Railways)
+			{
+				if (!LineInRegion(railway.NodeIds))
+					continue;
+				Vec3[]? line = ProjectLine(railway.NodeIds, "railway", railway.Id);
+				if (line is null)
+					continue;
+				double gauge = railway.GaugeMeters ?? (string.Equals(railway.RailwayType, "tram", StringComparison.OrdinalIgnoreCase) ? 1.524 : 1.435);
+				placedRailways.Add(new PlacedRailway(railway, line, Math.Clamp(gauge, 0.6, 3.0)));
+			}
+		}
+
+		// Barriers
+		if (enabledLayers.Contains(OsmLayer.Boundaries))
+		{
+			foreach (OsmBarrier barrier in map.Barriers)
+			{
+				if (!LineInRegion(barrier.NodeIds))
+					continue;
+				Vec3[]? line = ProjectLine(barrier.NodeIds, "barrier", barrier.Id);
+				if (line is null)
+					continue;
+				double defaultHeight = barrier.BarrierType.ToLowerInvariant() switch
+				{
+					"wall" or "retaining_wall" or "city_wall" => 2.5,
+					"hedge" => 1.2,
+					"guard_rail" => 0.6,
+					_ => 1.8
+				};
+				double height = barrier.HeightMeters is > 0 ? barrier.HeightMeters.Value : defaultHeight;
+				placedBarriers.Add(new PlacedBarrier(barrier, line, Math.Clamp(height, 0.3, 8)));
+			}
+		}
+
+		// Point features (signs, crossings, stops, gates, poles, entrances)
+		{
+			foreach (OsmPointFeature point in map.PointFeatures)
+			{
+				if (!enabledLayers.Contains(point.Layer))
+					continue;
+				if (!map.Nodes.TryGetValue(point.NodeId, out OsmNode? node))
+				{
+					WarnSkipped("point feature", point.Id, $"referenced node {point.NodeId} is missing");
+					continue;
+				}
+				if (regionBounds is GeoBounds region && !region.Contains(node.Lat, node.Lon))
+					continue;
+				placedPoints.Add(new PlacedPoint(point, projection.Project(node)));
+			}
+		}
+
+		// Power lines
+		if (enabledLayers.Contains(OsmLayer.PowerLines))
+		{
+			foreach (OsmPowerLine line in map.PowerLines)
+			{
+				if (!LineInRegion(line.NodeIds))
+					continue;
+				Vec3[]? projected = ProjectLine(line.NodeIds, "power line", line.Id);
+				if (projected is not null)
+					placedPowerLines.Add(new PlacedPowerLine(line, projected, Math.Clamp(line.HeightMeters, 2, 30)));
+			}
+		}
+
+		// Boundaries
+		if (enabledLayers.Contains(OsmLayer.Boundaries))
+		{
+			foreach (OsmBoundary boundary in map.Boundaries)
+			{
+				if (!LineInRegion(boundary.NodeIds))
+					continue;
+				Vec3[]? projected = ProjectLine(boundary.NodeIds, "boundary", boundary.Id);
+				if (projected is not null)
+					placedBoundaries.Add(new PlacedBoundary(boundary, projected));
+			}
+		}
+
+		// Routes (relations) resolved over member road centrelines
+		if (enabledLayers.Contains(OsmLayer.Relations))
+		{
+			var roadsById = new Dictionary<long, OsmRoad>();
+			foreach (OsmRoad road in map.Roads)
+				roadsById[road.Id] = road;
+
+			foreach (OsmRoute route in map.Routes)
+			{
+				var segments = new List<Vec3[]>();
+				foreach (long wayId in route.MemberWayIds)
+				{
+					if (!roadsById.TryGetValue(wayId, out OsmRoad? memberRoad))
+						continue;
+					Vec3[]? segment = ProjectLine(memberRoad.NodeIds, "route segment", wayId);
+					if (segment is not null)
+						segments.Add(segment);
+				}
+				if (segments.Count > 0)
+					placedRoutes.Add(new PlacedRoute(route, segments));
+			}
+
+			foreach (OsmRestriction restriction in map.Restrictions)
+			{
+				if (!map.Nodes.TryGetValue(restriction.ViaNodeId, out OsmNode? node))
+				{
+					WarnSkipped("restriction", restriction.Id, $"via node {restriction.ViaNodeId} is missing");
+					continue;
+				}
+				if (regionBounds is GeoBounds region && !region.Contains(node.Lat, node.Lon))
+					continue;
+				placedRestrictions.Add(new PlacedRestriction(restriction, projection.Project(node)));
+			}
+		}
+
+		// Indoor mapping
+		if (enabledLayers.Contains(OsmLayer.IndoorMapping))
+		{
+			foreach (OsmIndoorPassage passage in map.IndoorPassages)
+			{
+				if (!LineInRegion(passage.NodeIds))
+					continue;
+				Vec3[]? line = ProjectLine(passage.NodeIds, "indoor passage", passage.Id);
+				if (line is not null)
+					placedIndoorPassages.Add(new PlacedIndoorPassage(passage, line, Math.Clamp(passage.WidthMeters ?? 3, 1, 12)));
+			}
+
+			foreach (OsmIndoorArea area in map.IndoorAreas)
+			{
+				if (!PolygonInRegion(area.NodeIds))
+					continue;
+				Polygon? footprint = ProjectPolygon(area.NodeIds, "indoor area", area.Id);
+				if (footprint is not null)
+					placedIndoorAreas.Add(new PlacedIndoorArea(area, footprint, area.LevelMeters));
+			}
+		}
+
+		return new MapLayout(
+			placedBuildings, placedRoads, placedVegetation, warnings,
+			skippedBuildings, skippedRoads, skippedVegetation,
+			placedWaterBodies, placedLanduse, placedRailways, placedBarriers,
+			placedPoints, placedPowerLines, placedBoundaries, placedRoutes,
+			placedRestrictions, placedIndoorPassages, placedIndoorAreas,
+			skippedLayerFeatures);
 	}
 
 	/// <summary>Average spacing between trees scattered across a wooded area, in metres.</summary>

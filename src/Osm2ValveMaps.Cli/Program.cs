@@ -374,6 +374,21 @@ public static class Program
 					if (error is not null) return false;
 					cli.Map.ImportVegetation = false;
 					break;
+				case "--layers":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string layersText, out error))
+						return false;
+					if (!OsmLayers.TryParseSet(layersText, out OsmLayerSet layers))
+					{
+						error = $"Invalid --layers value '{layersText}'. Expected 'all', 'none', a comma-separated layer list, or '+'/'-' toggles of: {string.Join(", ", OsmLayers.AllInOrder.Select(OsmLayers.MachineName))}.";
+						return false;
+					}
+					cli.Map.Layers = layers;
+					break;
+				case "--no-layers":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.Map.Layers = OsmLayerSet.None;
+					break;
 				case "--tile":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string tileText, out error))
 						return false;
@@ -680,6 +695,11 @@ public static class Program
 		writer.WriteLine("  --no-import-roads          omit road/highway features");
 		writer.WriteLine("  --import-vegetation <bool> import trees and vegetation areas (default true)");
 		writer.WriteLine("  --no-import-vegetation     omit trees and vegetation areas");
+		writer.WriteLine("  --layers <list>          import layers to build: all, none, or a comma-separated list");
+		writer.WriteLine("                       (roads, water-bodies, landuse, trees, vegetation, amenities,");
+		writer.WriteLine("                        power-lines, boundaries, addresses, indoor-mapping, relations,");
+		writer.WriteLine("                        nodes, grass); '+name' enables and '-name' disables a layer");
+		writer.WriteLine("  --no-layers              disable every import layer (buildings are always imported)");
 		writer.WriteLine("  --tile auto          split the region into maps that fit --tile-max-faces");
 		writer.WriteLine("  --tile-max-faces N   per-tile estimated face budget including the shell (default 4000)");
 		writer.WriteLine("  --link campaign      connect adjacent tiles with trigger_changelevel and info_landmark");

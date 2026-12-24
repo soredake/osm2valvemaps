@@ -36,8 +36,11 @@ public partial class MainWindowViewModel : ObservableObject
 	private List<ConversionIssue> _exportIssues = [];
 	private List<ConversionIssue> _compileIssues = [];
 	private bool _suppressSettings;
+	private bool _syncingLayers;
+	private bool _layersReady;
 	private Task _currentAnalysisTask = Task.CompletedTask;
 
+	public ObservableCollection<LayerToggleItem> LayerToggles { get; } = [];
 	public ObservableCollection<IssueItem> Issues { get; } = [];
 	public ObservableCollection<ResultItem> Results { get; } = [];
 	public IReadOnlyList<ProfileOption> ProfileOptions => AllProfiles;
@@ -265,6 +268,16 @@ public partial class MainWindowViewModel : ObservableObject
 			ExportObj = _settings.ExportObj;
 			ImportRoads = _settings.ImportRoads;
 			ImportVegetation = _settings.ImportVegetation;
+			OsmLayerSet initialLayers = new OsmLayerSet(_settings.LayersMask);
+			if (!_settings.ImportRoads)
+				initialLayers = initialLayers.With(OsmLayer.Roads, false);
+			if (!_settings.ImportVegetation)
+				initialLayers = initialLayers.With(OsmLayer.Trees, false).With(OsmLayer.Vegetation, false).With(OsmLayer.Grass, false);
+			foreach (OsmLayer layer in OsmLayers.AllInOrder)
+				LayerToggles.Add(new LayerToggleItem(layer, OsmLayers.DisplayName(layer), initialLayers.Contains(layer), OnLayerToggleChanged));
+			ImportRoads = initialLayers.Contains(OsmLayer.Roads);
+			ImportVegetation = initialLayers.Contains(OsmLayer.Trees) || initialLayers.Contains(OsmLayer.Vegetation) || initialLayers.Contains(OsmLayer.Grass);
+			_layersReady = true;
 			ScaleText = _settings.ScaleText ?? "1";
 			RotationText = _settings.RotationText ?? "0";
 			Wad = _settings.Wad ?? string.Empty;
@@ -339,8 +352,109 @@ public partial class MainWindowViewModel : ObservableObject
 	}
 
 	partial void OnExportObjChanged(bool value) => OnFormatChanged();
-	partial void OnImportRoadsChanged(bool value) => OnSettingChanged();
-	partial void OnImportVegetationChanged(bool value) => OnSettingChanged();
+	partial void OnImportRoadsChanged(bool value)
+	{
+		if (!_syncingLayers && _layersReady)
+		{
+			_syncingLayers = true;
+			try
+			{
+				if (LayerItem(OsmLayer.Roads) is LayerToggleItem roads)
+					roads.IsChecked = value;
+			}
+			finally
+			{
+				_syncingLayers = false;
+			}
+		}
+		OnSettingChanged();
+	}
+
+	partial void OnImportVegetationChanged(bool value)
+	{
+		if (!_syncingLayers && _layersReady)
+		{
+			_syncingLayers = true;
+			try
+			{
+				foreach (OsmLayer layer in new[] { OsmLayer.Trees, OsmLayer.Vegetation, OsmLayer.Grass })
+				{
+					if (LayerItem(layer) is LayerToggleItem item)
+						item.IsChecked = value;
+				}
+			}
+			finally
+			{
+				_syncingLayers = false;
+			}
+		}
+		OnSettingChanged();
+	}
+
+	private LayerToggleItem? LayerItem(OsmLayer layer) => LayerToggles.FirstOrDefault(item => item.Layer == layer);
+
+	/// <summary>Current layer selection folded from the toggle items (buildings are always imported).</summary>
+	public OsmLayerSet CurrentLayers()
+	{
+		OsmLayerSet set = OsmLayerSet.None;
+		foreach (LayerToggleItem item in LayerToggles)
+			set = set.With(item.Layer, item.IsChecked);
+		return set;
+	}
+
+	private void OnLayerToggleChanged(LayerToggleItem item)
+	{
+		if (!_layersReady || _syncingLayers)
+			return;
+
+		_syncingLayers = true;
+		try
+		{
+			ImportRoads = LayerItem(OsmLayer.Roads)?.IsChecked ?? ImportRoads;
+			ImportVegetation = (LayerItem(OsmLayer.Trees)?.IsChecked ?? false)
+				|| (LayerItem(OsmLayer.Vegetation)?.IsChecked ?? false)
+				|| (LayerItem(OsmLayer.Grass)?.IsChecked ?? false);
+		}
+		finally
+		{
+			_syncingLayers = false;
+		}
+
+		SaveSettings();
+		if (!_suppressSettings)
+			ScheduleAnalysis();
+		NotifyState();
+	}
+
+	[RelayCommand]
+	private void SelectAllLayers() => SetAllLayers(true);
+
+	[RelayCommand]
+	private void SelectNoLayers() => SetAllLayers(false);
+
+	private void SetAllLayers(bool enabled)
+	{
+		if (!_layersReady)
+			return;
+
+		_syncingLayers = true;
+		try
+		{
+			foreach (LayerToggleItem item in LayerToggles)
+				item.IsChecked = enabled;
+			ImportRoads = enabled;
+			ImportVegetation = enabled;
+		}
+		finally
+		{
+			_syncingLayers = false;
+		}
+
+		SaveSettings();
+		if (!_suppressSettings)
+			ScheduleAnalysis();
+		NotifyState();
+	}
 
 	private void OnFormatChanged()
 	{
@@ -536,6 +650,7 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.ExportObj = ExportObj;
 		_settings.ImportRoads = ImportRoads;
 		_settings.ImportVegetation = ImportVegetation;
+		_settings.LayersMask = CurrentLayers().Mask;
 		_settings.ScaleText = ScaleText ?? string.Empty;
 		_settings.RotationText = RotationText ?? string.Empty;
 		_settings.Wad = NormalizeOptional(Wad);
@@ -808,6 +923,7 @@ public partial class MainWindowViewModel : ObservableObject
 			Target = SelectedProfile.Target,
 			ImportRoads = ImportRoads,
 			ImportVegetation = ImportVegetation,
+			Layers = CurrentLayers(),
 			Wad = objOnly ? null : NormalizeOptional(Wad),
 			Materials = new MaterialOverrides
 			{

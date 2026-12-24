@@ -79,6 +79,12 @@ public sealed class MaterialOverrides
 	public string? Ceiling { get; set; }
 	public string? Ground { get; set; }
 	public string? Sky { get; set; }
+	public string? Water { get; set; }
+	public string? Grass { get; set; }
+	public string? RailBed { get; set; }
+	public string? RailSteel { get; set; }
+	public string? Fence { get; set; }
+	public string? Route { get; set; }
 }
 
 public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, string Ground, string Sky)
@@ -89,12 +95,34 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 	public const string DefaultHlCeiling = "C1A0_LABFLRB";
 	public const string DefaultHlGround = "C1A0_LABFLR";
 	public const string DefaultHlSky = "SKY";
+	public const string DefaultHlWater = "+0WATER";
+	public const string DefaultHlGrass = "C1A0_GRASS";
 
 	public const string DefaultVmfWall = "building_template/building_template007c";
 	public const string DefaultVmfRoof = "building_template/roof_template001a";
 	public const string DefaultVmfCeiling = "concrete/concretefloor001a";
 	public const string DefaultVmfGround = "concrete/concretefloor005a";
 	public const string DefaultVmfSky = "tools/toolsskybox";
+	public const string DefaultVmfWater = "water/water_grey01";
+	public const string DefaultVmfGrass = "nature/grassfloor001a";
+
+	/// <summary>Water surface texture/material (water bodies layer).</summary>
+	public string Water { get; init; } = DefaultHlWater;
+
+	/// <summary>Grass/meadow texture/material (grass layer and grass vegetation).</summary>
+	public string Grass { get; init; } = DefaultHlGrass;
+
+	/// <summary>Railway track-bed texture/material; defaults to the ground material.</summary>
+	public string RailBed { get; init; } = DefaultHlGround;
+
+	/// <summary>Rail steel texture/material; defaults to the wall material.</summary>
+	public string RailSteel { get; init; } = DefaultHlWall;
+
+	/// <summary>Fence/wall barrier texture/material; defaults to the wall material.</summary>
+	public string Fence { get; init; } = DefaultHlWall;
+
+	/// <summary>Route ribbon texture/material; defaults to the roof material.</summary>
+	public string Route { get; init; } = DefaultHlRoof;
 
 	public static MaterialPalette ForGoldSrc(MaterialOverrides? overrides)
 	{
@@ -103,7 +131,15 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 			overrides?.Roof ?? DefaultHlRoof,
 			overrides?.Ceiling ?? DefaultHlCeiling,
 			overrides?.Ground ?? DefaultHlGround,
-			overrides?.Sky ?? DefaultHlSky);
+			overrides?.Sky ?? DefaultHlSky)
+		{
+			Water = overrides?.Water ?? DefaultHlWater,
+			Grass = overrides?.Grass ?? DefaultHlGrass,
+			RailBed = overrides?.RailBed ?? DefaultHlGround,
+			RailSteel = overrides?.RailSteel ?? DefaultHlWall,
+			Fence = overrides?.Fence ?? DefaultHlWall,
+			Route = overrides?.Route ?? DefaultHlRoof
+		};
 		foreach (string name in palette.All())
 			ValidateGoldSrcName(name);
 		return palette;
@@ -116,7 +152,15 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 			overrides?.Roof ?? DefaultVmfRoof,
 			overrides?.Ceiling ?? DefaultVmfCeiling,
 			overrides?.Ground ?? DefaultVmfGround,
-			overrides?.Sky ?? DefaultVmfSky);
+			overrides?.Sky ?? DefaultVmfSky)
+		{
+			Water = overrides?.Water ?? DefaultVmfWater,
+			Grass = overrides?.Grass ?? DefaultVmfGrass,
+			RailBed = overrides?.RailBed ?? DefaultVmfGround,
+			RailSteel = overrides?.RailSteel ?? DefaultVmfWall,
+			Fence = overrides?.Fence ?? DefaultVmfWall,
+			Route = overrides?.Route ?? DefaultVmfRoof
+		};
 		foreach (string name in palette.All())
 			ValidateMaterialName(name);
 		return palette;
@@ -135,7 +179,30 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 		yield return Ceiling;
 		yield return Ground;
 		yield return Sky;
+		yield return Water;
+		yield return Grass;
+		yield return RailBed;
+		yield return RailSteel;
+		yield return Fence;
+		yield return Route;
 	}
+
+	/// <summary>Returns a copy with one material replaced; used by tests and the GUI material pickers.</summary>
+	public MaterialPalette With(string kind, string material) => kind switch
+	{
+		nameof(Wall) => this with { Wall = material },
+		nameof(Roof) => this with { Roof = material },
+		nameof(Ceiling) => this with { Ceiling = material },
+		nameof(Ground) => this with { Ground = material },
+		nameof(Sky) => this with { Sky = material },
+		nameof(Water) => this with { Water = material },
+		nameof(Grass) => this with { Grass = material },
+		nameof(RailBed) => this with { RailBed = material },
+		nameof(RailSteel) => this with { RailSteel = material },
+		nameof(Fence) => this with { Fence = material },
+		nameof(Route) => this with { Route = material },
+		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown material kind")
+	};
 
 	public static void ValidateMaterialName(string name)
 	{
@@ -170,6 +237,8 @@ public sealed class MapOptions
 	public bool ImportRoads { get; set; } = true;
 	/// <summary>Whether trees and vegetation areas are imported and exported.</summary>
 	public bool ImportVegetation { get; set; } = true;
+	/// <summary>Enabled import layers. Buildings are always imported and are not part of this set.</summary>
+	public OsmLayerSet Layers { get; set; } = OsmLayerSet.All;
 	/// <summary>Optional campaign transitions written by the GoldSrc MAP exporter.</summary>
 	public IReadOnlyList<CampaignGate>? CampaignGates { get; set; }
 
@@ -203,6 +272,7 @@ public sealed class MapOptions
 			Wad = Wad,
 			ImportRoads = ImportRoads,
 			ImportVegetation = ImportVegetation,
+			Layers = Layers,
 			CampaignGates = CampaignGates,
 			Materials = new MaterialOverrides
 			{
@@ -210,7 +280,13 @@ public sealed class MapOptions
 				Roof = Materials.Roof,
 				Ceiling = Materials.Ceiling,
 				Ground = Materials.Ground,
-				Sky = Materials.Sky
+				Sky = Materials.Sky,
+				Water = Materials.Water,
+				Grass = Materials.Grass,
+				RailBed = Materials.RailBed,
+				RailSteel = Materials.RailSteel,
+				Fence = Materials.Fence,
+				Route = Materials.Route
 			}
 		};
 	}

@@ -43,7 +43,7 @@ public static class TilePlanner
 			throw new ArgumentException("The tiling region is not a valid geographic box.", nameof(options));
 
 		var projection = new MapProjection(region.CenterLat, region.CenterLon, options.RotationDegrees);
-		MapLayout layout = MapLayout.Build(map, projection, region, options.ImportRoads, options.ImportVegetation);
+		MapLayout layout = MapLayout.Build(map, projection, region, options.ImportRoads, options.ImportVegetation, options.Layers);
 
 		var costs = new List<BuildingCost>(layout.Buildings.Count);
 		foreach (PlacedBuilding building in layout.Buildings)

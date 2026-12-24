@@ -102,6 +102,7 @@ public static class MapExporter
 		// Roads and vegetation are world geometry and must be emitted inside worldspawn.
 		ExportRoads(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
 		ExportVegetation(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
+		ExportLayerFeatures(sw, layout, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
 		sw.Write("}\n"); // end world
 
@@ -523,6 +524,242 @@ public static class MapExporter
 			Vec3 v3 = ExportHelpers.ToMapCoordinates(topPolygon.At(i + 1), topHeight, unitsPerMeter);
 			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 			WriteFace(sw, v1, v2, v3, sideMaterial, uaxis, new Vec3(0, 0, -1));
+		}
+	}
+
+	/// <summary>Writes a convex footprint as a prism brush (partitioning non-convex footprints).</summary>
+	private static int WritePrismFootprint(
+		StreamWriter sw,
+		Polygon footprint,
+		double bottomHeight,
+		double topHeight,
+		string topMaterial,
+		string sideMaterial,
+		string bottomMaterial,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		Polygon normalized = footprint.EnsureCcw();
+		IReadOnlyList<Polygon> parts = normalized.IsConvex() ? [normalized] : ConvexPartitioner.Partition(normalized);
+		int written = 0;
+		foreach (Polygon part in parts)
+		{
+			sw.Write("\n{\n");
+			brushCount++;
+			planeDefinitions += part.Count + 2;
+			WriteConvexPrismFaces(sw, part, topHeight, bottomHeight, topMaterial, sideMaterial, bottomMaterial, unitsPerMeter);
+			sw.Write("}\n");
+			written++;
+		}
+		return written;
+	}
+
+	/// <summary>Four corners of a ribbon segment, optionally offset laterally from the centreline.</summary>
+	private static Polygon RibbonCorners(Vec3 a, Vec3 b, double halfWidth, double lateralOffset)
+	{
+		Vec3 dir = new Vec3(b.X - a.X, 0, b.Z - a.Z);
+		double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+		if (len < 1e-6)
+			return new Polygon(new[] { a, a, b, b });
+		dir = new Vec3(dir.X / len, 0, dir.Z / len);
+		Vec3 perp = new Vec3(-dir.Z, 0, dir.X);
+		Vec3 Offset(Vec3 p, double amount) => new(p.X + perp.X * amount, 0, p.Z + perp.Z * amount);
+		return new Polygon(new[]
+		{
+			Offset(a, lateralOffset + halfWidth),
+			Offset(a, lateralOffset - halfWidth),
+			Offset(b, lateralOffset - halfWidth),
+			Offset(b, lateralOffset + halfWidth)
+		}).EnsureCcw();
+	}
+
+	/// <summary>Writes a ribbon along a centreline as a sequence of prism brushes.</summary>
+	private static void WriteRibbon(
+		StreamWriter sw,
+		Vec3[] centerline,
+		double width,
+		double lateralOffset,
+		double bottomHeight,
+		double topHeight,
+		string topMaterial,
+		string sideMaterial,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		if (centerline.Length < 2 || width <= 0)
+			return;
+		double halfWidth = width * 0.5;
+		for (int i = 0; i < centerline.Length - 1; i++)
+		{
+			Polygon corners = RibbonCorners(centerline[i], centerline[i + 1], halfWidth, lateralOffset);
+			sw.Write("\n{\n");
+			brushCount++;
+			planeDefinitions += corners.Count + 2;
+			WriteConvexPrismFaces(sw, corners, topHeight, bottomHeight, topMaterial, sideMaterial, sideMaterial, unitsPerMeter);
+			sw.Write("}\n");
+		}
+	}
+
+	/// <summary>Writes an axis-aligned box brush centred on a local-metre position.</summary>
+	private static void WriteLocalBox(
+		StreamWriter sw,
+		Vec3 center,
+		double bottomMeters,
+		double sizeXMeters,
+		double sizeZMeters,
+		double heightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		Vec3 mapCenter = ExportHelpers.ToMapCoordinates(center, 0, unitsPerMeter);
+		double hx = sizeXMeters * unitsPerMeter * 0.5;
+		double hy = sizeZMeters * unitsPerMeter * 0.5;
+		var bbmin = new Vec3(mapCenter.X - hx, mapCenter.Y - hy, bottomMeters * unitsPerMeter);
+		var bbmax = new Vec3(mapCenter.X + hx, mapCenter.Y + hy, (bottomMeters + heightMeters) * unitsPerMeter);
+		WriteBoxSolid(sw, bbmin, bbmax, material);
+		brushCount++;
+		planeDefinitions += 6;
+	}
+
+	/// <summary>Exports the newer import layers as world brushes inside worldspawn.</summary>
+	private static void ExportLayerFeatures(
+		StreamWriter sw,
+		MapLayout layout,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		// Water bodies: polygons and linear ribbons slightly below road level.
+		foreach (PlacedWaterBody water in layout.WaterBodies)
+		{
+			if (water.Footprint is not null)
+				WritePrismFootprint(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Ground, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			if (water.Centerline is not null)
+				WriteRibbon(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		}
+
+		// Landuse ground patches.
+		foreach (PlacedLanduse area in layout.Landuse)
+			WritePrismFootprint(sw, area.Footprint, -0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
+
+		// Railways: track bed plus two steel rails.
+		foreach (PlacedRailway railway in layout.Railways)
+		{
+			double halfGauge = railway.GaugeMeters * 0.5;
+			WriteRibbon(sw, railway.Centerline, railway.GaugeMeters + 1.6, 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		}
+
+		// Barriers as low walls.
+		foreach (PlacedBarrier barrier in layout.Barriers)
+			WriteRibbon(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions);
+
+		// Power lines as suspended ribbons.
+		foreach (PlacedPowerLine line in layout.PowerLines)
+			WriteRibbon(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+
+		// Boundaries as low marker walls.
+		foreach (PlacedBoundary boundary in layout.Boundaries)
+			WriteRibbon(sw, boundary.Centerline, 0.4, 0, 0, 0.5, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions);
+
+		// Routes as coloured ribbons above the roads they follow.
+		foreach (PlacedRoute route in layout.Routes)
+			foreach (Vec3[] segment in route.Segments)
+				WriteRibbon(sw, segment, 1.2, 0, 0.12, 0.2, palette.Route, palette.Route, unitsPerMeter, ref brushCount, ref planeDefinitions);
+
+		// Indoor passages: floor slab plus two side walls.
+		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
+		{
+			WriteRibbon(sw, passage.Centerline, passage.WidthMeters, 0, -0.05, 0.06, palette.Ceiling, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			double half = passage.WidthMeters * 0.5;
+			WriteRibbon(sw, passage.Centerline, 0.24, half, 0, 2.8, palette.Wall, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, passage.Centerline, 0.24, -half, 0, 2.8, palette.Wall, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		}
+
+		// Indoor areas as floor patches at their level.
+		foreach (PlacedIndoorArea area in layout.IndoorAreas)
+			WritePrismFootprint(sw, area.Footprint, area.LevelMeters - 0.1, area.LevelMeters + 0.06, palette.Ceiling, palette.Wall, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+
+		// Point features as small prop brushes.
+		foreach (PlacedPoint point in layout.Points)
+			ExportPointProp(sw, point.Source, point.Position, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+
+		foreach (PlacedRestriction restriction in layout.Restrictions)
+			ExportSignPost(sw, restriction.Position, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+	}
+
+	private static void ExportSignPost(
+		StreamWriter sw,
+		Vec3 position,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		WriteLocalBox(sw, position, 0, 0.12, 0.12, 2.4, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		WriteLocalBox(sw, position, 1.9, 0.75, 0.08, 0.75, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+	}
+
+	private static void ExportPointProp(
+		StreamWriter sw,
+		OsmPointFeature point,
+		Vec3 pos,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		switch (point.Kind)
+		{
+			case OsmPointKind.TrafficSignals:
+				WriteLocalBox(sw, pos, 0, 0.18, 0.18, 4.2, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 3.3, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
+			case OsmPointKind.Crossing:
+				for (int i = -2; i <= 2; i++)
+				{
+					var stripe = new Vec3(pos.X + i * 0.9, 0, pos.Z);
+					WriteLocalBox(sw, stripe, 0.12, 0.5, 3.2, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				}
+				break;
+			case OsmPointKind.GiveWay:
+			case OsmPointKind.StopSign:
+			case OsmPointKind.RestrictionSign:
+				ExportSignPost(sw, pos, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
+			case OsmPointKind.BusStop:
+			case OsmPointKind.TramStop:
+				WriteLocalBox(sw, pos, 0, 4.0, 1.4, 0.18, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 2.5, 4.4, 1.8, 0.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, new Vec3(pos.X - 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, new Vec3(pos.X + 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
+			case OsmPointKind.RailwayCrossing:
+				WriteLocalBox(sw, pos, 0, 0.15, 0.15, 3.4, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 2.9, 1.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
+			case OsmPointKind.RailwaySwitch:
+				WriteLocalBox(sw, pos, 0, 0.6, 0.6, 0.8, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
+			case OsmPointKind.Gate:
+				WriteLocalBox(sw, pos, 0, 0.3, 0.3, 2.2, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
+			case OsmPointKind.Pole:
+				WriteLocalBox(sw, pos, 0, 0.25, 0.25, 7, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 6.4, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
+			case OsmPointKind.Entrance:
+				WriteLocalBox(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
+			default:
+				WriteLocalBox(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				break;
 		}
 	}
 

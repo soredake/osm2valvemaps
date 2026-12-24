@@ -241,7 +241,7 @@ public sealed class ConversionService : IConversionService
 		ct.ThrowIfCancellationRequested();
 		GeoBounds origin = options.Bounds ?? map.Map.Bounds;
 		var projection = new MapProjection(origin.CenterLat, origin.CenterLon, options.RotationDegrees);
-		MapLayout layout = MapLayout.Build(map.Map, projection, options.Bounds, options.ImportRoads, options.ImportVegetation);
+		MapLayout layout = MapLayout.Build(map.Map, projection, options.Bounds, options.ImportRoads, options.ImportVegetation, options.Layers);
 		lock (map.LayoutLock)
 		{
 			map.Layouts[key] = layout;

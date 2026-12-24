@@ -44,6 +44,18 @@ public sealed class OsmBuilding
 	public double MinHeight { get; }
 	public double Levels { get; }
 	public bool IsPart { get; }
+
+	/// <summary>Value of the building=* tag (e.g. "apartments"), when present.</summary>
+	public string? BuildingKind { get; init; }
+
+	/// <summary>Value of the name=* tag, when present.</summary>
+	public string? Name { get; init; }
+
+	/// <summary>Value of the addr:street=* tag, when present.</summary>
+	public string? AddressStreet { get; init; }
+
+	/// <summary>Value of the addr:housenumber=* tag, when present.</summary>
+	public string? HouseNumber { get; init; }
 }
 
 /// <summary>A road or highway centreline in WGS84 coordinates.</summary>
@@ -102,6 +114,9 @@ public sealed class OsmRoad
 
 	/// <summary>Value of the lanes=* tag if present.</summary>
 	public int? Lanes { get; }
+
+	/// <summary>Raw tunnel=* value (e.g. "building_passage"), when present.</summary>
+	public string? TunnelValue { get; init; }
 }
 
 /// <summary>Vegetation feature (tree point or forest/grass polygon) in WGS84 coordinates.</summary>
@@ -151,6 +166,382 @@ public enum VegetationType
 	Heath
 }
 
+/// <summary>
+/// Import layers understood by the converter. Buildings are always imported and are
+/// intentionally not a switchable layer. The order matches the layer list shown in the
+/// GUI and documentation.
+/// </summary>
+public enum OsmLayer
+{
+	Roads,
+	WaterBodies,
+	Landuse,
+	Trees,
+	Vegetation,
+	Amenities,
+	PowerLines,
+	Boundaries,
+	Addresses,
+	IndoorMapping,
+	Relations,
+	Nodes,
+	Grass
+}
+
+/// <summary>Display and machine names for <see cref="OsmLayer"/> values, plus tolerant name parsing.</summary>
+public static class OsmLayers
+{
+	public static IReadOnlyList<OsmLayer> AllInOrder { get; } = Enum.GetValues<OsmLayer>();
+
+	public static string DisplayName(OsmLayer layer) => layer switch
+	{
+		OsmLayer.Roads => "roads",
+		OsmLayer.WaterBodies => "water bodies",
+		OsmLayer.Landuse => "landuse",
+		OsmLayer.Trees => "trees",
+		OsmLayer.Vegetation => "vegetation",
+		OsmLayer.Amenities => "amenities",
+		OsmLayer.PowerLines => "power lines",
+		OsmLayer.Boundaries => "boundaries",
+		OsmLayer.Addresses => "addresses",
+		OsmLayer.IndoorMapping => "indoor mapping",
+		OsmLayer.Relations => "relations",
+		OsmLayer.Nodes => "nodes",
+		OsmLayer.Grass => "grass",
+		_ => layer.ToString()
+	};
+
+	public static string MachineName(OsmLayer layer) => DisplayName(layer).Replace(' ', '-');
+
+	/// <summary>Parses a layer name ignoring case, spaces, underscores and hyphens (e.g. "water bodies", "water_bodies").</summary>
+	public static bool TryParse(string? text, out OsmLayer layer)
+	{
+		layer = default;
+		if (string.IsNullOrWhiteSpace(text))
+			return false;
+
+		string normalized = text.Trim().ToLowerInvariant().Replace(" ", string.Empty).Replace("_", string.Empty).Replace("-", string.Empty);
+		foreach (OsmLayer candidate in AllInOrder)
+		{
+			string candidateName = DisplayName(candidate).Replace(" ", string.Empty);
+			if (normalized == candidateName)
+			{
+				layer = candidate;
+				return true;
+			}
+		}
+
+		// Short aliases accepted on the command line.
+		(layer, bool ok) = normalized switch
+		{
+			"road" or "highway" or "highways" => (OsmLayer.Roads, true),
+			"water" or "waterbody" or "waterbodies" => (OsmLayer.WaterBodies, true),
+			"tree" => (OsmLayer.Trees, true),
+			"amenity" or "amenities" => (OsmLayer.Amenities, true),
+			"powerline" or "powerlines" or "electricity" => (OsmLayer.PowerLines, true),
+			"boundary" or "boundaries" or "barriers" => (OsmLayer.Boundaries, true),
+			"address" or "addresses" => (OsmLayer.Addresses, true),
+			"indoor" => (OsmLayer.IndoorMapping, true),
+			"relation" => (OsmLayer.Relations, true),
+			"node" => (OsmLayer.Nodes, true),
+			_ => (default, false)
+		};
+		return ok;
+	}
+
+	/// <summary>
+	/// Parses a layer selection such as "all", "none", "roads,water bodies,trees",
+	/// "+roads,-nodes" or "-grass". Bare and '+'-prefixed names enable a layer,
+	/// '-'-prefixed names disable it; when the first token disables, the selection
+	/// starts from <see cref="OsmLayerSet.All"/>, otherwise from <see cref="OsmLayerSet.None"/>.
+	/// Separators are commas, semicolons and '+' between tokens.
+	/// </summary>
+	public static bool TryParseSet(string? text, out OsmLayerSet set)
+	{
+		set = OsmLayerSet.None;
+		if (string.IsNullOrWhiteSpace(text))
+			return false;
+
+		string trimmed = text.Trim();
+		if (string.Equals(trimmed, "all", StringComparison.OrdinalIgnoreCase))
+		{
+			set = OsmLayerSet.All;
+			return true;
+		}
+		if (string.Equals(trimmed, "none", StringComparison.OrdinalIgnoreCase) || trimmed == "0")
+		{
+			set = OsmLayerSet.None;
+			return true;
+		}
+
+		string[] tokens = trimmed.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		if (tokens.Length == 0)
+			return false;
+
+		bool startsWithDisable = tokens[0].TrimStart().StartsWith('-');
+		OsmLayerSet current = startsWithDisable ? OsmLayerSet.All : OsmLayerSet.None;
+		foreach (string rawToken in tokens)
+		{
+			// A token may itself carry '+' enable prefixes for following names ("+roads+trees").
+			string[] subTokens = rawToken.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+			foreach (string subToken in subTokens)
+			{
+				string token = subToken.Trim();
+				bool disable = token.StartsWith('-');
+				if (disable)
+					token = token[1..].Trim();
+				if (!TryParse(token, out OsmLayer layer))
+					return false;
+				current = current.With(layer, !disable);
+			}
+		}
+
+		set = current;
+		return true;
+	}
+}
+
+/// <summary>Bit mask of enabled <see cref="OsmLayer"/> values. <see cref="All"/> enables every layer.</summary>
+public readonly record struct OsmLayerSet(int Mask)
+{
+	public const int AllMask = (1 << 13) - 1;
+
+	public OsmLayerSet()
+		: this(AllMask)
+	{
+	}
+
+	public static OsmLayerSet All => new(AllMask);
+	public static OsmLayerSet None => new(0);
+
+	public bool Contains(OsmLayer layer) => (Mask & (1 << (int)layer)) != 0;
+
+	public OsmLayerSet With(OsmLayer layer, bool enabled) =>
+		enabled ? new OsmLayerSet(Mask | (1 << (int)layer)) : new OsmLayerSet(Mask & ~(1 << (int)layer));
+}
+
+/// <summary>Classified point features exported as small props (signs, stops, gates, crossings).</summary>
+public enum OsmPointKind
+{
+	TrafficSignals,
+	Crossing,
+	GiveWay,
+	StopSign,
+	BusStop,
+	TramStop,
+	RailwayCrossing,
+	RailwaySwitch,
+	Gate,
+	Pole,
+	Entrance,
+	AmenityMarker,
+	RestrictionSign
+}
+
+/// <summary>A tagged OSM node classified for prop export.</summary>
+public sealed class OsmPointFeature
+{
+	public OsmPointFeature(long id, long nodeId, OsmPointKind kind, OsmLayer layer, string? name, string? direction)
+	{
+		Id = id;
+		NodeId = nodeId;
+		Kind = kind;
+		Layer = layer;
+		Name = name;
+		Direction = direction;
+	}
+
+	public long Id { get; }
+	public long NodeId { get; }
+	public OsmPointKind Kind { get; }
+	public OsmLayer Layer { get; }
+	public string? Name { get; }
+	public string? Direction { get; }
+}
+
+/// <summary>A water polygon (natural=water, waterway=*bank) or linear waterway (river, stream, canal).</summary>
+public sealed class OsmWaterBody
+{
+	public OsmWaterBody(long id, long[] nodeIds, string waterType, string? name, bool isLinear, double widthMeters)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		WaterType = waterType;
+		Name = name;
+		IsLinear = isLinear;
+		WidthMeters = widthMeters;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public string WaterType { get; }
+	public string? Name { get; }
+	public bool IsLinear { get; }
+	/// <summary>Surface width for linear waterways; ignored for polygons.</summary>
+	public double WidthMeters { get; }
+}
+
+/// <summary>A landuse or leisure polygon rendered as a ground patch.</summary>
+public sealed class OsmLandusePolygon
+{
+	public OsmLandusePolygon(long id, long[] nodeIds, string landuse, string? name)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		Landuse = landuse;
+		Name = name;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public string Landuse { get; }
+	public string? Name { get; }
+}
+
+/// <summary>A railway/tram centreline rendered as a track bed with two steel rails.</summary>
+public sealed class OsmRailway
+{
+	public OsmRailway(long id, long[] nodeIds, string railwayType, string? name, double? gaugeMeters, bool electrified)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		RailwayType = railwayType;
+		Name = name;
+		GaugeMeters = gaugeMeters;
+		Electrified = electrified;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public string RailwayType { get; }
+	public string? Name { get; }
+	public double? GaugeMeters { get; }
+	public bool Electrified { get; }
+}
+
+/// <summary>A linear barrier (wall, fence, hedge) rendered as a low solid wall.</summary>
+public sealed class OsmBarrier
+{
+	public OsmBarrier(long id, long[] nodeIds, string barrierType, double? heightMeters)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		BarrierType = barrierType;
+		HeightMeters = heightMeters;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public string BarrierType { get; }
+	public double? HeightMeters { get; }
+}
+
+/// <summary>An overhead power line rendered as a suspended ribbon.</summary>
+public sealed class OsmPowerLine
+{
+	public OsmPowerLine(long id, long[] nodeIds, string powerType, double? voltage, double heightMeters)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		PowerType = powerType;
+		Voltage = voltage;
+		HeightMeters = heightMeters;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public string PowerType { get; }
+	public double? Voltage { get; }
+	/// <summary>Suspension height above ground in metres (trolley wire ≈ 5.5 m, distribution line ≈ 8 m).</summary>
+	public double HeightMeters { get; }
+}
+
+/// <summary>A boundary way rendered as a low marker wall.</summary>
+public sealed class OsmBoundary
+{
+	public OsmBoundary(long id, long[] nodeIds, string boundaryType, string? name, int? adminLevel)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		BoundaryType = boundaryType;
+		Name = name;
+		AdminLevel = adminLevel;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public string BoundaryType { get; }
+	public string? Name { get; }
+	public int? AdminLevel { get; }
+}
+
+/// <summary>A public-transport route relation rendered as a coloured ribbon over its member ways.</summary>
+public sealed class OsmRoute
+{
+	public OsmRoute(long id, string? routeRef, string? name, string routeType, long[] memberWayIds)
+	{
+		Id = id;
+		Ref = routeRef;
+		Name = name;
+		RouteType = routeType;
+		MemberWayIds = memberWayIds;
+	}
+
+	public long Id { get; }
+	public string? Ref { get; }
+	public string? Name { get; }
+	public string RouteType { get; }
+	public long[] MemberWayIds { get; }
+}
+
+/// <summary>A turn-restriction relation rendered as a sign marker at the via node.</summary>
+public sealed class OsmRestriction
+{
+	public OsmRestriction(long id, long viaNodeId, string restriction)
+	{
+		Id = id;
+		ViaNodeId = viaNodeId;
+		Restriction = restriction;
+	}
+
+	public long Id { get; }
+	public long ViaNodeId { get; }
+	public string Restriction { get; }
+}
+
+/// <summary>An indoor passage (tunnel=building_passage) rendered as a floored corridor with side walls.</summary>
+public sealed class OsmIndoorPassage
+{
+	public OsmIndoorPassage(long id, long[] nodeIds, double? widthMeters)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		WidthMeters = widthMeters;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public double? WidthMeters { get; }
+}
+
+/// <summary>An indoor area polygon (indoor=*) rendered as a floor patch at its level height.</summary>
+public sealed class OsmIndoorArea
+{
+	public OsmIndoorArea(long id, long[] nodeIds, string indoorType, double levelMeters)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		IndoorType = indoorType;
+		LevelMeters = levelMeters;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public string IndoorType { get; }
+	/// <summary>Floor height in metres derived from level=* (3 m per level).</summary>
+	public double LevelMeters { get; }
+}
+
 public sealed class OsmMap
 {
 	public OsmMap(
@@ -164,7 +555,19 @@ public sealed class OsmMap
 		IReadOnlyList<string> warnings,
 		int skippedBuildings,
 		int skippedRoads,
-		int skippedVegetation)
+		int skippedVegetation,
+		IReadOnlyList<OsmWaterBody>? waterBodies = null,
+		IReadOnlyList<OsmLandusePolygon>? landusePolygons = null,
+		IReadOnlyList<OsmRailway>? railways = null,
+		IReadOnlyList<OsmBarrier>? barriers = null,
+		IReadOnlyList<OsmPointFeature>? pointFeatures = null,
+		IReadOnlyList<OsmPowerLine>? powerLines = null,
+		IReadOnlyList<OsmBoundary>? boundaries = null,
+		IReadOnlyList<OsmRoute>? routes = null,
+		IReadOnlyList<OsmRestriction>? restrictions = null,
+		IReadOnlyList<OsmIndoorPassage>? indoorPassages = null,
+		IReadOnlyList<OsmIndoorArea>? indoorAreas = null,
+		IReadOnlyList<string>? relationWarnings = null)
 	{
 		Version = version;
 		Bounds = bounds;
@@ -177,6 +580,18 @@ public sealed class OsmMap
 		SkippedBuildings = skippedBuildings;
 		SkippedRoads = skippedRoads;
 		SkippedVegetation = skippedVegetation;
+		WaterBodies = waterBodies ?? Array.Empty<OsmWaterBody>();
+		LandusePolygons = landusePolygons ?? Array.Empty<OsmLandusePolygon>();
+		Railways = railways ?? Array.Empty<OsmRailway>();
+		Barriers = barriers ?? Array.Empty<OsmBarrier>();
+		PointFeatures = pointFeatures ?? Array.Empty<OsmPointFeature>();
+		PowerLines = powerLines ?? Array.Empty<OsmPowerLine>();
+		Boundaries = boundaries ?? Array.Empty<OsmBoundary>();
+		Routes = routes ?? Array.Empty<OsmRoute>();
+		Restrictions = restrictions ?? Array.Empty<OsmRestriction>();
+		IndoorPassages = indoorPassages ?? Array.Empty<OsmIndoorPassage>();
+		IndoorAreas = indoorAreas ?? Array.Empty<OsmIndoorArea>();
+		RelationWarnings = relationWarnings ?? Array.Empty<string>();
 	}
 
 	public string Version { get; }
@@ -190,6 +605,20 @@ public sealed class OsmMap
 	public int SkippedBuildings { get; }
 	public int SkippedRoads { get; }
 	public int SkippedVegetation { get; }
+	public IReadOnlyList<OsmWaterBody> WaterBodies { get; }
+	public IReadOnlyList<OsmLandusePolygon> LandusePolygons { get; }
+	public IReadOnlyList<OsmRailway> Railways { get; }
+	public IReadOnlyList<OsmBarrier> Barriers { get; }
+	public IReadOnlyList<OsmPointFeature> PointFeatures { get; }
+	public IReadOnlyList<OsmPowerLine> PowerLines { get; }
+	public IReadOnlyList<OsmBoundary> Boundaries { get; }
+	public IReadOnlyList<OsmRoute> Routes { get; }
+	public IReadOnlyList<OsmRestriction> Restrictions { get; }
+	public IReadOnlyList<OsmIndoorPassage> IndoorPassages { get; }
+	public IReadOnlyList<OsmIndoorArea> IndoorAreas { get; }
+
+	/// <summary>Relations that were recognised but not fully rendered (e.g. multipolygon holes, boundary relations).</summary>
+	public IReadOnlyList<string> RelationWarnings { get; }
 }
 
 /// <summary>Raised when the input is not valid OSM XML or has no usable coordinates.</summary>

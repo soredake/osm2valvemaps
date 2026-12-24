@@ -22,6 +22,8 @@ public sealed class AppSettings
 	public bool ExportObj { get; set; }
 	public bool ImportRoads { get; set; } = true;
 	public bool ImportVegetation { get; set; } = true;
+	/// <summary>Enabled import layers mask (<see cref="OsmLayerSet.AllMask"/> = all layers on).</summary>
+	public int LayersMask { get; set; } = OsmLayerSet.AllMask;
 	public string ScaleText { get; set; } = "1";
 	public string RotationText { get; set; } = "0";
 	public string? Wad { get; set; }

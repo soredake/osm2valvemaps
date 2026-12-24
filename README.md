@@ -35,6 +35,7 @@ CI builds and smoke-tests pushes and pull requests. Publishing is a separate man
 Run `osm2valvemaps-gui` (or `osm2valvemaps-gui.exe` on Windows) from the release archive. The GUI opens an `.osm` file, shows a read-only 2D preview of the projected buildings and generated shell, validates the selected profile and textures, reports warnings, and exports the formats supported by the selected target.
 
 - The GUI starts with the `hl2` profile and VMF selected. VMF is available only with `hl2` (Source); MAP is available only with the GoldSrc profiles (`hl1`, `cs16`, `sven`, `xash`); OBJ works with any profile. Switching between Source and GoldSrc automatically unchecks the incompatible format and selects the family's primary format.
+- The **Import layers** panel toggles the feature groups listed under **Import layers** below (all on by default; **All**/**None** buttons reset them). The selection persists in the settings file and applies to analysis, preview, and every export. Buildings are always imported; the legacy **Import roads** / **Import vegetation** checkboxes stay in sync with the `roads` and `trees`/`vegetation`/`grass` toggles.
 - The selected profile applies to every allowed checked format, unlike the CLI's format-aware defaults.
 - Output defaults to the input file's directory.
 - Existing files prompt for confirmation. Tick **Remember my choice** in the dialog to skip later prompts; reset it any time under **Overwrite prompt → Reset remembered choice**.
@@ -63,6 +64,9 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `--tile auto` | Split the region into a set of maps that each fit the face budget. |
    | `--tile-max-faces <n>` | Per-tile estimated face budget including the shell (default `4000`). |
    | `--link campaign` | Link adjacent tiles with `trigger_changelevel` / `info_landmark` (requires `--tile auto`, `-map`, a GoldSrc profile, and `--rotation 0`). |
+   | `--layers <list>` | Import layers to build: `all`, `none`, a comma-separated list, or `+name`/`-name` toggles (see **Import layers** below). |
+   | `--no-layers` | Disable every import layer (buildings are always imported). |
+   | `--import-roads <bool>` / `--no-import-roads`, `--import-vegetation <bool>` / `--no-import-vegetation` | Legacy toggles; they also switch the `roads` / `trees`+`vegetation`+`grass` layers. |
    | `--wad <value>` | Value written to the `.map` worldspawn `"wad"` key. |
    | `--wall`, `--roof`, `--ceiling`, `--ground`, `--sky <name>` | Override a texture or material name. |
    | `--compile` | Compile the exported profile format to BSP. |
@@ -84,9 +88,29 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
 
    GoldSrc texture overrides are limited to 15 characters (the engine's WAD texture name limit). Coordinates are validated against the selected profile's world limit before any file is written; if the map is too large the error suggests a smaller `--scale`. Sven Co-op maps larger than ±4096 need `largemap_aware` in `liblist.gam`, and Xash3D FWGS maps larger than ±4096 need Big World support.
 
+   **Import layers:** buildings are always imported; every other feature group can be switched on or off with `--layers` (CLI) or the **Import layers** panel (GUI). Names accept spaces, underscores, or hyphens (`water bodies`, `water_bodies`, `water-bodies`). Examples: `--layers roads,trees`, `--layers -boundaries,-nodes`, `--no-layers`.
+
+   | Layer | OSM features | Exported as |
+   | --- | --- | --- |
+   | `roads` | `highway=*` ribbons (width from `width`/`lanes`/type), `railway=rail/tram/...` tracks (gauge from `gauge`, default 1.435 m) | Road prisms; ballast ribbon with two steel rails |
+   | `water bodies` | `natural=water`/`water=*` polygons, `waterway=river/stream/canal/...` | Water-textured slabs/ribbons (`+0WATER` in WADs, `water/water_grey01` in VMF) |
+   | `landuse` | `landuse=residential/commercial/industrial/...` polygons | Ground patches under the buildings |
+   | `trees` | `natural=tree` nodes | Tree brushes in `.map`, `prop_static` tree models in `.vmf` |
+   | `vegetation` | `natural=wood`, `landuse=forest/meadow/...` areas | Ground patch plus scattered trees |
+   | `amenities` | `amenity=*`, `tourism=*`, bus/tram stops and platforms | Small marker props at the feature position |
+   | `power lines` | `power=line/minor_line`, `trolley_wire=yes`, `power=pole` nodes | Overhead line ribbons at catenary height; pole props |
+   | `boundaries` | `boundary=*` ways/relations, `barrier=wall/fence/...`, gates | Boundary ribbons and low wall/fence brushes |
+   | `addresses` | `addr:street`, `addr:housenumber`, building `name` | Carried on buildings (shown in previews/reports) |
+   | `indoor mapping` | `indoor=*` areas, `tunnel=building_passage`, entrances | Floor slabs at their `level` height and passage ribbons |
+   | `relations` | `type=route` (bus/tram/...), `type=restriction` | Route ribbons over member roads; restriction signs at the `via` node |
+   | `nodes` | `highway=traffic_signals/crossing/give_way/stop`, railway crossings/switches | Sign/signal props (traffic-light poles, crossing and stop signs) |
+   | `grass` | grass/meadow vegetation areas | Grass-textured ground patches |
+
+   Route and restriction relations reuse the member roads, so they need the `roads` layer enabled to be placed. Multipolygon `inner` rings are not cut out yet; the converter warns and keeps the outer ring.
+
    **Large areas:** when a single map hits compiler plane, vertex, or clipnode limits, add `--tile auto --link campaign`. The CLI writes `<input>_tile_NNN.map` (plus VMF/OBJ when selected) and `<input>.tiles.json`, which lists every tile's map name, geographic bounds, building count, estimated faces, and campaign links. Each tile is recentered on its own bounds, so a whole city can compile as a set of smaller maps. Campaign linking requires `-map`, a GoldSrc profile, and no rotation; it adds paired `trigger_changelevel` and `info_landmark` entities on shared tile edges. Start the game on one tile and walk across an edge to load its neighbor. `--tile-max-faces` is an estimate that includes the six shell boxes; a tile holding one unusually complex building can still exceed the budget and is reported as a warning.
 
-3. Open the generated `.vmf` in Hammer 4.x / Hammer++, the `.map` in VHE 3.x, J.A.C.K., or TrenchBroom, or the `.obj` in a 3D editor. The exporters add a sky/ground shell, a `light_environment`, and a player spawn; Counter-Strike `func_buyzone` entities are not generated yet. Buildings, roads, and vegetation are read from OSM (no multipolygon holes or terrain). `natural=tree` nodes become tree brushes in `.map` and `prop_static` entities in `.vmf`; `natural=wood` and forest areas get a ground patch plus trees scattered across the footprint.
+3. Open the generated `.vmf` in Hammer 4.x / Hammer++, the `.map` in VHE 3.x, J.A.C.K., or TrenchBroom, or the `.obj` in a 3D editor. The exporters add a sky/ground shell, a `light_environment`, and a player spawn; Counter-Strike `func_buyzone` entities are not generated yet. Buildings and the enabled import layers (roads, water, railways, vegetation, signs, power lines, boundaries, routes, indoor mapping — see **Import layers** above) are read from OSM at real-world scale: sizes come from tags such as `width`, `gauge`, `height`, and `voltage` where present, with realistic defaults otherwise (see `docs/ENGINE_LIMITS.md`). `natural=tree` nodes become tree brushes in `.map` and `prop_static` entities in `.vmf`; `natural=wood` and forest areas get a ground patch plus trees scattered across the footprint. Multipolygon holes and terrain are not generated yet.
 4. Compile and run the map with your game's tools. The `.map` files use stock GoldSrc texture names when the `hl1`/`cs16`/`sven`/`xash` profile is selected; set `--wad halflife.wad` (or your WAD list) in the worldspawn if your compiler expects it. Compiler stages receive `-threads <n>` using all available logical processors by default; override it with `--threads <n>` or the GUI's **Compiler threads** field. For Sven Co-op SDK, AVX2 compiler variants are selected automatically when the CPU supports AVX2 and those executables exist. Dense regions can still hit compiler plane, vertex, or collision-hull limits even when coordinates fit. Scale changes bounds and may change compiler splits, but does not remove source features; for complexity-limit failures, reduce the OSM area or building detail. See [engine limits](docs/ENGINE_LIMITS.md).
 
 ## Development

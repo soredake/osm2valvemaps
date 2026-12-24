@@ -487,6 +487,7 @@ public class GuiViewModelTests
 			Assert.True(viewModel.HasCompiledMap);
 			Assert.Contains(viewModel.Results, item => item.IsBsp && item.Target == MapTarget.Cs16);
 			viewModel.SelectedProfile = MainWindowViewModel.AllProfiles.Single(profile => profile.Target == MapTarget.Hl2);
+			await viewModel.WaitForAnalysisAsync();
 			viewModel.LaunchCompiledMapCommand.Execute(null);
 			Assert.Equal(MapTarget.Cs16, launcher.Target);
 			Assert.Equal(common, launcher.CommonDirectory);

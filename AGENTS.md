@@ -6,5 +6,6 @@
 - **Links** — When checking a map format, compiler behavior, entity definition, or engine limit against primary sources, start with `docs/LINKS.md`. Add the source there after verifying a new one.
 - **Usage and scope** — Read `README.md` before changing command-line flags, export formats, or supported OSM features.
 - **Architecture** — Before changing project layout, GUI framework, UI boundaries, or the conversion-service contract, read `docs/GUI_ARCHITECTURE.md` and the decisions in `docs/adr/README.md`.
+- **Import layers** — The layer list (`roads`, `water bodies`, `landuse`, `trees`, `vegetation`, `amenities`, `power lines`, `boundaries`, `addresses`, `indoor mapping`, `relations`, `nodes`, `grass`) is owned by `OsmLayers`/`OsmLayerSet` in `OsmModels.cs`; buildings are always imported and are not a layer. Parser classification lives in `OsmReader.cs`, placement in `MapLayout.cs`, and per-format geometry in the exporters. When a layer's meaning changes, update the **Import layers** table in `README.md` and the CLI `--layers` help together.
 
 When a verified fact changes, update the document that owns it.
