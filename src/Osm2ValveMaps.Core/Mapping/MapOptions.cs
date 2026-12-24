@@ -97,9 +97,9 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 	public const string DefaultHlGround = "C1A0_LABFLR";
 	public const string DefaultHlSky = "SKY";
 	public const string DefaultHlWater = "+0WATER";
-	public const string DefaultHlGrass = "C1A0_GRASS";
-	// Asphalt texture from the stock CS/Sven/ZHLT WADs shipped with the GoldSrc profiles (<= 15 characters).
-	public const string DefaultHlRoad = "asphalt1";
+	public const string DefaultHlGrass = "OUT_PAVE1";
+	// Asphalt texture from the stock halflife.wad shipped with the GoldSrc profiles (<= 15 characters).
+	public const string DefaultHlRoad = "OUT_PAVE2";
 
 	public const string DefaultVmfWall = "building_template/building_template007c";
 	public const string DefaultVmfRoof = "building_template/roof_template001a";

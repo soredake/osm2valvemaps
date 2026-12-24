@@ -111,6 +111,24 @@ public sealed class CompilationServiceTests
 	}
 
 	[Fact]
+	public void Compile_AddsWadGuidanceWhenCsgReportsMissingTexture()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		CompilationPlan plan = CreatePlan(temp, mapPath);
+		var service = new CompilationService(new FailingProcessRunner(
+			CompileStage.Csg,
+			"Warning: ::FindTexture() texture ASPHALT1 not found!\nError: ::LoadLump() texture ASPHALT1 not found!"));
+
+		CompilationResult result = service.Compile(plan);
+
+		Assert.False(result.Succeeded);
+		ConversionIssue issue = Assert.Single(result.Issues);
+		Assert.Contains("do not contain texture 'ASPHALT1'", issue.Message);
+		Assert.Contains("--road/--grass/--wall/--ground", issue.Message);
+	}
+
+	[Fact]
 	public void Compile_PassesConfiguredThreadsToEveryCompilerStage()
 	{
 		using var temp = new TempDirectory();

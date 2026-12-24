@@ -10,6 +10,7 @@ public sealed class CompilationService : ICompilationService
 	private const string CompilationDirectoryName = "compile";
 
 	private static readonly Regex WadKeyRegex = new("\\\"wad\\\"\\s+\\\"([^\\\"]*)\\\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+	private static readonly Regex MissingTextureRegex = new("texture\\s+([^\\s]+)\\s+not found", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
 	private readonly IProcessRunner _processRunner;
 
@@ -133,6 +134,12 @@ public sealed class CompilationService : ICompilationService
 					string message = tail.Length == 0
 						? $"{stage.DisplayName} failed with exit code {run.ExitCode}."
 						: $"{stage.DisplayName} failed with exit code {run.ExitCode}:\n{tail}";
+					string? missingTexture = ParseMissingGoldSrcTexture(run.Output);
+					if (missingTexture is not null)
+					{
+						string wadNames = plan.AutoWads.Count == 0 ? "(none)" : string.Join(", ", plan.AutoWads.Select(Path.GetFileName));
+						message += $"\nThe worldspawn 'wad' list and the auto-detected WADs ({wadNames}) do not contain texture '{missingTexture}'. Pass --wad <file.wad> or --game-dir <game folder>, or override the material with --road/--grass/--wall/--ground <name> so the texture exists in the WADs.";
+					}
 					if (stage.Stage == CompileStage.Csg && run.Output.Contains("MAX_INTERNAL_MAP_PLANES", StringComparison.OrdinalIgnoreCase))
 					{
 						message += $"\nThe MAP has {mapPlaneDefinitions} face plane definitions. Reduce the map area or simplify building footprints; changing scale alone is not a reliable fix for this geometry limit.";
@@ -558,6 +565,14 @@ public sealed class CompilationService : ICompilationService
 
 		int start = Math.Max(0, lines.Length - 12);
 		return string.Join("\n", lines[start..]);
+	}
+
+	private static string? ParseMissingGoldSrcTexture(string output)
+	{
+		// hlcsg reports the fatal case as "::LoadLump() texture X not found!" and the
+		// non-fatal case as "::FindTexture() texture X not found!".
+		Match match = MissingTextureRegex.Match(output);
+		return match.Success ? match.Groups[1].Value : null;
 	}
 
 	private static void TryDeleteFile(string path)
