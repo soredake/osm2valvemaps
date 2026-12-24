@@ -88,6 +88,11 @@ anti-bot page; open those links in a browser when a direct fetch fails.
   — GoldSrc stock and modern VHLT lump budgets.
 - [TWHL: Total Map Optimisation Part 3](https://twhl.info/wiki/page/Tutorial:_Total_Map_Optimisation_Part_3_(wpoly,_clipnodes,_engine_limits,_compile_parameters))
   — `wpoly`, clipnodes, engine limits, and compile parameters.
+- [ZHLT: Common Mapping Problems](https://thederevtso.github.io/zhlt.info.mirror-unofficial/common-mapping-problems.html)
+  — the ZHLT troubleshooting guide behind the compiler errors this tool budgets
+  for: `MAX_MAP_CLIPNODES`, `MAX_MAP_FACES`, `MAX_MAP_PLANES`, brush outside
+  world, leafnode and portal problems, with the geometry cause and fix for each.
+  (Unofficial mirror of the original `zhlt.info` page, which is offline.)
 - [TWHL: Going beyond 8192 units, Part 1](https://twhl.info/wiki/page/Tutorial:_Going_beyond_8192_units:_Part_1)
   and [Part 2](https://twhl.info/wiki/page/Tutorial:_Going_beyond_8192_units:_Part_2)
   — large-map experiments and constraints.

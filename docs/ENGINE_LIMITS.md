@@ -123,7 +123,10 @@ Other limits:
   `estimate = 1.1 · min(10.5 + 0.006·brushes, 22.0) · brushes` and keeps each
   tile under **75 %** of the ceiling (`--tile-max-clipnodes`, default derived
   from 32,767). Under this model a single map should stay below ~1,100 solid
-  brushes; larger OSM areas need `--tile auto`.
+  brushes; larger OSM areas need `--tile auto`. The compiler's own explanation
+  of the failure and its fixes is in
+  [ZHLT: Common Mapping Problems](https://thederevtso.github.io/zhlt.info.mirror-unofficial/common-mapping-problems.html)
+  (see `docs/LINKS.md`).
 - Faces are subdivided for lightmaps by the compile tools, and leaf splitting
   multiplies faces, marksurfaces, and surfedges. Budgets based only on `6 ×
   buildings` are optimistic.
