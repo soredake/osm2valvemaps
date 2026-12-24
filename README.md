@@ -12,6 +12,7 @@ Currently, it uses information only about buildings.
 - [Engine and map limits](docs/ENGINE_LIMITS.md) — coordinate bounds, BSP lump limits, and entity budgets for Half-Life 1, Counter-Strike 1.6, Sven Co-op, Xash3D FWGS, and Half-Life 2.
 - [Links and references](docs/LINKS.md) — categorized primary sources for formats, engines, compilers, and limits.
 - [OSM XML input format and parser notes](docs/OSM_XML.md) — OSM XML primitives, extract and relation caveats, and current parser coverage/gaps.
+- [Getting OSM data](docs/OSM_EXPORT.md) — Export tab steps, measured API limits, Overpass queries, and large-extract conversion; `scripts/fetch-osm.ps1` wraps the download.
 - [GUI architecture](docs/GUI_ARCHITECTURE.md) — desktop GUI design, core/CLI/GUI boundaries, and delivery plan; decisions are recorded in [docs/adr/](docs/adr/README.md).
 
 ## Releasing

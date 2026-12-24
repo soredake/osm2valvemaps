@@ -36,6 +36,28 @@ anti-bot page; open those links in a browser when a direct fetch fails.
 - [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) and
   [Overpass API QL](https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL)
   — query recursion, incomplete references, and bbox selection semantics.
+
+## Getting OSM data
+
+See [Getting OSM data](OSM_EXPORT.md) for this repository's export workflow and
+measured limits.
+
+- [openstreetmap.org/export](https://www.openstreetmap.org/export) — Export tab;
+  posts to `/export/finish`, guards area size, exposes `minlat`/`minlon`/`maxlat`/`maxlon`.
+- [API v0.6: retrieving map data by bounding box](https://wiki.openstreetmap.org/wiki/API_v0.6#Retrieving_map_data_by_bounding_box:_GET_.2Fapi.2F0.6.2Fmap)
+  — `GET /api/0.6/map?bbox=left,bottom,right,top`, 0.25 sq° and 50,000-node
+  ceilings, and which relations/ways the box omits.
+- [API usage policy](https://operations.osmfoundation.org/policies/api/) —
+  User-Agent and thread requirements; bulk users must use extracts, not the API.
+- [RU:Экспорт](https://wiki.openstreetmap.org/wiki/RU:%D0%AD%D0%BA%D1%81%D0%BF%D0%BE%D1%80%D1%82)
+  — Russian-language Export walkthrough and bulk-download alternatives.
+- [Export](https://wiki.openstreetmap.org/wiki/Export) — Export tab overview and
+  other-format sources (Overpass, Planet.osm, Geofabrik, OSM France).
+- [Geofabrik downloads](https://download.geofabrik.de/) and
+  [OSM France extracts](https://download.openstreetmap.fr/extracts/) — regional
+  `.osm.pbf` extracts for large areas.
+- [Osmium](https://osmcode.org/osmium-tool/) — converts `.osm.pbf` extracts to
+  `.osm` XML (`osmium cat`) and crops them.
 - [LearnOSM: Getting OSM Data](https://learnosm.org/en/osm-data/getting-data)
   — practical data acquisition/export choices (secondary guidance, not the
   format specification).
