@@ -89,6 +89,27 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial string SkyMaterial { get; set; } = string.Empty;
 
 	[ObservableProperty]
+	public partial string RoadMaterial { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string WaterMaterial { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string GrassMaterial { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string RailBedMaterial { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string RailSteelMaterial { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string FenceMaterial { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string RouteMaterial { get; set; } = string.Empty;
+
+	[ObservableProperty]
 	public partial bool MaterialsExpanded { get; set; }
 
 	[ObservableProperty]
@@ -286,6 +307,13 @@ public partial class MainWindowViewModel : ObservableObject
 			CeilingMaterial = _settings.Ceiling ?? string.Empty;
 			GroundMaterial = _settings.Ground ?? string.Empty;
 			SkyMaterial = _settings.Sky ?? string.Empty;
+			RoadMaterial = _settings.Road ?? string.Empty;
+			WaterMaterial = _settings.Water ?? string.Empty;
+			GrassMaterial = _settings.Grass ?? string.Empty;
+			RailBedMaterial = _settings.RailBed ?? string.Empty;
+			RailSteelMaterial = _settings.RailSteel ?? string.Empty;
+			FenceMaterial = _settings.Fence ?? string.Empty;
+			RouteMaterial = _settings.Route ?? string.Empty;
 			CompileAfterExport = _settings.CompileAfterExport;
 			TileEnabled = _settings.TileEnabled;
 			TileMaxFacesText = _settings.TileMaxFacesText ?? "4000";
@@ -542,6 +570,13 @@ public partial class MainWindowViewModel : ObservableObject
 	partial void OnCeilingMaterialChanged(string value) => OnSettingChanged();
 	partial void OnGroundMaterialChanged(string value) => OnSettingChanged();
 	partial void OnSkyMaterialChanged(string value) => OnSettingChanged();
+	partial void OnRoadMaterialChanged(string value) => OnSettingChanged();
+	partial void OnWaterMaterialChanged(string value) => OnSettingChanged();
+	partial void OnGrassMaterialChanged(string value) => OnSettingChanged();
+	partial void OnRailBedMaterialChanged(string value) => OnSettingChanged();
+	partial void OnRailSteelMaterialChanged(string value) => OnSettingChanged();
+	partial void OnFenceMaterialChanged(string value) => OnSettingChanged();
+	partial void OnRouteMaterialChanged(string value) => OnSettingChanged();
 	partial void OnCompileAfterExportChanged(bool value) => OnCompileSettingChanged();
 	partial void OnTileMaxFacesTextChanged(string value) => OnTileSettingChanged();
 	partial void OnLinkCampaignChanged(bool value)
@@ -659,6 +694,13 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.Ceiling = NormalizeOptional(CeilingMaterial);
 		_settings.Ground = NormalizeOptional(GroundMaterial);
 		_settings.Sky = NormalizeOptional(SkyMaterial);
+		_settings.Road = NormalizeOptional(RoadMaterial);
+		_settings.Water = NormalizeOptional(WaterMaterial);
+		_settings.Grass = NormalizeOptional(GrassMaterial);
+		_settings.RailBed = NormalizeOptional(RailBedMaterial);
+		_settings.RailSteel = NormalizeOptional(RailSteelMaterial);
+		_settings.Fence = NormalizeOptional(FenceMaterial);
+		_settings.Route = NormalizeOptional(RouteMaterial);
 		_settings.CompileAfterExport = CompileAfterExport;
 		_settings.TileEnabled = TileEnabled;
 		_settings.TileMaxFacesText = TileMaxFacesText ?? string.Empty;
@@ -931,7 +973,14 @@ public partial class MainWindowViewModel : ObservableObject
 				Roof = NormalizeOptional(RoofMaterial),
 				Ceiling = NormalizeOptional(CeilingMaterial),
 				Ground = NormalizeOptional(GroundMaterial),
-				Sky = NormalizeOptional(SkyMaterial)
+				Sky = NormalizeOptional(SkyMaterial),
+				Road = NormalizeOptional(RoadMaterial),
+				Water = NormalizeOptional(WaterMaterial),
+				Grass = NormalizeOptional(GrassMaterial),
+				RailBed = NormalizeOptional(RailBedMaterial),
+				RailSteel = NormalizeOptional(RailSteelMaterial),
+				Fence = NormalizeOptional(FenceMaterial),
+				Route = NormalizeOptional(RouteMaterial)
 			}
 		};
 	}

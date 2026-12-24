@@ -563,6 +563,41 @@ public static class Program
 						return false;
 					cli.Map.Materials.Sky = skyText;
 					break;
+				case "--road":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string roadText, out error))
+						return false;
+					cli.Map.Materials.Road = roadText;
+					break;
+				case "--water":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string waterText, out error))
+						return false;
+					cli.Map.Materials.Water = waterText;
+					break;
+				case "--grass":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string grassText, out error))
+						return false;
+					cli.Map.Materials.Grass = grassText;
+					break;
+				case "--rail-bed":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string railBedText, out error))
+						return false;
+					cli.Map.Materials.RailBed = railBedText;
+					break;
+				case "--rail-steel":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string railSteelText, out error))
+						return false;
+					cli.Map.Materials.RailSteel = railSteelText;
+					break;
+				case "--fence":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string fenceText, out error))
+						return false;
+					cli.Map.Materials.Fence = fenceText;
+					break;
+				case "--route":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string routeText, out error))
+						return false;
+					cli.Map.Materials.Route = routeText;
+					break;
 				default:
 					if (argument.StartsWith("-", StringComparison.Ordinal) && argument.Length > 1)
 					{
@@ -690,6 +725,13 @@ public static class Program
 		writer.WriteLine("  --ceiling <name>     building underside texture/material override");
 		writer.WriteLine("  --ground <name>      ground slab texture/material override");
 		writer.WriteLine("  --sky <name>         sky/skybox texture or material override");
+		writer.WriteLine("  --road <name>        road surface texture/material override");
+		writer.WriteLine("  --water <name>       water surface texture/material override");
+		writer.WriteLine("  --grass <name>       grass/meadow texture/material override");
+		writer.WriteLine("  --rail-bed <name>    railway ballast texture/material override");
+		writer.WriteLine("  --rail-steel <name>  railway rail texture/material override");
+		writer.WriteLine("  --fence <name>       fence/wall barrier texture/material override");
+		writer.WriteLine("  --route <name>       route ribbon texture/material override");
 		writer.WriteLine("  --bounds <box>       crop to minLat,minLon,maxLat,maxLon before projecting");
 		writer.WriteLine("  --import-roads <bool>      import road/highway features (default true)");
 		writer.WriteLine("  --no-import-roads          omit road/highway features");

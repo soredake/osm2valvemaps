@@ -329,7 +329,7 @@ public static class MapExporter
 				sw.Write("\n{\n");
 				brushCount++;
 				planeDefinitions += corners.Count + 2;
-				WriteConvexPrismFaces(sw, corners, roadHeight, bottomHeight, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter);
+				WriteConvexPrismFaces(sw, corners, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
 				sw.Write("}\n");
 			}
 		}
@@ -402,7 +402,7 @@ public static class MapExporter
 				case VegetationType.Wood:
 					// Export forest as textured ground patch
 					if (veg.Footprint != null)
-						ExportForestPatch(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+						ExportForestPatch(sw, veg, palette, unitsPerMeter, palette.Ground, palette.Wall, ref brushCount, ref planeDefinitions);
 					break;
 
 				case VegetationType.Grass:
@@ -775,6 +775,8 @@ public static class MapExporter
 		PlacedVegetation veg,
 		MaterialPalette palette,
 		double unitsPerMeter,
+		string topMaterial,
+		string sideMaterial,
 		ref int brushCount,
 		ref int planeDefinitions)
 	{
@@ -792,7 +794,7 @@ public static class MapExporter
 			sw.Write("\n{\n");
 			brushCount++;
 			planeDefinitions += part.Count + 2;
-			WriteConvexPrismFaces(sw, part, topHeight, bottomHeight, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter);
+			WriteConvexPrismFaces(sw, part, topHeight, bottomHeight, topMaterial, sideMaterial, palette.Ground, unitsPerMeter);
 			sw.Write("}\n");
 		}
 	}
@@ -805,7 +807,7 @@ public static class MapExporter
 		ref int brushCount,
 		ref int planeDefinitions)
 	{
-		ExportForestPatch(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		ExportForestPatch(sw, veg, palette, unitsPerMeter, palette.Grass, palette.Ground, ref brushCount, ref planeDefinitions);
 	}
 
 	private static void ExportScrubPatch(
@@ -816,6 +818,6 @@ public static class MapExporter
 		ref int brushCount,
 		ref int planeDefinitions)
 	{
-		ExportForestPatch(sw, veg, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		ExportForestPatch(sw, veg, palette, unitsPerMeter, palette.Grass, palette.Ground, ref brushCount, ref planeDefinitions);
 	}
 }

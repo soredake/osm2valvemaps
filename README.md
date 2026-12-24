@@ -68,7 +68,7 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `--no-layers` | Disable every import layer (buildings are always imported). |
    | `--import-roads <bool>` / `--no-import-roads`, `--import-vegetation <bool>` / `--no-import-vegetation` | Legacy toggles; they also switch the `roads` / `trees`+`vegetation`+`grass` layers. |
    | `--wad <value>` | Value written to the `.map` worldspawn `"wad"` key. |
-   | `--wall`, `--roof`, `--ceiling`, `--ground`, `--sky <name>` | Override a texture or material name. |
+   | `--wall`, `--roof`, `--ceiling`, `--ground`, `--sky`, `--road`, `--water`, `--grass`, `--rail-bed`, `--rail-steel`, `--fence`, `--route <name>` | Override a texture or material name. Defaults: GoldSrc walls `C1A0_LABW7`, roofs `C1A0_LABW7B`, floors `C1A0_LABFLR(B)`, roads `asphalt1`, grass `C1A0_GRASS`, water `+0WATER`, sky `SKY`; HL2 uses the matching `building_template/*`, `concrete/concretefloor*`, `concrete/asphalt_001a`, `nature/grassfloor001a`, `water/water_grey01` and `tools/toolsskybox` materials. Rail bed/steel, fence and route default to the ground/wall/roof materials. |
    | `--compile` | Compile the exported profile format to BSP. |
    | `--tools <dir>` | Override compiler tools directory (otherwise auto-detected). |
    | `--game-dir <dir>` | Override game directory (otherwise auto-detected where supported). |

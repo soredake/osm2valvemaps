@@ -85,6 +85,7 @@ public sealed class MaterialOverrides
 	public string? RailSteel { get; set; }
 	public string? Fence { get; set; }
 	public string? Route { get; set; }
+	public string? Road { get; set; }
 }
 
 public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, string Ground, string Sky)
@@ -97,6 +98,8 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 	public const string DefaultHlSky = "SKY";
 	public const string DefaultHlWater = "+0WATER";
 	public const string DefaultHlGrass = "C1A0_GRASS";
+	// Asphalt texture from the stock CS/Sven/ZHLT WADs shipped with the GoldSrc profiles (<= 15 characters).
+	public const string DefaultHlRoad = "asphalt1";
 
 	public const string DefaultVmfWall = "building_template/building_template007c";
 	public const string DefaultVmfRoof = "building_template/roof_template001a";
@@ -105,6 +108,8 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 	public const string DefaultVmfSky = "tools/toolsskybox";
 	public const string DefaultVmfWater = "water/water_grey01";
 	public const string DefaultVmfGrass = "nature/grassfloor001a";
+	// Stock HL2 asphalt material used on City 17 streets and highways.
+	public const string DefaultVmfRoad = "concrete/asphalt_001a";
 
 	/// <summary>Water surface texture/material (water bodies layer).</summary>
 	public string Water { get; init; } = DefaultHlWater;
@@ -124,6 +129,9 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 	/// <summary>Route ribbon texture/material; defaults to the roof material.</summary>
 	public string Route { get; init; } = DefaultHlRoof;
 
+	/// <summary>Road surface texture/material (roads layer).</summary>
+	public string Road { get; init; } = DefaultHlRoad;
+
 	public static MaterialPalette ForGoldSrc(MaterialOverrides? overrides)
 	{
 		var palette = new MaterialPalette(
@@ -138,7 +146,8 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 			RailBed = overrides?.RailBed ?? DefaultHlGround,
 			RailSteel = overrides?.RailSteel ?? DefaultHlWall,
 			Fence = overrides?.Fence ?? DefaultHlWall,
-			Route = overrides?.Route ?? DefaultHlRoof
+			Route = overrides?.Route ?? DefaultHlRoof,
+			Road = overrides?.Road ?? DefaultHlRoad
 		};
 		foreach (string name in palette.All())
 			ValidateGoldSrcName(name);
@@ -159,7 +168,8 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 			RailBed = overrides?.RailBed ?? DefaultVmfGround,
 			RailSteel = overrides?.RailSteel ?? DefaultVmfWall,
 			Fence = overrides?.Fence ?? DefaultVmfWall,
-			Route = overrides?.Route ?? DefaultVmfRoof
+			Route = overrides?.Route ?? DefaultVmfRoof,
+			Road = overrides?.Road ?? DefaultVmfRoad
 		};
 		foreach (string name in palette.All())
 			ValidateMaterialName(name);
@@ -181,6 +191,7 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 		yield return Sky;
 		yield return Water;
 		yield return Grass;
+		yield return Road;
 		yield return RailBed;
 		yield return RailSteel;
 		yield return Fence;
@@ -197,6 +208,7 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 		nameof(Sky) => this with { Sky = material },
 		nameof(Water) => this with { Water = material },
 		nameof(Grass) => this with { Grass = material },
+		nameof(Road) => this with { Road = material },
 		nameof(RailBed) => this with { RailBed = material },
 		nameof(RailSteel) => this with { RailSteel = material },
 		nameof(Fence) => this with { Fence = material },
@@ -286,7 +298,8 @@ public sealed class MapOptions
 				RailBed = Materials.RailBed,
 				RailSteel = Materials.RailSteel,
 				Fence = Materials.Fence,
-				Route = Materials.Route
+				Route = Materials.Route,
+				Road = Materials.Road
 			}
 		};
 	}

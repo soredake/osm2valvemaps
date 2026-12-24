@@ -230,7 +230,7 @@ public static class VmfExporter
 				Vec3 c4 = new(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth);
 				Polygon corners = new Polygon(new[] { c1, c2, c3, c4 }).EnsureCcw();
 
-				WritePrismSolid(sw, nextId++, corners, roadHeight, bottomHeight, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+				WritePrismSolid(sw, nextId++, corners, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
 			}
 		}
 	}
@@ -598,11 +598,14 @@ public static class VmfExporter
 			return;
 
 		const double thickness = 0.1;
+		bool grassLike = veg.Type is VegetationType.Grass or VegetationType.Meadow or VegetationType.Scrub or VegetationType.Heath;
+		string topMaterial = grassLike ? palette.Grass : palette.Ground;
+		string sideMaterial = grassLike ? palette.Ground : palette.Wall;
 		Polygon footprint = veg.Footprint.EnsureCcw();
 		IReadOnlyList<Polygon> parts = footprint.IsConvex() ? [footprint] : ConvexPartitioner.Partition(footprint);
 		foreach (Polygon part in parts)
 		{
-			WritePrismSolid(sw, nextId++, part, topOffset, topOffset - thickness, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+			WritePrismSolid(sw, nextId++, part, topOffset, topOffset - thickness, topMaterial, sideMaterial, palette.Ground, unitsPerMeter, ref solidCount);
 		}
 	}
 }

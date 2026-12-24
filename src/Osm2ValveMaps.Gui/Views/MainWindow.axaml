@@ -245,6 +245,34 @@
                                     <TextBlock Text="Sky" FontSize="12" />
                                     <TextBox Text="{Binding SkyMaterial, Mode=TwoWay}" />
                                 </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Road" FontSize="12" />
+                                    <TextBox Text="{Binding RoadMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Water" FontSize="12" />
+                                    <TextBox Text="{Binding WaterMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Grass" FontSize="12" />
+                                    <TextBox Text="{Binding GrassMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Rail bed" FontSize="12" />
+                                    <TextBox Text="{Binding RailBedMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Rail steel" FontSize="12" />
+                                    <TextBox Text="{Binding RailSteelMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Fence" FontSize="12" />
+                                    <TextBox Text="{Binding FenceMaterial, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Route" FontSize="12" />
+                                    <TextBox Text="{Binding RouteMaterial, Mode=TwoWay}" />
+                                </StackPanel>
                             </StackPanel>
                         </Expander>
 

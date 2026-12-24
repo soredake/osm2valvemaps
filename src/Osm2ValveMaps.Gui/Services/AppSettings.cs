@@ -32,6 +32,13 @@ public sealed class AppSettings
 	public string? Ceiling { get; set; }
 	public string? Ground { get; set; }
 	public string? Sky { get; set; }
+	public string? Road { get; set; }
+	public string? Water { get; set; }
+	public string? Grass { get; set; }
+	public string? RailBed { get; set; }
+	public string? RailSteel { get; set; }
+	public string? Fence { get; set; }
+	public string? Route { get; set; }
 	public bool CompileAfterExport { get; set; }
 	public bool TileEnabled { get; set; }
 	public string TileMaxFacesText { get; set; } = "4000";
