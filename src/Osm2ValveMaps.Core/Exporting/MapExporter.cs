@@ -38,6 +38,12 @@ public static class MapExporter
 	/// <summary>How far outside a plane a corner may sit and still count as inside the brush.</summary>
 	private const double HiddenBrushEpsilon = 0.1;
 
+	/// <summary>Side of one grid cell used to find containing brushes, in map units (~17 m).</summary>
+	private const double HiddenBrushCellUnits = 512;
+
+	/// <summary>A brush covering more cells than this stays out of the grid and is always tested.</summary>
+	private const int HiddenBrushMaxCells = 16;
+
 	public static MapExportResult Export(string path, MapLayout layout, MapOptions options, CancellationToken cancellationToken = default)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
@@ -205,7 +211,8 @@ public static class MapExporter
 	private static (int Brushes, int Faces) RemoveHiddenBrushes(string path)
 	{
 		string[] lines = File.ReadAllLines(path);
-		int worldStart = Array.FindIndex(lines, line => line.Trim() == "{");
+		int worldKey = Array.FindIndex(lines, line => line.Trim() == "\"classname\" \"worldspawn\"");
+		int worldStart = worldKey < 0 ? -1 : Array.FindLastIndex(lines, worldKey, line => line.Trim() == "{");
 		if (worldStart < 0)
 			return (0, 0);
 
@@ -250,15 +257,69 @@ public static class MapExporter
 		if (brushes.Count < 2)
 			return (0, 0);
 
-		// Largest first: a brush can only be hidden by one at least as big.
-		var kept = new List<WrittenBrush>();
+		// Largest first: a brush can only be hidden by one at least as big. Kept brushes go
+		// into a coarse grid on X/Z, so a candidate is only tested against brushes near it;
+		// brushes that span many cells are rare and are all tested.
+		var grid = new Dictionary<(int X, int Z), List<WrittenBrush>>();
+		var wide = new List<WrittenBrush>();
 		var hidden = new List<WrittenBrush>();
+		var candidates = new List<WrittenBrush>();
 		foreach (WrittenBrush brush in brushes.OrderByDescending(BoxVolume))
 		{
-			if (kept.Any(other => BoxContains(other, brush) && BrushContains(other, brush)))
-				hidden.Add(brush);
+			(int minX, int minZ, int maxX, int maxZ) = BrushCells(brush);
+			bool small = ((long)maxX - minX + 1) * ((long)maxZ - minZ + 1) <= HiddenBrushMaxCells;
+			candidates.Clear();
+			candidates.AddRange(wide);
+			if (small)
+			{
+				for (int x = minX; x <= maxX; x++)
+					for (int z = minZ; z <= maxZ; z++)
+						if (grid.TryGetValue((x, z), out List<WrittenBrush>? cell))
+							candidates.AddRange(cell);
+			}
 			else
-				kept.Add(brush);
+			{
+				foreach (List<WrittenBrush> cell in grid.Values)
+					candidates.AddRange(cell);
+			}
+
+			bool covered = false;
+			candidates.Sort((left, right) => BoxVolume(right).CompareTo(BoxVolume(left)));
+			foreach (WrittenBrush other in candidates)
+			{
+				if (BoxVolume(other) < BoxVolume(brush))
+					break;
+				if (!BoxContains(other, brush) || !BrushContains(other, brush))
+					continue;
+				covered = true;
+				break;
+			}
+
+			if (covered)
+			{
+				hidden.Add(brush);
+				continue;
+			}
+
+			if (!small)
+			{
+				wide.Add(brush);
+				continue;
+			}
+
+			for (int x = minX; x <= maxX; x++)
+			{
+				for (int z = minZ; z <= maxZ; z++)
+				{
+					if (!grid.TryGetValue((x, z), out List<WrittenBrush>? cell))
+					{
+						cell = [];
+						grid[(x, z)] = cell;
+					}
+
+					cell.Add(brush);
+				}
+			}
 		}
 
 		if (hidden.Count == 0)
@@ -269,14 +330,17 @@ public static class MapExporter
 			for (int i = brush.FirstLine; i <= brush.LastLine; i++)
 				skip[i] = true;
 
-		var output = new List<string>(lines.Length);
-		for (int i = 0; i < lines.Length; i++)
-			if (!skip[i])
-				output.Add(lines[i]);
-		File.WriteAllLines(path, output);
+		File.WriteAllLines(path, lines.Where((_, index) => !skip[index]));
 
 		return (hidden.Count, hidden.Sum(brush => brush.FaceCount));
 	}
+
+	/// <summary>Grid cells a brush covers on X/Z; brushes wider than a few cells skip the grid.</summary>
+	private static (int MinX, int MinZ, int MaxX, int MaxZ) BrushCells(WrittenBrush brush) => (
+		(int)Math.Floor(brush.Min.X / HiddenBrushCellUnits),
+		(int)Math.Floor(brush.Min.Z / HiddenBrushCellUnits),
+		(int)Math.Floor(brush.Max.X / HiddenBrushCellUnits),
+		(int)Math.Floor(brush.Max.Z / HiddenBrushCellUnits));
 
 	private static double BoxVolume(WrittenBrush brush) =>
 		(brush.Max.X - brush.Min.X) * (brush.Max.Y - brush.Min.Y) * (brush.Max.Z - brush.Min.Z);
