@@ -144,10 +144,10 @@ public class RoadVegetationTests
 		MapExporter.MapExportResult exported = MapExporter.Export(temp.File("with.map"), withFeatures, options);
 		MapExporter.MapExportResult baseline = MapExporter.Export(temp.File("without.map"), withoutFeatures, options);
 
-		// One road brush, four brushes per tree (trunk + three canopy tiers), and one forest ground patch.
+		// One road brush, three brushes per tree (trunk + two canopy tiers), and one forest ground patch.
 		int treeCount = withFeatures.Vegetation.Count(veg => veg.Type == VegetationType.Tree);
 		Assert.True(treeCount > 1);
-		Assert.Equal(baseline.Brushes + 1 + treeCount * 4 + 1, exported.Brushes);
+		Assert.Equal(baseline.Brushes + 1 + treeCount * 3 + 1, exported.Brushes);
 		Assert.True(exported.PlaneDefinitions > baseline.PlaneDefinitions);
 		string map = File.ReadAllText(temp.File("with.map"));
 		Assert.Contains("\"classname\" \"worldspawn\"", map);
@@ -160,6 +160,41 @@ public class RoadVegetationTests
 		Assert.Contains("\"classname\" \"worldspawn\"", topLevelBlocks[0]);
 		for (int i = 1; i < topLevelBlocks.Count; i++)
 			Assert.Contains("\"classname\"", topLevelBlocks[i]);
+	}
+
+	[Fact]
+	public void MapExporter_MergesNearCollinearRoadNodesIntoOneBrush()
+	{
+		// Every centreline segment used to become its own brush (6 planes). A road whose
+		// intermediate nodes miss the chord by about 0.2 m now exports as one long brush.
+		const string xml = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+				<bounds minlat="0" maxlat="0.001" minlon="0" maxlon="0.001"/>
+				<node id="1" lat="0.000100" lon="0.0001"/>
+				<node id="2" lat="0.000102" lon="0.0002"/>
+				<node id="3" lat="0.000100" lon="0.0003"/>
+				<node id="4" lat="0.000102" lon="0.0004"/>
+				<node id="5" lat="0.000100" lon="0.0005"/>
+				<way id="20">
+					<nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="5"/>
+					<tag k="highway" v="residential"/><tag k="width" v="6"/>
+				</way>
+			</osm>
+			""";
+		OsmMap map = OsmReader.LoadXml(xml);
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" };
+		MapLayout withRoad = MapLayout.Build(map, projection);
+		MapLayout withoutRoad = MapLayout.Build(map, projection, importRoads: false);
+
+		MapExporter.MapExportResult exported = MapExporter.Export(temp.File("road.map"), withRoad, options);
+		MapExporter.MapExportResult baseline = MapExporter.Export(temp.File("noroad.map"), withoutRoad, options);
+
+		Assert.Equal(4, Assert.Single(withRoad.Roads).Centerline.Length - 1);
+		Assert.Equal(baseline.Brushes + 1, exported.Brushes);
+		Assert.Equal(baseline.PlaneDefinitions + 6, exported.PlaneDefinitions);
 	}
 
 	private static List<string> TopLevelMapBlocks(string map)

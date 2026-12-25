@@ -14,6 +14,11 @@ public static class MapExporter
 	private const double ReferenceUnitsPerMeter = 30.0; // Preserve about 3.3 cm of coordinate detail at smaller scales.
 	private const int MaximumConvexCorners = 12; // GoldSrc face cap stays well below hlbsp MAXPOINTS.
 
+	// Every ribbon and road is one brush per centreline segment, so a curve with 20 nodes
+	// costs 20 brushes and 120 planes. Dropping points that miss the chord by less than
+	// 0.35 m keeps the shape (well under OSM node spacing) and removes most of them.
+	private const double CenterlineToleranceMeters = 0.35;
+
 	public sealed record MapExportResult(int Brushes, int Entities, int PlaneDefinitions, int DiscardedDegenerateParts);
 
 	public static MapExportResult Export(string path, MapLayout layout, MapOptions options, CancellationToken cancellationToken = default)
@@ -362,7 +367,7 @@ public static class MapExporter
 
 		foreach (PlacedRoad road in layout.Roads)
 		{
-			Vec3[] centerline = road.Centerline;
+			Vec3[] centerline = SimplifyCenterline(road.Centerline, CenterlineToleranceMeters);
 			double halfWidth = road.Width * 0.5;
 
 			// Create road segments as rectangular brushes along the centerline
@@ -521,9 +526,11 @@ public static class MapExporter
 		}
 
 		// Stepped, tapering canopy: a rough cone reads as a tree and avoids the
-		// "stack of boxes" silhouette that plain axis-aligned brushes produce.
-		double[] radii = [canopyRadius, canopyRadius * 0.73, canopyRadius * 0.46, canopyRadius * 0.13];
-		double[] levels = [height * 0.3, height * 0.58, height * 0.82, height];
+		// "stack of boxes" silhouette that plain axis-aligned brushes produce. Two
+		// tiers, not three: the top two old tiers differed by a few centimetres of
+		// radius yet cost one extra brush (10 planes) for every tree on the map.
+		double[] radii = [canopyRadius, canopyRadius * 0.73, canopyRadius * 0.13];
+		double[] levels = [height * 0.3, height * 0.58, height];
 		for (int tier = 0; tier < radii.Length - 1; tier++)
 		{
 			if (radii[tier + 1] * unitsPerMeter < 1.0)
@@ -645,6 +652,73 @@ public static class MapExporter
 		}).EnsureCcw();
 	}
 
+	/// <summary>
+	/// Drops centreline points that lie within <see cref="CenterlineToleranceMeters"/> of the
+	/// chord (Douglas–Peucker in the X/Z plane). Sharp corners survive because they miss the
+	/// chord, so roads and rails keep their layout and cost far fewer brushes.
+	/// </summary>
+	private static Vec3[] SimplifyCenterline(Vec3[] points, double toleranceMeters)
+	{
+		if (points.Length < 3)
+			return points;
+
+		var keep = new bool[points.Length];
+		keep[0] = true;
+		keep[^1] = true;
+		var pending = new Stack<(int First, int Last)>();
+		pending.Push((0, points.Length - 1));
+		while (pending.Count > 0)
+		{
+			(int first, int last) = pending.Pop();
+			if (last <= first + 1)
+				continue;
+
+			double worst = 0;
+			int worstIndex = -1;
+			for (int i = first + 1; i < last; i++)
+			{
+				double distance = DistanceToSegmentXZ(points[i], points[first], points[last]);
+				if (distance > worst)
+				{
+					worst = distance;
+					worstIndex = i;
+				}
+			}
+
+			if (worstIndex < 0 || worst <= toleranceMeters)
+				continue;
+
+			keep[worstIndex] = true;
+			pending.Push((first, worstIndex));
+			pending.Push((worstIndex, last));
+		}
+
+		var simplified = new List<Vec3>(points.Length);
+		for (int i = 0; i < points.Length; i++)
+			if (keep[i])
+				simplified.Add(points[i]);
+
+		return simplified.ToArray();
+	}
+
+	/// <summary>Distance from a point to the segment a-b in the X/Z plane, in local metres.</summary>
+	private static double DistanceToSegmentXZ(Vec3 point, Vec3 a, Vec3 b)
+	{
+		double dx = b.X - a.X;
+		double dz = b.Z - a.Z;
+		double lengthSquared = (dx * dx) + (dz * dz);
+		if (lengthSquared <= 1e-12)
+			return Vec3.DistanceXZ(point, a);
+
+		double t = (((point.X - a.X) * dx) + ((point.Z - a.Z) * dz)) / lengthSquared;
+		t = Math.Clamp(t, 0, 1);
+		double px = a.X + (dx * t);
+		double pz = a.Z + (dz * t);
+		double ox = point.X - px;
+		double oz = point.Z - pz;
+		return Math.Sqrt((ox * ox) + (oz * oz));
+	}
+
 	/// <summary>Writes a ribbon along a centreline as a sequence of prism brushes.</summary>
 	private static void WriteRibbon(
 		StreamWriter sw,
@@ -661,6 +735,7 @@ public static class MapExporter
 	{
 		if (centerline.Length < 2 || width <= 0)
 			return;
+		centerline = SimplifyCenterline(centerline, CenterlineToleranceMeters);
 		double halfWidth = width * 0.5;
 		for (int i = 0; i < centerline.Length - 1; i++)
 		{

@@ -108,6 +108,29 @@ VIS without `-fast` is far slower than this table suggests: full-quality
 Test and verification runs therefore pass `--fast-vis --fast-rad`, and the full
 run on these four tiles took under 90 seconds with both flags.
 
+### Plane budget after the 2026-12-25 export cuts
+
+`odesa.osm` exported 3,224 brushes and 21,859 face-plane definitions, and that
+plane count is what broke `SC-BSP`. Measuring the file by material showed where
+the planes came from:
+
+| Source | Before | After | Change |
+| --- | ---: | ---: | --- |
+| Tree canopies (`OUT_SHRB1`, two tiers instead of three) | 4,590 faces | 3,060 faces | −1,530 |
+| Ribbon and road segments (near-collinear centreline points merged) | ~5,900 planes | ~1,840 fewer | −4,062 |
+| Whole map | 3,224 brushes / 21,859 planes | 2,394 brushes / 16,267 planes | −26% / −25.6% |
+
+The merge uses Douglas–Peucker on each centreline with a 0.35 m tolerance, well
+under OSM node spacing, so layout and road width do not change; only points that
+sit on the chord are dropped. One brush per straight run replaces one brush per
+node pair. The canopy lost its smallest tier, which was a few centimetres of
+radius wide.
+
+The single map still exceeds `MAX_MAP_CLIPNODES` at 16,267 planes (the measured
+cost is about 2.7 clipnodes per plane on these dense tiles, so the safe single
+map is near 11,000-12,000 planes), therefore `--tile auto` stays the answer for
+this extract.
+
 ## Campaign linking check
 
 `bspinfo` entity counts match the tile manifests (`*.tiles.json`):

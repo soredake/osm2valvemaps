@@ -173,8 +173,8 @@ public static class TileCostEstimator
 			planes += 6;
 		}
 
-		// Vegetation is exported as world geometry too: every tree becomes up to four
-		// octagonal frustums (trunk plus three canopy tiers), and every area patch one
+		// Vegetation is exported as world geometry too: every tree becomes up to three
+		// octagonal frustums (trunk plus two canopy tiers), and every area patch one
 		// convex prism. Omitting them undercounted a park-heavy tile by an order of magnitude.
 		foreach (PlacedVegetation vegetation in layout.Vegetation)
 		{
@@ -183,8 +183,8 @@ public static class TileCostEstimator
 				if (!region.Contains(vegetation.Position))
 					continue;
 
-				brushes += 4;
-				planes += 4 * 10;
+				brushes += 3;
+				planes += 3 * 10;
 			}
 			else if (vegetation.Footprint is not null)
 			{
