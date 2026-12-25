@@ -623,11 +623,15 @@ public static class MapExporter
 		const double roadHeight = 0.1; // Slight elevation above ground (metres)
 		const double roadThickness = 0.2;
 		double bottomHeight = roadHeight - roadThickness;
+		double sidewalkTop = roadHeight + RealisticDimensions.CurbHeightMeters;
+		double sidewalkWidth = RealisticDimensions.SidewalkWidthMeters;
 
 		foreach (PlacedRoad road in layout.Roads)
 		{
 			Vec3[] centerline = SimplifyCenterline(road.Centerline, CenterlineToleranceMeters(road.Width));
 			double halfWidth = road.Width * 0.5;
+			bool leftSidewalk = road.Source.HasSidewalkLeft;
+			bool rightSidewalk = road.Source.HasSidewalkRight;
 
 			// Create road segments as rectangular brushes along the centerline
 			for (int i = 0; i < centerline.Length - 1; i++)
@@ -641,7 +645,7 @@ public static class MapExporter
 					continue;
 
 				dir = new Vec3(dir.X / len, 0, dir.Z / len);
-				// Perpendicular vector (rotate 90 degrees CCW)
+				// Perpendicular vector (rotate 90 degrees CCW); positive offsets are the way's left side.
 				Vec3 perp = new Vec3(-dir.Z, 0, dir.X);
 
 				// Four corners of the road segment in local map metres
@@ -658,7 +662,43 @@ public static class MapExporter
 					WriteConvexPrismFaces(sw, part, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
 					sw.Write("}\n");
 				}
+
+				// Raised kerb-side sidewalk strips flank the carriageway above the road surface.
+				if (leftSidewalk)
+					WriteSidewalkSegment(sw, a, b, perp, halfWidth, halfWidth + sidewalkWidth, sidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				if (rightSidewalk)
+					WriteSidewalkSegment(sw, a, b, perp, -halfWidth - sidewalkWidth, -halfWidth, sidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			}
+		}
+	}
+
+	/// <summary>Writes one raised sidewalk prism between two lateral offsets alongside a road segment.</summary>
+	private static void WriteSidewalkSegment(
+		StreamWriter sw,
+		Vec3 a,
+		Vec3 b,
+		Vec3 perp,
+		double innerOffset,
+		double outerOffset,
+		double topHeight,
+		double bottomHeight,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		Vec3 c1 = new(a.X + perp.X * innerOffset, 0, a.Z + perp.Z * innerOffset);
+		Vec3 c2 = new(a.X + perp.X * outerOffset, 0, a.Z + perp.Z * outerOffset);
+		Vec3 c3 = new(b.X + perp.X * outerOffset, 0, b.Z + perp.Z * outerOffset);
+		Vec3 c4 = new(b.X + perp.X * innerOffset, 0, b.Z + perp.Z * innerOffset);
+		Polygon corners = new Polygon(new[] { c1, c2, c3, c4 }).EnsureCcw();
+		foreach (Polygon part in PreparePrismParts(corners, unitsPerMeter))
+		{
+			sw.Write("\n{\n");
+			brushCount++;
+			planeDefinitions += part.Count + 2;
+			WriteConvexPrismFaces(sw, part, topHeight, bottomHeight, palette.Route, palette.Wall, palette.Ground, unitsPerMeter);
+			sw.Write("}\n");
 		}
 	}
 

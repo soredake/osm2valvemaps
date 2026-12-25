@@ -144,13 +144,14 @@ public class RoadVegetationTests
 		MapExporter.MapExportResult exported = MapExporter.Export(temp.File("with.map"), withFeatures, options);
 		MapExporter.MapExportResult baseline = MapExporter.Export(temp.File("without.map"), withoutFeatures, options);
 
-		// One road brush, one trunk plus one crown per tree, and one forest ground patch.
+		// One road brush plus its two raised sidewalks, one trunk plus one crown per tree,
+		// and one forest ground patch.
 		int treeCount = withFeatures.Vegetation.Count(veg => veg.Type == VegetationType.Tree);
 		Assert.True(treeCount > 1);
 		// A tree that lands outside the map shell sits inside the sky slab and is dropped as hidden,
 		// so the shape count before that drop is what the layout predicts.
 		Assert.Equal(
-			baseline.Brushes + 1 + (treeCount * RealisticDimensions.TreeBrushCount) + 1,
+			baseline.Brushes + 1 + 2 + (treeCount * RealisticDimensions.TreeBrushCount) + 1,
 			exported.Brushes + exported.HiddenBrushesRemoved);
 		Assert.True(exported.PlaneDefinitions > baseline.PlaneDefinitions);
 		string map = File.ReadAllText(temp.File("with.map"));
@@ -197,8 +198,44 @@ public class RoadVegetationTests
 		MapExporter.MapExportResult baseline = MapExporter.Export(temp.File("noroad.map"), withoutRoad, options);
 
 		Assert.Equal(4, Assert.Single(withRoad.Roads).Centerline.Length - 1);
-		Assert.Equal(baseline.Brushes + 1, exported.Brushes);
-		Assert.Equal(baseline.PlaneDefinitions + 6, exported.PlaneDefinitions);
+		// A residential road gets two raised kerbside sidewalks (6 planes each) beside the road.
+		Assert.Equal(baseline.Brushes + 3, exported.Brushes);
+		Assert.Equal(baseline.PlaneDefinitions + 18, exported.PlaneDefinitions);
+	}
+
+	[Theory]
+	[InlineData("", 2)]
+	[InlineData("both", 2)]
+	[InlineData("left", 1)]
+	[InlineData("right", 1)]
+	[InlineData("no", 0)]
+	[InlineData("separate", 0)]
+	public void SidewalkTagControlsRaisedSidewalkBrushes(string sidewalk, int expectedSidewalks)
+	{
+		string xml = $"""
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+				<bounds minlat="0" maxlat="0.001" minlon="0" maxlon="0.001"/>
+				<node id="1" lat="0.000100" lon="0.0001"/>
+				<node id="2" lat="0.000100" lon="0.0005"/>
+				<way id="20">
+					<nd ref="1"/><nd ref="2"/>
+					<tag k="highway" v="residential"/><tag k="width" v="6"/><tag k="sidewalk" v="{sidewalk}"/>
+				</way>
+			</osm>
+			""";
+		OsmMap map = OsmReader.LoadXml(xml);
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" };
+		MapLayout withRoad = MapLayout.Build(map, projection);
+		MapLayout withoutRoad = MapLayout.Build(map, projection, importRoads: false);
+
+		MapExporter.MapExportResult exported = MapExporter.Export(temp.File("road.map"), withRoad, options);
+		MapExporter.MapExportResult baseline = MapExporter.Export(temp.File("noroad.map"), withoutRoad, options);
+
+		Assert.Equal(baseline.Brushes + 1 + expectedSidewalks, exported.Brushes);
+		Assert.Equal(baseline.PlaneDefinitions + 6 + (expectedSidewalks * 6), exported.PlaneDefinitions);
 	}
 
 	private static List<string> TopLevelMapBlocks(string map)
