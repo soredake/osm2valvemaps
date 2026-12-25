@@ -33,51 +33,7 @@ public static class VmfExporter
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
-			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
-			double bottomMeters = extent.BottomMeters;
-			double topMeters = extent.TopMeters;
-			double h1 = bottomMeters * unitsPerMeter;
-			double h2 = topMeters * unitsPerMeter;
-
-			foreach (Polygon part in building.Parts)
-			{
-				sw.Write("solid\n{\n");
-				sw.Write($"\t\"id\" \"{nextId++}\"\n");
-				solidCount++;
-
-				for (int j = 0; j < part.Count; j++)
-				{
-					Vec3 a = part.At(j);
-					Vec3 b = part.At(j + 1);
-
-					// Wall plane: two points at the bottom edge, one at the top of the next edge.
-					Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
-					Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
-					Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
-					Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
-
-					WriteBuildingSide(sw, v1, v2, v3, uaxis, palette.Wall);
-				}
-
-				// Top and bottom planes use fixed triangles on the horizontal planes z = h2 / h1.
-				sw.Write("\tside\n\t{\n");
-				sw.Write($"\t\t\"plane\" \"({new Vec3(0, 50, h2)}) ({new Vec3(50, 50, h2)}) ({new Vec3(50, 0, h2)})\"\n");
-				sw.Write($"\t\t\"material\" \"{palette.Roof}\"\n");
-				sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
-				sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
-				sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
-				sw.Write("\t}\n");
-
-				sw.Write("\tside\n\t{\n");
-				sw.Write($"\t\t\"plane\" \"({new Vec3(0, 0, h1)}) ({new Vec3(50, 0, h1)}) ({new Vec3(50, 50, h1)})\"\n");
-				sw.Write($"\t\t\"material\" \"{palette.Ceiling}\"\n");
-				sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
-				sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
-				sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
-				sw.Write("\t}\n");
-
-				sw.Write("}\n");
-			}
+			WriteBuildings(sw, building, palette, unitsPerMeter, profile.Family, options.FuncDetail, ref nextId, ref solidCount);
 		}
 
 		IReadOnlyList<(Vec3 Min, Vec3 Max)> boxes = shell.Boxes;
@@ -126,6 +82,87 @@ public static class VmfExporter
 		ExportTreeEntities(sw, layout, unitsPerMeter, ref nextId, ref entityCount);
 
 		return new VmfExportResult(solidCount, entityCount);
+	}
+
+	private static void WriteBuildings(
+		StreamWriter sw,
+		PlacedBuilding building,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		EngineFamily family,
+		bool funcDetail,
+		ref long nextId,
+		ref int solidCount)
+	{
+		if (family != EngineFamily.Source || !funcDetail)
+		{
+			WriteBuildingSolid(sw, building, palette, unitsPerMeter, ref nextId, ref solidCount);
+			return;
+		}
+
+		// Source only: a func_detail is merged into the world at compile time, so a facade no
+		// longer splits a visleaf or a portal. Buildings are the largest brush group, and this is
+		// the single largest compile-time win for Hammer users.
+		sw.Write("entity\n{\n");
+		sw.Write($"\t\"id\" \"{nextId++}\"\n");
+		sw.Write("\t\"classname\" \"func_detail\"\n");
+		WriteBuildingSolid(sw, building, palette, unitsPerMeter, ref nextId, ref solidCount);
+		sw.Write("}\n");
+	}
+
+	private static void WriteBuildingSolid(
+		StreamWriter sw,
+		PlacedBuilding building,
+		MaterialPalette palette,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
+		double bottomMeters = extent.BottomMeters;
+		double topMeters = extent.TopMeters;
+		double h1 = bottomMeters * unitsPerMeter;
+		double h2 = topMeters * unitsPerMeter;
+
+		foreach (Polygon part in building.Parts)
+		{
+			sw.Write("solid\n{\n");
+			sw.Write($"\t\"id\" \"{nextId++}\"\n");
+			solidCount++;
+
+			for (int j = 0; j < part.Count; j++)
+			{
+				Vec3 a = part.At(j);
+				Vec3 b = part.At(j + 1);
+
+				// Wall plane: two points at the bottom edge, one at the top of the next edge.
+				Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
+				Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
+				Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+				Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+
+				WriteBuildingSide(sw, v1, v2, v3, uaxis, palette.Wall);
+			}
+
+			// Top and bottom planes use fixed triangles on the horizontal planes z = h2 / h1.
+			sw.Write("\tside\n\t{\n");
+			sw.Write($"\t\t\"plane\" \"({new Vec3(0, 50, h2)}) ({new Vec3(50, 50, h2)}) ({new Vec3(50, 0, h2)})\"\n");
+			sw.Write($"\t\t\"material\" \"{palette.Roof}\"\n");
+			sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
+			sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
+			sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
+			sw.Write("\t}\n");
+
+			sw.Write("\tside\n\t{\n");
+			sw.Write($"\t\t\"plane\" \"({new Vec3(0, 0, h1)}) ({new Vec3(50, 0, h1)}) ({new Vec3(50, 50, h1)})\"\n");
+			sw.Write($"\t\t\"material\" \"{palette.Ceiling}\"\n");
+			sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
+			sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
+			sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
+			sw.Write("\t}\n");
+
+			sw.Write("}\n");
+		}
 	}
 
 	private static void WriteBuildingSide(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, Vec3 uaxis, string material)

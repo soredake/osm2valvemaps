@@ -370,6 +370,21 @@ public static class Program
 					if (error is not null) return false;
 					cli.Map.ImportRoads = false;
 					break;
+				case "--func-detail":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string funcDetailText, out error))
+						return false;
+					if (!bool.TryParse(funcDetailText, out bool funcDetail))
+					{
+						error = $"Invalid --func-detail value '{funcDetailText}'. Expected true or false.";
+						return false;
+					}
+					cli.Map.FuncDetail = funcDetail;
+					break;
+				case "--no-func-detail":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.Map.FuncDetail = false;
+					break;
 				case "--import-vegetation":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string importVegetationText, out error))
 						return false;
@@ -770,6 +785,8 @@ public static class Program
 		writer.WriteLine("  --no-import-roads          omit road/highway features");
 		writer.WriteLine("  --import-vegetation <bool> import trees and vegetation areas (default true)");
 		writer.WriteLine("  --no-import-vegetation     omit trees and vegetation areas");
+		writer.WriteLine("  --func-detail <bool>       Source only: write buildings as func_detail (default true)");
+		writer.WriteLine("  --no-func-detail           write buildings as world brushes even for Source");
 		writer.WriteLine("  --layers <list>          import layers to build: all, none, or a comma-separated list");
 		writer.WriteLine("                       (roads, water-bodies, landuse, trees, vegetation, amenities,");
 		writer.WriteLine("                        power-lines, boundaries, addresses, indoor-mapping, relations,");

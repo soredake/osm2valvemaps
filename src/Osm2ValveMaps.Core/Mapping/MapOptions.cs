@@ -275,6 +275,13 @@ public sealed class MapOptions
 	/// <summary>Optional campaign transitions written by the GoldSrc MAP exporter.</summary>
 	public IReadOnlyList<CampaignGate>? CampaignGates { get; set; }
 
+	/// <summary>
+	/// Source only: write each building as a <c>func_detail</c> entity instead of world geometry.
+	/// func_detail is merged into the world at compile time, so it removes the same planes from
+	/// the BSP but stops walls from splitting visleaves and portals. GoldSrc ignores this option.
+	/// </summary>
+	public bool FuncDetail { get; set; } = true;
+
 	public double UnitsPerMeter => BaseUnitsPerMeter * Scale;
 	public TargetProfile TargetProfile => TargetProfile.From(Target);
 
@@ -307,6 +314,7 @@ public sealed class MapOptions
 			ImportVegetation = ImportVegetation,
 			Layers = Layers,
 			CampaignGates = CampaignGates,
+			FuncDetail = FuncDetail,
 			Materials = new MaterialOverrides
 			{
 				Wall = Materials.Wall,

@@ -315,6 +315,7 @@ public class ExporterTests
 		Assert.Contains("\"id\" \"1\"\n\"classname\" \"worldspawn\"", vmf);
 		Assert.Contains("\"classname\" \"light_environment\"", vmf);
 		Assert.Contains("\"classname\" \"info_player_start\"", vmf);
+		Assert.Contains("\"classname\" \"func_detail\"", vmf);
 		Assert.Contains("\"material\" \"building_template/building_template007c\"", vmf);
 		Assert.Contains("\"material\" \"building_template/roof_template001a\"", vmf);
 		Assert.Contains("\"material\" \"concrete/concretefloor001a\"", vmf);
@@ -322,7 +323,7 @@ public class ExporterTests
 		Assert.Contains("\"material\" \"tools/toolsskybox\"", vmf);
 
 		List<long> ids = Regex.Matches(vmf, "\"id\" \"([0-9]+)\"").Select(match => long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
-		Assert.Equal(10, ids.Count); // worldspawn + 7 solids + 2 entities
+		Assert.Equal(11, ids.Count); // worldspawn + 7 solids + func_detail + 2 entities
 		Assert.Equal(ids.Count, ids.Distinct().Count());
 
 		List<Vec3> points = ParsePlanePoints(vmf);
@@ -351,6 +352,7 @@ public class ExporterTests
 		string vmf = File.ReadAllText(path);
 		Assert.Contains("\"classname\" \"info_player_deathmatch\"", vmf);
 		Assert.DoesNotContain("\"classname\" \"info_player_start\"", vmf);
+		Assert.DoesNotContain("\"classname\" \"func_detail\"", vmf); // GoldSrc has no func_detail
 		Assert.Contains("\"material\" \"OUT_WALL1A\"", vmf);
 		Assert.Contains("\"material\" \"SKY\"", vmf);
 		Assert.Equal(36.0, GetSpawnOriginZ(vmf));
