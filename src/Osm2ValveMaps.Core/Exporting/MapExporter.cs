@@ -650,10 +650,9 @@ public static class MapExporter
 		if (layout.Roads.Count == 0)
 			return;
 
-		const double roadHeight = 0.1; // Slight elevation above ground (metres)
-		const double roadThickness = 0.2;
-		double bottomHeight = roadHeight - roadThickness;
-		double sidewalkTop = roadHeight + RealisticDimensions.CurbHeightMeters;
+		double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters;
+		double bottomHeight = RealisticDimensions.RoadBottomHeightMeters;
+		double sidewalkTop = RealisticDimensions.SidewalkSurfaceHeightMeters;
 		double sidewalkWidth = RealisticDimensions.SidewalkWidthMeters;
 
 		foreach (PlacedRoad road in layout.Roads)

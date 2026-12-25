@@ -121,7 +121,7 @@ public sealed class ShellGeometry
 		foreach (PlacedBuilding building in layout.Buildings)
 			IncludePolygon(building.Footprint, building.Height);
 
-		double roadTop = 0.1 + RealisticDimensions.CurbHeightMeters;
+		double roadTop = RealisticDimensions.SidewalkSurfaceHeightMeters;
 		foreach (PlacedRoad road in layout.Roads)
 		{
 			double halfWidth = road.Width * 0.5;

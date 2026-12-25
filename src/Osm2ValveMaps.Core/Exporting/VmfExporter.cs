@@ -238,9 +238,10 @@ public static class VmfExporter
 		if (layout.Roads.Count == 0)
 			return;
 
-		const double roadHeight = 0.1; // Slight elevation above ground (metres)
-		const double roadThickness = 0.2;
-		double bottomHeight = roadHeight - roadThickness;
+		double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters;
+		double bottomHeight = RealisticDimensions.RoadBottomHeightMeters;
+		double sidewalkTop = RealisticDimensions.SidewalkSurfaceHeightMeters;
+		double sidewalkWidth = RealisticDimensions.SidewalkWidthMeters;
 
 		foreach (PlacedRoad road in layout.Roads)
 		{
@@ -268,6 +269,30 @@ public static class VmfExporter
 				Polygon corners = new Polygon(new[] { c1, c2, c3, c4 }).EnsureCcw();
 
 				WritePrismSolid(sw, nextId++, corners, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+
+				if (road.Source.HasSidewalkLeft)
+				{
+					Polygon left = new Polygon(new[]
+					{
+						new Vec3(a.X + perp.X * halfWidth, 0, a.Z + perp.Z * halfWidth),
+						new Vec3(a.X + perp.X * (halfWidth + sidewalkWidth), 0, a.Z + perp.Z * (halfWidth + sidewalkWidth)),
+						new Vec3(b.X + perp.X * (halfWidth + sidewalkWidth), 0, b.Z + perp.Z * (halfWidth + sidewalkWidth)),
+						new Vec3(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth),
+					}).EnsureCcw();
+					WritePrismSolid(sw, nextId++, left, sidewalkTop, bottomHeight, palette.Wall, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+				}
+
+				if (road.Source.HasSidewalkRight)
+				{
+					Polygon right = new Polygon(new[]
+					{
+						new Vec3(a.X - perp.X * (halfWidth + sidewalkWidth), 0, a.Z - perp.Z * (halfWidth + sidewalkWidth)),
+						new Vec3(a.X - perp.X * halfWidth, 0, a.Z - perp.Z * halfWidth),
+						new Vec3(b.X - perp.X * halfWidth, 0, b.Z - perp.Z * halfWidth),
+						new Vec3(b.X - perp.X * (halfWidth + sidewalkWidth), 0, b.Z - perp.Z * (halfWidth + sidewalkWidth)),
+					}).EnsureCcw();
+					WritePrismSolid(sw, nextId++, right, sidewalkTop, bottomHeight, palette.Wall, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+				}
 			}
 		}
 	}

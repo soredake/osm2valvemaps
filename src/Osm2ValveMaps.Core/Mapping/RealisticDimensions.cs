@@ -60,8 +60,20 @@ public static class RealisticDimensions
 	/// <summary>Width of one sidewalk strip beside an urban road, in metres.</summary>
 	public const double SidewalkWidthMeters = 1.5;
 
+	/// <summary>Top of the carriageway above ground level, in metres.</summary>
+	public const double RoadSurfaceHeightMeters = 0.1;
+
+	/// <summary>Thickness of a road slab from surface to underside, in metres.</summary>
+	public const double RoadThicknessMeters = 0.2;
+
+	/// <summary>Underside of a road slab in metres; always derived from the surface height.</summary>
+	public const double RoadBottomHeightMeters = RoadSurfaceHeightMeters - RoadThicknessMeters;
+
 	/// <summary>Kerb height: the sidewalk surface sits this far above the carriageway, in metres.</summary>
 	public const double CurbHeightMeters = 0.15;
+
+	/// <summary>Top of a sidewalk above ground level, in metres; derived from the road, never independent.</summary>
+	public const double SidewalkSurfaceHeightMeters = RoadSurfaceHeightMeters + CurbHeightMeters;
 
 	/// <summary>
 	/// Whether a road class gets sidewalks when the way has no <c>sidewalk</c> tag.

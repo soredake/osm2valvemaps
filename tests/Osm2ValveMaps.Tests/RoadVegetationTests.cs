@@ -268,6 +268,35 @@ public class RoadVegetationTests
 		Assert.True(sidewalkTop > roadTop, $"Expected sidewalk top {sidewalkTop} above road top {roadTop}");
 	}
 
+	[Fact]
+	public void VmfRoadExportIncludesRaisedSidewalkSolids()
+	{
+		const string xml = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+				<bounds minlat="0" maxlat="0.001" minlon="0" maxlon="0.001"/>
+				<node id="1" lat="0.000100" lon="0.0001"/>
+				<node id="2" lat="0.000100" lon="0.0005"/>
+				<way id="20">
+					<nd ref="1"/><nd ref="2"/>
+					<tag k="highway" v="residential"/><tag k="width" v="6"/><tag k="sidewalk" v="both"/>
+				</way>
+			</osm>
+			""";
+		OsmMap map = OsmReader.LoadXml(xml);
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" };
+		MapLayout layout = MapLayout.Build(map, projection);
+
+		VmfExporter.VmfExportResult withSidewalks = VmfExporter.Export(temp.File("with.vmf"), layout, options);
+		MapLayout withoutRoads = MapLayout.Build(map, projection, importRoads: false);
+		VmfExporter.VmfExportResult baseline = VmfExporter.Export(temp.File("without.vmf"), withoutRoads, options);
+
+		// One carriageway slab plus two raised sidewalk slabs.
+		Assert.Equal(baseline.Solids + 3, withSidewalks.Solids);
+	}
+
 	private static double HighestFaceZ(string mapText, string material)
 	{
 		double highest = double.NegativeInfinity;
@@ -324,10 +353,11 @@ public class RoadVegetationTests
 		VmfExporter.VmfExportResult exported = VmfExporter.Export(temp.File("with.vmf"), withFeatures, options);
 		VmfExporter.VmfExportResult baseline = VmfExporter.Export(temp.File("without.vmf"), withoutFeatures, options);
 
-		// Road and forest add one solid each; every tree adds one prop_static entity.
+		// The residential road adds its carriageway plus two raised sidewalks, and the forest adds one patch;
+		// every tree adds one prop_static entity.
 		int treeCount = withFeatures.Vegetation.Count(veg => veg.Type == VegetationType.Tree);
 		Assert.True(treeCount > 1);
-		Assert.Equal(baseline.Solids + 2, exported.Solids);
+		Assert.Equal(baseline.Solids + 4, exported.Solids);
 		Assert.Equal(baseline.Entities + treeCount, exported.Entities);
 		string vmf = File.ReadAllText(temp.File("with.vmf"));
 		Assert.Contains("\"classname\" \"prop_static\"", vmf);
