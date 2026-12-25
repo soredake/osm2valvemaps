@@ -51,6 +51,42 @@ public class RegionTests
 	}
 
 	[Fact]
+	public void Analyze_WithoutExplicitBounds_ClipsWaysToOsmExtract()
+	{
+		using var temp = new TempDirectory();
+		string input = temp.File("extract.osm");
+		File.WriteAllText(input, """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+			  <bounds minlat="0" minlon="0" maxlat="0.001" maxlon="0.001"/>
+			  <node id="1" lat="0.0005" lon="0.0001"/>
+			  <node id="2" lat="0.0005" lon="0.0005"/>
+			  <node id="3" lat="0.0005" lon="0.05"/>
+			  <node id="4" lat="0.0001" lon="0.0001"/>
+			  <node id="5" lat="0.0001" lon="0.0002"/>
+			  <node id="6" lat="0.0002" lon="0.0002"/>
+			  <node id="7" lat="0.0002" lon="0.0001"/>
+			  <way id="10">
+			    <nd ref="1"/><nd ref="2"/><nd ref="3"/>
+			    <tag k="highway" v="residential"/>
+			  </way>
+			  <way id="11">
+			    <nd ref="4"/><nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="4"/>
+			    <tag k="building" v="yes"/><tag k="height" v="5"/>
+			  </way>
+			</osm>
+			""");
+		LoadedMap map = new ConversionService().Load(input);
+
+		ConversionAnalysis analysis = new ConversionService().Analyze(map, new MapOptions { Target = MapTarget.Hl1 });
+
+		Assert.False(analysis.HasErrors);
+		Assert.Single(analysis.Preview.Roads);
+		// The way runs to lon 0.05, far beyond the 0.001 extract; it must be clipped before export.
+		Assert.True(analysis.Preview.Shell.OuterMaxX < 3000, $"Shell extended to {analysis.Preview.Shell.OuterMaxX}.");
+	}
+
+	[Fact]
 	public void TilePlanner_SplitsUntilEveryTileMeetsTheFaceBudget()
 	{
 		using var temp = new TempDirectory();

@@ -78,46 +78,158 @@ public sealed class ShellGeometry
 			return new ShellGeometry(outerMin, outerMax, innerMin, innerMax, false);
 		}
 
-		bool first = true;
-		double minX = 0, maxX = 0, minY = 0, maxY = 0, maxZ = 0, maxBuildingAbs = 0;
-		foreach (PlacedBuilding building in layout.Buildings)
-		{
-			foreach (Vec3 vertex in building.Footprint.Vertices)
-			{
-				// Output map space: X = east, Y = -north, Z = height.
-				double x = vertex.X * unitsPerMeter;
-				double y = -vertex.Z * unitsPerMeter;
-				if (first)
-				{
-					minX = maxX = x;
-					minY = maxY = y;
-					first = false;
-				}
-				else
-				{
-					minX = Math.Min(minX, x);
-					maxX = Math.Max(maxX, x);
-					minY = Math.Min(minY, y);
-					maxY = Math.Max(maxY, y);
-				}
-				maxBuildingAbs = Math.Max(maxBuildingAbs, Math.Max(Math.Abs(x), Math.Abs(y)));
-			}
+		bool hasGeometry = false;
+		double minX = 0, maxX = 0, minNorth = 0, maxNorth = 0, maxHeight = 0;
 
-			double height = building.Height * unitsPerMeter;
-			maxZ = Math.Max(maxZ, height);
-			maxBuildingAbs = Math.Max(maxBuildingAbs, height);
+		void IncludePoint(double x, double north, double radius, double top)
+		{
+			double loX = x - radius;
+			double hiX = x + radius;
+			double loNorth = north - radius;
+			double hiNorth = north + radius;
+			if (!hasGeometry)
+			{
+				minX = loX;
+				maxX = hiX;
+				minNorth = loNorth;
+				maxNorth = hiNorth;
+				hasGeometry = true;
+			}
+			else
+			{
+				minX = Math.Min(minX, loX);
+				maxX = Math.Max(maxX, hiX);
+				minNorth = Math.Min(minNorth, loNorth);
+				maxNorth = Math.Max(maxNorth, hiNorth);
+			}
+			if (top > maxHeight)
+				maxHeight = top;
 		}
 
-		var shellInnerMin = new Vec3(minX - Padding, minY - Padding, 0);
-		var shellInnerMax = new Vec3(maxX + Padding, maxY + Padding, maxZ + Padding);
+		void IncludePolygon(Polygon polygon, double top)
+		{
+			foreach (Vec3 vertex in polygon.Vertices)
+				IncludePoint(vertex.X, vertex.Z, 0, top);
+		}
+
+		void IncludeLine(Vec3[] line, double halfWidth, double top)
+		{
+			foreach (Vec3 vertex in line)
+				IncludePoint(vertex.X, vertex.Z, halfWidth, top);
+		}
+
+		foreach (PlacedBuilding building in layout.Buildings)
+			IncludePolygon(building.Footprint, building.Height);
+
+		double roadTop = 0.1 + RealisticDimensions.CurbHeightMeters;
+		foreach (PlacedRoad road in layout.Roads)
+		{
+			double halfWidth = road.Width * 0.5;
+			if (road.Source.HasSidewalkLeft || road.Source.HasSidewalkRight)
+				halfWidth += RealisticDimensions.SidewalkWidthMeters;
+			IncludeLine(road.Centerline, halfWidth, roadTop);
+		}
+
+		foreach (PlacedVegetation vegetation in layout.Vegetation)
+		{
+			if (vegetation.Footprint is not null)
+			{
+				IncludePolygon(vegetation.Footprint, 0.05);
+				continue;
+			}
+
+			double treeHeight = RealisticDimensions.TreeHeightMeters(vegetation.Source.Height);
+			double canopyRadius = RealisticDimensions.TreeCrownFor(treeHeight).BottomRadiusMeters;
+			IncludePoint(vegetation.Position.X, vegetation.Position.Z, canopyRadius, treeHeight);
+		}
+
+		foreach (PlacedWaterBody water in layout.WaterBodies)
+		{
+			if (water.Footprint is not null)
+				IncludePolygon(water.Footprint, 0.02);
+			if (water.Centerline is not null)
+				IncludeLine(water.Centerline, water.Width * 0.5, 0.02);
+		}
+
+		foreach (PlacedLanduse area in layout.Landuse)
+			IncludePolygon(area.Footprint, 0.04);
+
+		foreach (PlacedRailway railway in layout.Railways)
+		{
+			double halfWidth = Math.Max(
+				railway.GaugeMeters * 0.5 + 0.06,
+				RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType) * 0.5);
+			IncludeLine(railway.Centerline, halfWidth, 0.16);
+		}
+
+		foreach (PlacedBarrier barrier in layout.Barriers)
+			IncludeLine(barrier.Centerline, 0.15, barrier.HeightMeters);
+
+		foreach (PlacedPoint point in layout.Points)
+		{
+			(double radius, double top) = point.Source.Kind switch
+			{
+				OsmPointKind.Crossing => (3.5, 0.2),
+				OsmPointKind.BusStop or OsmPointKind.TramStop => (2.2, 2.6),
+				OsmPointKind.Pole => (0.9, 8.0),
+				OsmPointKind.TrafficSignals => (0.55, 5.0),
+				OsmPointKind.RailwayCrossing => (1.6, 3.4),
+				OsmPointKind.Gate => (1.5, 2.5),
+				OsmPointKind.AmenityMarker => (1.2, 2.0),
+				_ => (0.4, 2.65)
+			};
+			IncludePoint(point.Position.X, point.Position.Z, radius, top);
+		}
+
+		foreach (PlacedPowerLine line in layout.PowerLines)
+			IncludeLine(line.Centerline, 0.04, line.HeightMeters);
+
+		foreach (PlacedBoundary boundary in layout.Boundaries)
+			IncludeLine(boundary.Centerline, 0.2, 0.05);
+
+		foreach (PlacedRoute route in layout.Routes)
+			foreach (Vec3[] segment in route.Segments)
+				IncludeLine(segment, 0.2, 0.2);
+
+		foreach (PlacedRestriction restriction in layout.Restrictions)
+			IncludePoint(restriction.Position.X, restriction.Position.Z, 0.4, 2.65);
+
+		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
+			IncludeLine(passage.Centerline, passage.WidthMeters * 0.5 + 0.12, 3.0);
+
+		foreach (PlacedIndoorArea area in layout.IndoorAreas)
+			IncludePolygon(area.Footprint, Math.Max(0, area.LevelMeters + 0.06));
+
+		if (!hasGeometry)
+		{
+			var emptyInnerMin = new Vec3(-EmptyHalfExtent, -EmptyHalfExtent, 0);
+			var emptyInnerMax = new Vec3(EmptyHalfExtent, EmptyHalfExtent, EmptyClearHeight);
+			var emptyOuterMin = new Vec3(emptyInnerMin.X - Thickness, emptyInnerMin.Y - Thickness, -Thickness);
+			var emptyOuterMax = new Vec3(emptyInnerMax.X + Thickness, emptyInnerMax.Y + Thickness, emptyInnerMax.Z + Thickness);
+			ValidateBounds(emptyOuterMin, emptyOuterMax, options, profile, formatLabel);
+			return new ShellGeometry(emptyOuterMin, emptyOuterMax, emptyInnerMin, emptyInnerMax, false);
+		}
+
+		// Output map space: X = east, Y = -north, Z = height.
+		double minXUnits = minX * unitsPerMeter;
+		double maxXUnits = maxX * unitsPerMeter;
+		double minYUnits = -maxNorth * unitsPerMeter;
+		double maxYUnits = -minNorth * unitsPerMeter;
+		double maxHeightUnits = maxHeight * unitsPerMeter;
+
+		var shellInnerMin = new Vec3(minXUnits - Padding, minYUnits - Padding, 0);
+		var shellInnerMax = new Vec3(maxXUnits + Padding, maxYUnits + Padding, maxHeightUnits + Padding);
 		var shellOuterMin = new Vec3(shellInnerMin.X - Thickness, shellInnerMin.Y - Thickness, -Thickness);
 		var shellOuterMax = new Vec3(shellInnerMax.X + Thickness, shellInnerMax.Y + Thickness, shellInnerMax.Z + Thickness);
 
 		double required = MaxAbsCoordinate(shellOuterMin, shellOuterMax);
 		if (required > profile.WorldLimit + 1e-6)
 		{
+			double maxGeometryAbs = Math.Max(
+				Math.Max(Math.Abs(minXUnits), Math.Abs(maxXUnits)),
+				Math.Max(Math.Max(Math.Abs(minYUnits), Math.Abs(maxYUnits)), maxHeightUnits));
 			double available = profile.WorldLimit - Padding - Thickness;
-			double suggestedScale = maxBuildingAbs > 0 ? options.Scale * available / maxBuildingAbs : options.Scale;
+			double suggestedScale = maxGeometryAbs > 0 ? options.Scale * available / maxGeometryAbs : options.Scale;
 			double? suggested = null;
 			string hint = " or choose a profile with a larger world bound";
 			if (suggestedScale > 0 && suggestedScale < options.Scale)

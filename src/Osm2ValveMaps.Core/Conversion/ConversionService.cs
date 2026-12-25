@@ -244,7 +244,11 @@ public sealed class ConversionService : IConversionService
 
 	private static MapLayout GetLayout(LoadedMap map, MapOptions options, CancellationToken ct)
 	{
-		var key = new LayoutKey(options.RotationDegrees, options.Bounds, options.ImportRoads, options.ImportVegetation);
+		// The OSM <bounds> is both the projection origin and the export region unless the
+		// caller supplies an explicit crop, so ways that extend past the extract are clipped.
+		GeoBounds origin = options.Bounds ?? map.Map.Bounds;
+		GeoBounds? regionBounds = options.Bounds ?? (map.Map.Bounds.IsValid ? map.Map.Bounds : null);
+		var key = new LayoutKey(options.RotationDegrees, regionBounds, options.Layers.Mask, options.ImportRoads, options.ImportVegetation);
 		lock (map.LayoutLock)
 		{
 			if (map.Layouts.TryGetValue(key, out MapLayout? cached))
@@ -252,9 +256,8 @@ public sealed class ConversionService : IConversionService
 		}
 
 		ct.ThrowIfCancellationRequested();
-		GeoBounds origin = options.Bounds ?? map.Map.Bounds;
 		var projection = new MapProjection(origin.CenterLat, origin.CenterLon, options.RotationDegrees);
-		MapLayout layout = MapLayout.Build(map.Map, projection, options.Bounds, options.ImportRoads, options.ImportVegetation, options.Layers);
+		MapLayout layout = MapLayout.Build(map.Map, projection, regionBounds, options.ImportRoads, options.ImportVegetation, options.Layers);
 		lock (map.LayoutLock)
 		{
 			map.Layouts[key] = layout;

@@ -65,7 +65,7 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `--profile <name>` | Target `hl1`, `cs16`, `sven`, `xash`, or `hl2`. Applies to every exported format. |
    | `--scale <factor>` | Multiply the default 30 Hammer units per metre (default `1.0`). |
    | `--rotation <degrees>` | Rotate the projected map counter-clockwise (default `0`). |
-   | `--bounds <minLat,minLon,maxLat,maxLon>` | Crop to a geographic box before projecting. |
+   | `--bounds <minLat,minLon,maxLat,maxLon>` | Crop to a geographic box before projecting. Defaults to the extract's `<bounds>` when present, so ways extending past the extract are clipped rather than exported whole. |
    | `--tile auto` | Split the region into a set of maps that each fit the face and clipnode budgets. |
    | `--tile-max-faces <n>` | Per-tile estimated face budget including the shell (default `4000`). |
    | `--tile-max-clipnodes <n>` | Per-tile GoldSrc collision-hull clipnode budget (default `24575`, 75% of the 32,767 ceiling). |

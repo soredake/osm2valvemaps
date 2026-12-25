@@ -788,7 +788,7 @@ public static class Program
 		writer.WriteLine("  --rail-steel <name>  railway rail texture/material override");
 		writer.WriteLine("  --fence <name>       fence/wall barrier texture/material override");
 		writer.WriteLine("  --route <name>       route ribbon texture/material override");
-		writer.WriteLine("  --bounds <box>       crop to minLat,minLon,maxLat,maxLon before projecting");
+		writer.WriteLine("  --bounds <box>       crop to minLat,minLon,maxLat,maxLon before projecting (default: OSM bounds)");
 		writer.WriteLine("  --import-roads <bool>      import road/highway features (default true)");
 		writer.WriteLine("  --no-import-roads          omit road/highway features");
 		writer.WriteLine("  --import-vegetation <bool> import trees and vegetation areas (default true)");

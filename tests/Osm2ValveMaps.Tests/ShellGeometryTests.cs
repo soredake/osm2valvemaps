@@ -110,6 +110,25 @@ public class ShellGeometryTests
 	}
 
 	[Fact]
+	public void RoadOnlyLayout_ExtendsShellToRoadWidth()
+	{
+		var road = new PlacedRoad(
+			new OsmRoad(1, [1, 2], "residential", null, null, false, false, 8, null, false, null),
+			[new Vec3(0, 0, 0), new Vec3(0, 0, 20)],
+			8);
+		var layout = new MapLayout([], [road], [], [], 0, 0, 0);
+		var options = new MapOptions { Target = MapTarget.Hl1 };
+
+		ShellGeometry shell = ShellGeometry.Compute(layout, options, TargetProfile.Hl1, ".map (hl1)");
+
+		Assert.True(shell.HasBuildings);
+		// Road runs 20 m north from the origin, so the shell must span it with padding and thickness.
+		Assert.True(shell.OuterMin.Y <= -792);
+		Assert.True(shell.OuterMax.Y >= 192);
+		Assert.True(shell.OuterMax.Z >= 192);
+	}
+
+	[Fact]
 	public void EmptyLayout_StillValidatesHugeScale()
 	{
 		// Empty layout is fixed-size and independent of scale, so even extreme scales pass.

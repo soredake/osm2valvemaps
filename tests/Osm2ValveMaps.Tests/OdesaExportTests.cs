@@ -11,11 +11,11 @@ public class OdesaExportTests
 {
 	private static readonly Dictionary<string, int> ExpectedFacesPerTexture = new(StringComparer.Ordinal)
 	{
-		["OUT_WALL1A"] = 6503,     // building walls, road/sidewalk sides, poles, signs
+		["OUT_WALL1A"] = 6509,     // building walls, road/sidewalk sides, poles, signs
 		["OUT_GALV1"] = 1614,      // rails
 		["OUT_SHRB1"] = 1530,      // one crown cone per tree
-		["OUT_ROOF4"] = 1532,      // roofs, signal heads, wire
-		["TRRM_WOOD"] = 1480,      // tree trunks
+		["OUT_ROOF4"] = 1544,      // roofs, signal heads, wire
+		["TRRM_WOOD"] = 1530,      // tree trunks
 		["C1A0_LABFLRB"] = 1418,   // building bottoms, zebra stripes, indoor slabs
 		["OUT_GRAVEL"] = 729,      // ground patches, road and sidewalk undersides
 		["OUT_WALL8"] = 258,       // barriers and fences
@@ -37,9 +37,9 @@ public class OdesaExportTests
 			layout,
 			new MapOptions { Target = MapTarget.Sven });
 
-		Assert.Equal(2392, result.Brushes);
-		Assert.Equal(15619, result.PlaneDefinitions);
-		Assert.Equal(67, result.HiddenBrushesRemoved);
+		Assert.Equal(2400, result.Brushes);
+		Assert.Equal(15687, result.PlaneDefinitions);
+		Assert.Equal(59, result.HiddenBrushesRemoved);
 		Assert.Equal(5, result.DiscardedDegenerateParts);
 		Assert.Equal(result.Brushes, MapExporter.CountSledgeSolids(mapPath));
 

@@ -88,6 +88,23 @@ public class LayerImportTests
 	}
 
 	[Fact]
+	public void Analyze_LayerChange_DoesNotReuseCachedLayout()
+	{
+		using var temp = new TempDirectory();
+		string input = temp.File("layered.osm");
+		File.WriteAllText(input, LayeredOsm);
+		var service = new ConversionService();
+		LoadedMap map = service.Load(input);
+
+		ConversionAnalysis all = service.Analyze(map, new MapOptions());
+		Assert.Single(all.Preview.Roads);
+
+		OsmLayerSet noRoads = OsmLayerSet.All.With(OsmLayer.Roads, false);
+		ConversionAnalysis filtered = service.Analyze(map, new MapOptions { Layers = noRoads });
+		Assert.Empty(filtered.Preview.Roads);
+	}
+
+	[Fact]
 	public void LayerNames_ParseSets()
 	{
 		Assert.True(OsmLayers.TryParse("water bodies", out OsmLayer water));
