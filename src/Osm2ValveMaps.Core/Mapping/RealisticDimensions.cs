@@ -88,6 +88,12 @@ public static class RealisticDimensions
 	/// <summary>Height of each canopy ring, as a fraction of the tree's height.</summary>
 	private static readonly double[] CanopyHeightFractions = [0.3, 0.58, 1.0];
 
+	/// <summary>Number of canopy tiers in a tree crown (rings minus one).</summary>
+	public static int TreeCanopyTierCount => CanopyRadiusFractions.Length - 1;
+
+	/// <summary>Brushes one tree costs in a brush format: the trunk plus one per canopy tier.</summary>
+	public static int TreeBrushCount => 1 + TreeCanopyTierCount;
+
 	/// <summary>
 	/// One tier of a conifer-shaped crown: a frustum that tapers from <paramref name="BottomRadiusMeters"/>
 	/// to <paramref name="TopRadiusMeters"/> between <paramref name="BottomMeters"/> and <paramref name="TopMeters"/>.

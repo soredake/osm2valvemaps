@@ -15,9 +15,17 @@ public static class MapExporter
 	private const int MaximumConvexCorners = 12; // GoldSrc face cap stays well below hlbsp MAXPOINTS.
 
 	// Every ribbon and road is one brush per centreline segment, so a curve with 20 nodes
-	// costs 20 brushes and 120 planes. Dropping points that miss the chord by less than
-	// 0.35 m keeps the shape (well under OSM node spacing) and removes most of them.
-	private const double CenterlineToleranceMeters = 0.35;
+	// costs 20 brushes and 120 planes. Douglas-Peucker drops points that sit on the chord.
+	// The allowed sideways move is half the feature width, capped at 0.35 m: a 6.5 m road
+	// may straighten a little, a 0.3 m fence or a 0.08 m wire keeps its line.
+	private const double MaximumCenterlineToleranceMeters = 0.35;
+
+	/// <summary>Segments shorter than this are duplicate points, not geometry.</summary>
+	private const double MinimumSegmentMeters = 0.05;
+
+	/// <summary>Sideways move a centreline of the given width may take when simplified.</summary>
+	public static double CenterlineToleranceMeters(double widthMeters) =>
+		Math.Clamp(widthMeters * 0.5, MinimumSegmentMeters, MaximumCenterlineToleranceMeters);
 
 	public sealed record MapExportResult(int Brushes, int Entities, int PlaneDefinitions, int DiscardedDegenerateParts);
 
@@ -367,7 +375,7 @@ public static class MapExporter
 
 		foreach (PlacedRoad road in layout.Roads)
 		{
-			Vec3[] centerline = SimplifyCenterline(road.Centerline, CenterlineToleranceMeters);
+			Vec3[] centerline = SimplifyCenterline(road.Centerline, CenterlineToleranceMeters(road.Width));
 			double halfWidth = road.Width * 0.5;
 
 			// Create road segments as rectangular brushes along the centerline
@@ -651,11 +659,13 @@ public static class MapExporter
 	}
 
 	/// <summary>
-	/// Drops centreline points that lie within <see cref="CenterlineToleranceMeters"/> of the
-	/// chord (Douglas–Peucker in the X/Z plane). Sharp corners survive because they miss the
-	/// chord, so roads and rails keep their layout and cost far fewer brushes.
+	/// Drops centreline points that lie within <paramref name="toleranceMeters"/> of the
+	/// chord (Douglas–Peucker in the X/Z plane) and points closer than 5 cm to a kept
+	/// neighbour. Sharp corners survive because they miss the chord. A closed loop keeps its
+	/// repeated first/last point, so the ring stays closed; a degenerate chord (first point
+	/// equal to last) splits at the point farthest from it.
 	/// </summary>
-	private static Vec3[] SimplifyCenterline(Vec3[] points, double toleranceMeters)
+	public static Vec3[] SimplifyCenterline(Vec3[] points, double toleranceMeters)
 	{
 		if (points.Length < 3)
 			return points;
@@ -691,10 +701,19 @@ public static class MapExporter
 			pending.Push((worstIndex, last));
 		}
 
+		// A kept point that lands within 5 cm of the previous kept point would only make a
+		// zero-length segment, which exports as a brush with no width. The last point stays
+		// so an open line keeps its end and a closed ring keeps its closing point.
 		var simplified = new List<Vec3>(points.Length);
 		for (int i = 0; i < points.Length; i++)
-			if (keep[i])
-				simplified.Add(points[i]);
+		{
+			if (!keep[i])
+				continue;
+			bool isLast = i == points.Length - 1;
+			if (!isLast && simplified.Count > 0 && Vec3.DistanceXZ(simplified[^1], points[i]) < MinimumSegmentMeters)
+				continue;
+			simplified.Add(points[i]);
+		}
 
 		return simplified.ToArray();
 	}
@@ -733,7 +752,7 @@ public static class MapExporter
 	{
 		if (centerline.Length < 2 || width <= 0)
 			return;
-		centerline = SimplifyCenterline(centerline, CenterlineToleranceMeters);
+		centerline = SimplifyCenterline(centerline, CenterlineToleranceMeters(width));
 		double halfWidth = width * 0.5;
 		for (int i = 0; i < centerline.Length - 1; i++)
 		{

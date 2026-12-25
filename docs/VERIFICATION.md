@@ -118,32 +118,36 @@ file, so every number can be checked with `grep -c`:
 
 | Texture | What it draws | Before | After | Change |
 | --- | --- | ---: | ---: | ---: |
-| `OUT_WALL1A` | building walls, road sides, poles, signs | 7,399 | 5,918 | −1,481 |
+| `OUT_WALL1A` | building walls, road sides, poles, signs | 7,399 | 5,930 | −1,469 |
 | `OUT_SHRB1` | tree canopy (two tiers instead of three) | 4,590 | 3,060 | −1,530 |
-| `OUT_GALV1` | rails and rail steel | 2,376 | 1,284 | −1,092 |
-| `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,647 | −168 |
+| `OUT_GALV1` | rails and rail steel | 2,376 | 1,632 | −744 |
+| `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,671 | −144 |
 | `C1A0_LABFLRB` | building bottoms, indoor slabs | 1,749 | 1,683 | −66 |
 | `TRRM_WOOD` | tree trunks | 1,530 | 1,530 | 0 |
 | `OUT_GRAVEL` | rail bed and ground patches | 852 | 554 | −298 |
 | `OUT_PAVE1` | route ribbons | 780 | 156 | −624 |
-| `OUT_WALL8` | barriers and fences | 372 | 246 | −126 |
+| `OUT_WALL8` | barriers and fences | 372 | 258 | −114 |
 | `OUT_PAVE2` | road surfaces | 365 | 158 | −207 |
 | `SKY` | sky shell | 30 | 30 | 0 |
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
-| **Total** | | **21,859** | **16,267** | **−5,592** |
+| **Total** | | **21,859** | **16,663** | **−5,196** |
 
-Brushes fell from 3,224 to 2,394 (−830). The −1,530 on `OUT_SHRB1` is the
-removed canopy tier, one brush per tree. The rest (−4,062) is the centreline
-merge, spread over the materials that draw long ribbons: rails, route ribbons,
-road surfaces and road sides.
+Brushes fell from 3,224 to 2,460 (−764), that is −23.8% of the planes. The
+−1,530 on `OUT_SHRB1` is the removed canopy tier, one brush per tree. The rest
+(−3,666) is the centreline merge, spread over the materials that draw long
+ribbons: rails, route ribbons, road surfaces and road sides.
 
-The merge uses Douglas–Peucker on each centreline with a 0.35 m tolerance, well
-under OSM node spacing, so layout and road width do not change; only points that
-sit on the chord are dropped. One brush per straight run replaces one brush per
-node pair. The canopy lost its smallest tier, which was a few centimetres of
-radius wide.
+The merge uses Douglas–Peucker on each centreline. The allowed sideways move is
+half the feature width, capped at 0.35 m, so a 6.5 m road straightens by up to
+0.35 m while a 0.12 m rail and a 0.3 m fence keep their line. That tolerance is
+well under OSM node spacing; only points that sit on the chord are dropped. One
+brush per straight run replaces one brush per node pair. Duplicate points and
+steps under 5 cm are removed too, because they export as brushes with no width.
+A closed way (a roundabout, a loop route) keeps its repeated first node, so the
+ring stays closed. The canopy lost its smallest tier, which was a few
+centimetres of radius wide.
 
-The single map still exceeds `MAX_MAP_CLIPNODES` at 16,267 planes (the measured
+The single map still exceeds `MAX_MAP_CLIPNODES` at 16,663 planes (the measured
 cost is about 2.7 clipnodes per plane on these dense tiles, so the safe single
 map is near 11,000-12,000 planes), therefore `--tile auto` stays the answer for
 this extract.
