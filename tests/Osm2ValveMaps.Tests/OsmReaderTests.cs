@@ -62,6 +62,30 @@ public class OsmReaderTests
 	}
 
 	[Fact]
+	public void LoadXml_UsesBuildingKindHeightWhenMeasurementsAreMissing()
+	{
+		string xml = Osm(Bounds + SquareNodes
+			+ ClosedWay(10, """<tag k="building" v="apartments"/>""")
+			+ ClosedWay(11, """<tag k="building" v="house"/>"""));
+
+		OsmMap map = OsmReader.LoadXml(xml);
+
+		Assert.Equal(15.0, map.Buildings.Single(building => building.Id == 10).Height);
+		Assert.Equal(6.0, map.Buildings.Single(building => building.Id == 11).Height);
+	}
+
+	[Fact]
+	public void LoadXml_SkipsTunnelHighwaysAtGroundLevel()
+	{
+		string xml = Osm(Bounds + SquareNodes
+			+ """<way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="tunnel" v="yes"/></way>""");
+
+		OsmMap map = OsmReader.LoadXml(xml);
+
+		Assert.Empty(map.Roads);
+	}
+
+	[Fact]
 	public void LoadXml_ExplicitHeightWinsOverLevels()
 	{
 		string xml = Osm(Bounds + SquareNodes + ClosedWay(10,

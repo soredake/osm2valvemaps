@@ -932,8 +932,10 @@ public static class OsmReader
 
 		bool isBuildingPassage = string.Equals(tunnelValue, BuildingPassageValue, StringComparison.OrdinalIgnoreCase);
 
-		// Build road if highway tag present (building passages become indoor corridors instead)
-		if (highwayType is not null && !isBuildingPassage && nodeIds.Length >= 2)
+		// Build road if highway tag present (building passages become indoor corridors instead).
+		// Tunnel ways have no elevation/portal model, so drawing them at ground level would cut
+		// straight through buildings; omit them rather than emit overlapping solid roads.
+		if (highwayType is not null && !isBuildingPassage && !isTunnel && nodeIds.Length >= 2)
 		{
 			var road = new OsmRoad(id, nodeIds, highwayType, name, layer, isBridge, isTunnel, width, surface, oneway, lanes)
 			{
@@ -1204,7 +1206,11 @@ public static class OsmReader
 		double levels = way.Levels ?? 0;
 		if (levels <= 0)
 			levels = 1;
-		double height = way.Height ?? levels * DefaultLevelHeight;
+		double height = way.Height is > 0
+			? way.Height.Value
+			: way.Levels is > 0
+				? way.Levels.Value * DefaultLevelHeight
+				: BuildingVerticalExtent.DefaultHeightMeters(way.BuildingKind);
 		if (height <= 0 || !double.IsFinite(height))
 			height = DefaultLevelHeight;
 
