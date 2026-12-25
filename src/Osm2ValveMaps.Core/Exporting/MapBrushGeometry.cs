@@ -11,6 +11,7 @@ public readonly record struct MapPlane(Vec3 Normal, double Distance)
 
 /// <summary>A world brush read back from a Valve 220 .map file.</summary>
 public sealed record MapBrush(
+	int Ordinal,
 	int FirstLine,
 	int LastLine,
 	IReadOnlyList<string> FaceTextures,
@@ -40,6 +41,7 @@ public static class MapBrushGeometry
 		var faceLines = new List<int>();
 		int depth = 0;
 		int brushStart = -1;
+		int ordinal = -1;
 		for (int i = worldStart; i < lines.Length; i++)
 		{
 			string text = lines[i].Trim();
@@ -49,6 +51,7 @@ public static class MapBrushGeometry
 				if (depth == 2)
 				{
 					brushStart = i;
+					ordinal++;
 					faceLines.Clear();
 				}
 
@@ -59,7 +62,7 @@ public static class MapBrushGeometry
 			{
 				if (depth == 2 && brushStart >= 0)
 				{
-					MapBrush? brush = Build(lines, brushStart, i, faceLines);
+					MapBrush? brush = Build(lines, ordinal, brushStart, i, faceLines);
 					if (brush is not null)
 						brushes.Add(brush);
 					brushStart = -1;
@@ -78,7 +81,7 @@ public static class MapBrushGeometry
 		return brushes;
 	}
 
-	private static MapBrush? Build(string[] lines, int firstLine, int lastLine, List<int> faceLines)
+	private static MapBrush? Build(string[] lines, int ordinal, int firstLine, int lastLine, List<int> faceLines)
 	{
 		if (faceLines.Count < 4)
 			return null;
@@ -118,7 +121,7 @@ public static class MapBrushGeometry
 
 		var min = new Vec3(vertices.Min(vertex => vertex.X), vertices.Min(vertex => vertex.Y), vertices.Min(vertex => vertex.Z));
 		var max = new Vec3(vertices.Max(vertex => vertex.X), vertices.Max(vertex => vertex.Y), vertices.Max(vertex => vertex.Z));
-		return new MapBrush(firstLine, lastLine, textures, min, max, planes, vertices);
+		return new MapBrush(ordinal, firstLine, lastLine, textures, min, max, planes, vertices);
 	}
 
 	/// <summary>Corners of the convex volume that all listed planes bound.</summary>

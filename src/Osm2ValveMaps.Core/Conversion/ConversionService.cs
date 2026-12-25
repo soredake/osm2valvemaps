@@ -209,7 +209,8 @@ public sealed class ConversionService : IConversionService
 					return new ConversionFileResult(
 						ExportFormat.Map,
 						resultPath,
-						$"{result.Brushes} brushes, {result.PlaneDefinitions} plane definitions, {result.Entities} entities ({job.Options.TargetProfile.Name}){discarded}{hidden}");
+						$"{result.Brushes} brushes, {result.PlaneDefinitions} plane definitions, {result.Entities} entities ({job.Options.TargetProfile.Name}){discarded}{hidden}",
+						result.Stats);
 				}
 				case ExportFormat.Vmf:
 				{

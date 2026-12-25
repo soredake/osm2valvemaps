@@ -142,7 +142,8 @@ public static class Program
 					options.TileMaxClipnodes,
 					options.Compile,
 					compileTarget,
-					compileOptions),
+					compileOptions,
+					options.Stats),
 				service,
 				new CompilationService(),
 				stdout,
@@ -233,6 +234,8 @@ public static class Program
 					_ => file.Format.ToString().ToLowerInvariant()
 				};
 				stdout.WriteLine($"{prefix}: {file.Summary} -> {file.Path}");
+				if (options.Stats)
+					WriteStats(stdout, file);
 			}
 
 			if (compilePlan is not null)
@@ -551,6 +554,11 @@ public static class Program
 					if (error is not null) return false;
 					cli.IncrementalRad = true;
 					break;
+				case "--stats":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.Stats = true;
+					break;
 				case "--verbose":
 				case "-verbose":
 					RejectInlineValue(lowered, inlineValue, ref error);
@@ -786,6 +794,7 @@ public static class Program
 		writer.WriteLine("  --low-memory-rad     use sparse VIS matrix for RAD (GoldSrc: -vismatrix sparse)");
 		writer.WriteLine("  --texdata <kb>       texture memory limit in KB (GoldSrc: -texdata)");
 		writer.WriteLine("  --lightdata <kb>     lighting memory limit in KB (GoldSrc RAD: -lightdata)");
+		writer.WriteLine("  --stats              print brushes, planes and entities per layer and per texture for every .map written");
 		writer.WriteLine("  --verbose            print verbose diagnostics and pass -verbose to GoldSrc compiler stages");
 		writer.WriteLine("  --only-ents          entity-only CSG pass (-onlyents) to update entities without rebuilding geometry");
 		writer.WriteLine("  --incremental-rad    incremental RAD (-incremental) to reuse lighting between compiles");
@@ -808,6 +817,14 @@ public static class Program
 		writer.WriteLine("GoldSrc profiles use stock halflife.wad texture names (15 characters max):");
 		writer.WriteLine("wall OUT_WALL1A, roof OUT_ROOF4, ceiling C1A0_LABFLRB, ground OUT_GRAVEL, sky SKY.");
 		writer.WriteLine("The hl2 profile uses Source material paths (VMF defaults) and Source spawn height.");
+	}
+
+	internal static void WriteStats(TextWriter writer, ConversionFileResult file)
+	{
+		if (file.Stats is null)
+			return;
+		foreach (string line in file.Stats.Format(file.Path))
+			writer.WriteLine(line);
 	}
 
 	internal static void WriteVerboseCompilation(TextWriter stdout, CompilationResult compileResult)
@@ -864,6 +881,7 @@ public static class Program
 		public bool LowMemoryRad { get; set; }
 		public int TexDataKb { get; set; }
 		public int LightDataKb { get; set; }
+		public bool Stats { get; set; }
 		public bool Verbose { get; set; }
 		public bool OnlyEntities { get; set; }
 		public bool IncrementalRad { get; set; }

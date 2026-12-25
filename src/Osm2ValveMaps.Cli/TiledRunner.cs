@@ -17,7 +17,8 @@ internal sealed record TiledRunRequest(
 	int ClipnodeBudget,
 	bool Compile,
 	MapTarget CompileTarget,
-	CompileOptions CompileOptions);
+	CompileOptions CompileOptions,
+	bool Stats = false);
 
 /// <summary>Exports one budget-aware tile set and optional campaign links from the CLI.</summary>
 internal static class TiledRunner
@@ -137,7 +138,11 @@ internal static class TiledRunner
 				}
 
 				foreach (ConversionFileResult file in result.Files)
+				{
 					stdout.WriteLine($"{FormatPrefix(file.Format)}: {file.Summary} -> {file.Path}");
+					if (request.Stats)
+						Program.WriteStats(stdout, file);
+				}
 
 				if (compilePlans.TryGetValue(tile.Name, out CompilationPlan? compilePlan))
 				{

@@ -50,6 +50,18 @@ public class OdesaExportTests
 
 		// The total must be the sum of the parts, so a new texture cannot slip in unseen.
 		Assert.Equal(ExpectedFacesPerTexture.Values.Sum(), result.PlaneDefinitions);
+
+		// --stats prints these, so they must agree with the file and with the totals.
+		MapStats stats = Assert.IsType<MapStats>(result.Stats);
+		Assert.Equal(result.Brushes, stats.Brushes);
+		Assert.Equal(result.PlaneDefinitions, stats.Planes);
+		Assert.Equal(result.Entities, stats.Entities);
+		Assert.Equal(result.PlaneDefinitions, stats.Faces);
+		Assert.Equal(faces.Count, stats.FacesPerTexture.Count);
+		foreach ((string texture, int expected) in faces)
+			Assert.Equal(expected, stats.FacesPerTexture[texture]);
+		Assert.Contains(stats.Layers, layer => layer.Layer == "buildings" && layer.Brushes > 0);
+		Assert.Contains(stats.Layers, layer => layer.Layer == "routes" && layer.Planes == 78);
 	}
 
 	private static MapLayout BuildOdesaLayout()

@@ -32,7 +32,11 @@ public static class MapExporter
 		int Entities,
 		int PlaneDefinitions,
 		int DiscardedDegenerateParts,
-		int HiddenBrushesRemoved = 0);
+		int HiddenBrushesRemoved = 0,
+		MapStats? Stats = null);
+
+	/// <summary>What one source layer wrote, by brush ordinal, so dropped brushes can be traced.</summary>
+	private readonly record struct ExportSection(string Name, int FirstBrush, int Brushes, int Planes, int Entities);
 
 	/// <summary>How far outside a plane a corner may sit and still count as inside the brush.</summary>
 	private const double HiddenBrushEpsilon = 0.1;
@@ -60,6 +64,7 @@ public static class MapExporter
 		int discardedDegenerateParts = 0;
 		int entityCount = 2;
 		int brushModel = 1;
+		var sections = new List<ExportSection>();
 		using StreamWriter sw = ExportHelpers.CreateWriter(path);
 
 		sw.Write($"// Game: {profile.GameTitle}\n");
@@ -69,6 +74,7 @@ public static class MapExporter
 		sw.Write("\"mapversion\" \"220\"\n");
 		sw.Write($"\"skyname\" \"{Skyname}\"\n");
 
+		int sectionBrush = brushCount, sectionPlanes = planeDefinitions, sectionEntities = entityCount;
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
@@ -117,6 +123,11 @@ public static class MapExporter
 			}
 		}
 
+		sections.Add(new ExportSection("buildings", sectionBrush, brushCount - sectionBrush, planeDefinitions - sectionPlanes, entityCount - sectionEntities));
+
+		sectionBrush = brushCount;
+		sectionPlanes = planeDefinitions;
+		sectionEntities = entityCount;
 		IReadOnlyList<(Vec3 Min, Vec3 Max)> boxes = shell.Boxes;
 		for (int i = 0; i < boxes.Count; i++)
 		{
@@ -127,10 +138,20 @@ public static class MapExporter
 			planeDefinitions += 6;
 		}
 
+		sections.Add(new ExportSection("shell", sectionBrush, brushCount - sectionBrush, planeDefinitions - sectionPlanes, entityCount - sectionEntities));
+
 		// Roads and vegetation are world geometry and must be emitted inside worldspawn.
+		sectionBrush = brushCount;
+		sectionPlanes = planeDefinitions;
+		sectionEntities = entityCount;
 		ExportRoads(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
+		sections.Add(new ExportSection("roads", sectionBrush, brushCount - sectionBrush, planeDefinitions - sectionPlanes, entityCount - sectionEntities));
+		sectionBrush = brushCount;
+		sectionPlanes = planeDefinitions;
+		sectionEntities = entityCount;
 		ExportVegetation(sw, layout, options, profile, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, ref brushModel, ref entityCount);
-		ExportLayerFeatures(sw, layout, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		sections.Add(new ExportSection("vegetation", sectionBrush, brushCount - sectionBrush, planeDefinitions - sectionPlanes, entityCount - sectionEntities));
+		ExportLayerFeatures(sw, layout, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, sections);
 
 		sw.Write("}\n"); // end world
 
@@ -151,6 +172,10 @@ public static class MapExporter
 		sw.Write("\"angles\" \"0 0 0\"\n");
 		sw.Write("}\n");
 
+		sections.Add(new ExportSection("light and spawn", 0, 0, 0, 2));
+		sectionBrush = brushCount;
+		sectionPlanes = planeDefinitions;
+		sectionEntities = entityCount;
 		if (options.CampaignGates is { Count: > 0 } gates)
 		{
 			if (profile.Family != EngineFamily.GoldSrc)
@@ -182,14 +207,44 @@ public static class MapExporter
 
 		// The file is complete: drop brushes that another solid brush already covers. They are
 		// invisible in the game, so this costs no detail but saves their brushes and planes.
+		sections.Add(new ExportSection("campaign gates", sectionBrush, brushCount - sectionBrush, planeDefinitions - sectionPlanes, entityCount - sectionEntities));
+
 		sw.Dispose();
-		(int hiddenBrushes, int hiddenFaces) = RemoveHiddenBrushes(path);
+		(int hiddenBrushes, int hiddenFaces, IReadOnlyList<MapBrush> removed, IReadOnlyDictionary<string, int> textures) = RemoveHiddenBrushes(path);
+		MapStats stats = BuildStats(sections, removed, textures);
 		return new MapExportResult(
 			brushCount - hiddenBrushes,
 			entityCount,
 			planeDefinitions - hiddenFaces,
 			discardedDegenerateParts,
-			hiddenBrushes);
+			hiddenBrushes,
+			stats);
+	}
+
+	/// <summary>Turns the section marks and the per-texture counts into one report.</summary>
+	private static MapStats BuildStats(
+		IReadOnlyList<ExportSection> sections,
+		IReadOnlyList<MapBrush> removed,
+		IReadOnlyDictionary<string, int> textures)
+	{
+		var stats = new MapStats();
+		foreach (ExportSection section in sections)
+		{
+			int brushes = section.Brushes;
+			int planes = section.Planes;
+			foreach (MapBrush brush in removed)
+			{
+				if (brush.Ordinal < section.FirstBrush || brush.Ordinal >= section.FirstBrush + section.Brushes)
+					continue;
+				brushes--;
+				planes -= brush.FaceCount;
+			}
+
+			stats.AddLayer(section.Name, brushes, planes, section.Entities);
+		}
+
+		stats.SetTextures(textures);
+		return stats;
 	}
 
 	/// <summary>
@@ -198,12 +253,12 @@ public static class MapExporter
 	/// Such a brush is never visible and adds nothing to collision, so dropping it changes no
 	/// pixels.
 	/// </summary>
-	private static (int Brushes, int Faces) RemoveHiddenBrushes(string path)
+	private static (int Brushes, int Faces, IReadOnlyList<MapBrush> Removed, IReadOnlyDictionary<string, int> Textures) RemoveHiddenBrushes(string path)
 	{
 		string[] lines = File.ReadAllLines(path);
 		IReadOnlyList<MapBrush> brushes = MapBrushGeometry.ReadWorldBrushes(lines);
 		if (brushes.Count < 2)
-			return (0, 0);
+			return (0, 0, [], new Dictionary<string, int>(StringComparer.Ordinal));
 
 		// Largest first: a brush can only be hidden by one at least as big. Kept brushes go
 		// into a coarse grid on X/Z, so a candidate is only tested against brushes near it;
@@ -270,8 +325,18 @@ public static class MapExporter
 			}
 		}
 
+		var textures = new Dictionary<string, int>(StringComparer.Ordinal);
+		var hiddenOrdinals = hidden.Select(brush => brush.Ordinal).ToHashSet();
+		foreach (MapBrush brush in brushes)
+		{
+			if (hiddenOrdinals.Contains(brush.Ordinal))
+				continue;
+			foreach (string texture in brush.FaceTextures)
+				textures[texture] = textures.GetValueOrDefault(texture) + 1;
+		}
+
 		if (hidden.Count == 0)
-			return (0, 0);
+			return (0, 0, [], textures);
 
 		var skip = new bool[lines.Length];
 		foreach (MapBrush brush in hidden)
@@ -280,7 +345,7 @@ public static class MapExporter
 
 		File.WriteAllLines(path, lines.Where((_, index) => !skip[index]));
 
-		return (hidden.Count, hidden.Sum(brush => brush.FaceCount));
+		return (hidden.Count, hidden.Sum(brush => brush.FaceCount), hidden, textures);
 	}
 
 	/// <summary>Grid cells a brush covers on X/Z; brushes wider than a few cells skip the grid.</summary>
@@ -948,8 +1013,12 @@ public static class MapExporter
 		MaterialPalette palette,
 		double unitsPerMeter,
 		ref int brushCount,
-		ref int planeDefinitions)
+		ref int planeDefinitions,
+		List<ExportSection> sections)
 	{
+		int sb = 0, sp = 0;
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Water bodies: polygons and linear ribbons slightly below road level.
 		foreach (PlacedWaterBody water in layout.WaterBodies)
 		{
@@ -961,10 +1030,18 @@ public static class MapExporter
 				WriteRibbon(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
 
+		sections.Add(new ExportSection("water", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Landuse ground patches.
 		foreach (PlacedLanduse area in layout.Landuse)
 			WritePrismFootprint(sw, area.Footprint, -0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
+		sections.Add(new ExportSection("landuse", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Railways: two steel rails, plus a ballast bed everywhere except a street tram.
 		foreach (PlacedRailway railway in layout.Railways)
 		{
@@ -975,24 +1052,44 @@ public static class MapExporter
 			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
 
+		sections.Add(new ExportSection("railways", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Barriers as low walls.
 		foreach (PlacedBarrier barrier in layout.Barriers)
 			WriteRibbon(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
+		sections.Add(new ExportSection("barriers", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Power lines as suspended ribbons.
 		foreach (PlacedPowerLine line in layout.PowerLines)
 			WriteRibbon(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
+		sections.Add(new ExportSection("power lines", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Boundaries as low marker walls.
 		foreach (PlacedBoundary boundary in layout.Boundaries)
 			// Administrative boundaries are painted lines on the ground, not walls.
 			WriteRibbon(sw, boundary.Centerline, 0.35, 0, -0.03, 0.03, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
+		sections.Add(new ExportSection("boundaries", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Routes as coloured ribbons above the roads they follow.
 		foreach (PlacedRoute route in layout.Routes)
 			foreach (Vec3[] segment in route.Segments)
 				WriteRibbon(sw, segment, 1.2, 0, 0.12, 0.2, palette.Route, palette.Route, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
+		sections.Add(new ExportSection("routes", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Indoor passages: floor slab, two side walls and a ceiling slab (a real enclosed corridor).
 		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
 		{
@@ -1004,16 +1101,26 @@ public static class MapExporter
 			WriteRibbon(sw, passage.Centerline, passage.WidthMeters + 0.24, 0, 2.8, 3.0, palette.Wall, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
 
+		sections.Add(new ExportSection("indoor", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Indoor areas as floor patches at their level.
 		foreach (PlacedIndoorArea area in layout.IndoorAreas)
 			WritePrismFootprint(sw, area.Footprint, area.LevelMeters - 0.1, area.LevelMeters + 0.06, palette.Ceiling, palette.Wall, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
+		sections.Add(new ExportSection("indoor areas", sb, brushCount - sb, planeDefinitions - sp, 0));
+
+		sb = brushCount;
+		sp = planeDefinitions;
 		// Point features as small prop brushes.
 		foreach (PlacedPoint point in layout.Points)
 			ExportPointProp(sw, point.Source, point.Position, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
 			ExportSignPost(sw, restriction.Position, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+
+		sections.Add(new ExportSection("points", sb, brushCount - sb, planeDefinitions - sp, 0));
 	}
 
 	private static void ExportSignPost(

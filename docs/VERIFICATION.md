@@ -138,6 +138,18 @@ count, the plane count, the dropped-brush count or any per-texture face count
 moves. A change to a cut, a texture or a layer therefore shows up in
 `dotnet test`, and the table and the test are updated together or not at all.
 
+The `Now` column comes from `--stats`, so it is one command and not a set of
+hand greps:
+
+```bash
+osm2valvemaps testdata/odesa.osm -map --novmf --profile sven --stats
+```
+
+The report prints a layer table (brushes, planes, entities) and a texture table
+(faces per texture) for every `.map` written, including each tile of a
+`--tile auto` run. Both tables end in a total that equals the numbers in the CLI
+summary line.
+
 Brushes fell from 3,224 to 2,083 (−1,141), that is −37.0% of the planes. The
 cuts, largest first:
 

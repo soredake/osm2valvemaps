@@ -61,7 +61,7 @@ public sealed record ConversionIssue(
 	string? Field = null,
 	double? SuggestedScale = null);
 
-public sealed record ConversionFileResult(ExportFormat Format, string Path, string Summary);
+public sealed record ConversionFileResult(ExportFormat Format, string Path, string Summary, MapStats? Stats = null);
 
 public sealed record ConversionResult(IReadOnlyList<ConversionFileResult> Files, IReadOnlyList<ConversionIssue> Issues)
 {
