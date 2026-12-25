@@ -9,5 +9,9 @@
 - **Architecture** — Before changing project layout, GUI framework, UI boundaries, or the conversion-service contract, read `docs/GUI_ARCHITECTURE.md` and the decisions in `docs/adr/README.md`.
 - **Import layers** — The layer list (`roads`, `water bodies`, `landuse`, `trees`, `vegetation`, `amenities`, `power lines`, `boundaries`, `addresses`, `indoor mapping`, `relations`, `nodes`, `grass`) is owned by `OsmLayers`/`OsmLayerSet` in `OsmModels.cs`; buildings are always imported and are not a layer. Parser classification lives in `OsmReader.cs`, placement in `MapLayout.cs`, and per-format geometry in the exporters. When a layer's meaning changes, update the **Import layers** table in `README.md` and the CLI `--layers` help together.
 - **Real-world sizes** — Metre defaults for features without explicit OSM size tags (lane/road widths, tree trunk/crown scaling, track ballast) are owned by `RealisticDimensions` in `Mapping/RealisticDimensions.cs`, shared by `MapLayout` and all three exporters. Keep the values physical (metres as built), not engine-unit guesses; the 30 u/m base scale in `MapOptions` is a deliberate tool default documented in `docs/ENGINE_LIMITS.md`.
+- **Machine load** — The machine runs the user's work too, so use half of the logical cores by default. Half of `NUMBER_OF_PROCESSORS` on the current 16-core machine is 8.
+  - Tests: the test project already writes `xunit.runner.json` with `maxParallelThreads` = half of the cores. Override with `dotnet test -p:TestThreads=N` or `TEST_THREADS=N`.
+  - Compilation, VIS and RAD: pass `--threads N` with N = half of the cores (`--threads 8` here). The flag reaches CSG, BSP, VIS and RAD, so one value covers the whole chain. The same number goes into the GUI **Compiler threads** field.
+  - Long runs go to the background with a log file, not to a foreground command.
 
 When a verified fact changes, update the document that owns it.
