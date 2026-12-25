@@ -171,6 +171,48 @@ public sealed class CompilationServiceTests
 	}
 
 	[Fact]
+	public void Compile_FastVisAndRadAddFastOnlyToTheirStages()
+	{
+		// Verification runs pass --fast-vis/--fast-rad: full VIS took over 15 minutes on one
+		// city tile, -fast finishes in seconds. The flags must not reach CSG or BSP.
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		CompilationPlan plan = new(
+			MapTarget.Sven,
+			ExportFormat.Map,
+			mapPath,
+			temp.File("maps/city.bsp"),
+			[
+				new CompileTool(CompileStage.Csg, "CSG", "fake-csg.exe"),
+				new CompileTool(CompileStage.Bsp, "BSP", "fake-bsp.exe"),
+				new CompileTool(CompileStage.Vis, "VIS", "fake-vis.exe"),
+				new CompileTool(CompileStage.Rad, "RAD", "fake-rad.exe")
+			],
+			[],
+			[],
+			null,
+			"Sven Co-op SDK",
+			RunVisibility: true,
+			RunLighting: true,
+			Threads: 3,
+			SuppressConsole: true,
+			FastVis: true,
+			FastRad: true);
+		var runner = new CapturingProcessRunner("none.exe");
+
+		new CompilationService(runner).Compile(plan);
+
+		Assert.Contains("-fast", runner.Calls.Single(call => call.Executable == "fake-vis.exe").Arguments);
+		Assert.Contains("-fast", runner.Calls.Single(call => call.Executable == "fake-rad.exe").Arguments);
+		Assert.DoesNotContain("-fast", runner.Calls.Single(call => call.Executable == "fake-csg.exe").Arguments);
+		Assert.DoesNotContain("-fast", runner.Calls.Single(call => call.Executable == "fake-bsp.exe").Arguments);
+
+		// Default stays full quality: fast stages are opt-in, not forced.
+		Assert.False(new CompileOptions().FastVis);
+		Assert.False(new CompileOptions().FastRad);
+	}
+
+	[Fact]
 	public void Compile_PassesVerboseFlagToEveryGoldSrcCompilerStageWhenEnabled()
 	{
 		using var temp = new TempDirectory();

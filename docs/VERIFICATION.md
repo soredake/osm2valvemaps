@@ -83,7 +83,30 @@ solid brushes and 21,859 face-plane definitions, and `SC-BSP` stopped with
 `Exceeded MAX_MAP_CLIPNODES` (the run also printed "Ambiguous leafnode content"
 warnings, which are harmless). With `--tile auto` the same extract becomes 4
 maps of 631, 504, 453 and 490 brushes; all four compile, and the largest tile
-uses 11,540 of 32,767 clipnodes (35.2%).
+uses 11,525 of 32,767 clipnodes (35.2%).
+
+### Full four-stage run (CSG, BSP, VIS, RAD)
+
+The same four Odessa tiles were compiled through all four stages on
+2026-12-25 with `--fast-vis --fast-rad --threads 8`. The run finished in under
+90 seconds, and `bspinfo` found real data in both late lumps:
+
+| Tile | Brushes | Faces | Clipnodes | Visibility | Lighting |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| tile_001 | 631 | 6,995 (10.7%) | 11,525 (35.2%) | 776,146 B | 1,738,866 B |
+| tile_002 | 504 | 5,106 (7.8%) | 7,379 (22.5%) | 302,322 B | 2,568,015 B |
+| tile_003 | 453 | 4,496 (6.9%) | 7,417 (22.6%) | 195,676 B | 2,880,054 B |
+| tile_004 | 490 | 4,779 (7.3%) | 7,101 (21.7%) | 292,359 B | 2,016,366 B |
+
+Campaign links match across the set: tile_001 has `info_landmark` gates to
+tile_002 and tile_004, tile_002 adds gate to tile_003, and every gate name has
+its pair on the other side. Each tile has one `info_player_start`, one
+`light_environment` and one `worldspawn`.
+
+VIS without `-fast` is far slower than this table suggests: full-quality
+`SC-VIS` ran more than 15 minutes on tile_001 with 8 threads and did not finish.
+Test and verification runs therefore pass `--fast-vis --fast-rad`, and the full
+run on these four tiles took under 90 seconds with both flags.
 
 ## Campaign linking check
 
