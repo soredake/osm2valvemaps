@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 using Osm2ValveMaps.Core;
@@ -137,6 +138,73 @@ public class FormatRegressionTests
 		PlacedBuilding only = Assert.Single(layout.Buildings);
 		Assert.Equal(10, only.Source.Id);
 	}
+
+	[Fact]
+	public void Valve220_Face_Texture_Axes_Are_In_Plane_And_Orthonormal()
+	{
+		// A tapered tree crown has sloped side faces. Valve 220 projects textures along
+		// the face normal, so its U/V axes must stay inside that plane instead of using a
+		// world-vertical V axis that would shear the texture.
+		const string osm = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+			  <bounds minlat="0" minlon="0" maxlat="0.001" maxlon="0.001"/>
+			  <node id="1" lat="0.0005" lon="0.0005">
+			    <tag k="natural" v="tree"/>
+			    <tag k="height" v="12"/>
+			  </node>
+			</osm>
+			""";
+		string map = ExportMap(osm, out _);
+		var facePattern = new Regex(
+			@"^\(\s*([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s*\)\s*" +
+			@"\(\s*([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s*\)\s*" +
+			@"\(\s*([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s*\)\s+" +
+			@"(\S+)\s+\[\s*([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s*\]\s+" +
+			@"\[\s*([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s*\]\s+" +
+			@"([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)$");
+
+		static double Number(Group group) => double.Parse(group.Value, CultureInfo.InvariantCulture);
+		static Vec3 Point(Match match, int first) => new(
+			Number(match.Groups[first]),
+			Number(match.Groups[first + 1]),
+			Number(match.Groups[first + 2]));
+
+		int faces = 0;
+		int slopedFaces = 0;
+		foreach (string line in map.Split('\n'))
+		{
+			if (!line.StartsWith("(", StringComparison.Ordinal))
+				continue;
+
+			Match match = facePattern.Match(line);
+			Assert.True(match.Success, $"Face is not valid Valve 220 syntax: {line}");
+			Vec3 a = Point(match, 1);
+			Vec3 b = Point(match, 4);
+			Vec3 c = Point(match, 7);
+			Vec3 u = Point(match, 11);
+			Vec3 v = Point(match, 15);
+			Vec3 normal = Cross(b - a, c - a).Normalized();
+
+			Assert.InRange(Math.Abs(Vec3.Dot(normal, u)), 0, 1e-4);
+			Assert.InRange(Math.Abs(Vec3.Dot(normal, v)), 0, 1e-4);
+			Assert.InRange(Math.Abs(Vec3.Dot(u, v)), 0, 1e-4);
+			Assert.Equal(1.0, u.Length, 4);
+			Assert.Equal(1.0, v.Length, 4);
+
+			if (Math.Abs(normal.Z) is > 0.1 and < 0.9)
+				slopedFaces++;
+			faces++;
+		}
+
+		Assert.True(faces > 0);
+		Assert.True(slopedFaces > 0, "The tree crown should produce sloped side faces.");
+	}
+
+	private static Vec3 Cross(Vec3 a, Vec3 b) => new(
+		(a.Y * b.Z) - (a.Z * b.Y),
+		(a.Z * b.X) - (a.X * b.Z),
+		(a.X * b.Y) - (a.Y * b.X));
 
 	private static string ExportMap(string osmXml, out MapExporter.MapExportResult result)
 	{

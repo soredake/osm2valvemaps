@@ -49,6 +49,10 @@ then independent entity blocks. Sides and entities are separated by lines.
   followed by the texture name, the texture `[u-axis]` and `[v-axis]` with
   offset and scale, rotation, and U/V scale. The exporter writes the standard
   Valve 220 form `[ux uy uz uoffset] [vx vy vz voffset] 0 1.0 1.0`.
+- The texture axes are an orthonormal basis inside each face plane. The exporter
+  projects the requested U/V directions onto the plane, so sloped faces such as
+  tapered tree trunks and crowns are parallel-projected without shear instead of
+  using a world-vertical V axis that lies outside the plane.
 - Brushes must be convex. Non-convex footprints are split into convex parts by
   `ConvexPartitioner` (Bayazit) before writing. Building prisms write side
   faces from the footprint, plus roof and ceiling planes computed from fixed

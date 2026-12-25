@@ -569,8 +569,38 @@ public static class MapExporter
 
 	private static void WriteFace(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, string material, Vec3 uaxis, Vec3 vaxis)
 	{
+		(Vec3 u, Vec3 v) = TextureAxes(v1, v2, v3, uaxis, vaxis);
 		sw.Write($"( {v1} ) ( {v2} ) ( {v3} ) {material} ");
-		sw.Write($"{ExportHelpers.TextureAxis(uaxis)} {ExportHelpers.TextureAxis(vaxis)} 0 1.0 1.0\n");
+		sw.Write($"{ExportHelpers.TextureAxis(u)} {ExportHelpers.TextureAxis(v)} 0 1.0 1.0\n");
+	}
+
+	/// <summary>
+	/// Keeps the Valve 220 texture axes inside the face plane. The format projects the
+	/// texture along the face normal, so a world-vertical V axis on a sloped face (tree
+	/// trunks and crowns) would shear the texture. Gram-Schmidt against the face normal
+	/// gives the closest in-plane orthonormal basis to the requested directions.
+	/// </summary>
+	private static (Vec3 U, Vec3 V) TextureAxes(Vec3 v1, Vec3 v2, Vec3 v3, Vec3 uHint, Vec3 vHint)
+	{
+		Vec3 normal = Vec3.Cross(v2 - v1, v3 - v1).Normalized();
+		Vec3 u = uHint - (normal * Vec3.Dot(uHint, normal));
+		if (u.Length < 1e-9)
+			u = TangentTo(normal);
+		u = u.Normalized();
+
+		Vec3 v = vHint - (normal * Vec3.Dot(vHint, normal)) - (u * Vec3.Dot(vHint, u));
+		if (v.Length < 1e-9)
+			v = Vec3.Cross(normal, u);
+		v = v.Normalized();
+
+		return (u, v);
+	}
+
+	private static Vec3 TangentTo(Vec3 normal)
+	{
+		Vec3 reference = Math.Abs(normal.Z) < 0.9 ? new Vec3(0, 0, 1) : new Vec3(1, 0, 0);
+		Vec3 tangent = Vec3.Cross(reference, normal);
+		return tangent.Length > 1e-9 ? tangent.Normalized() : new Vec3(1, 0, 0);
 	}
 
 	/// <summary>
