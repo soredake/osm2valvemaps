@@ -134,6 +134,7 @@ Default GoldSrc palette (all names ≤ 15 characters, checked by
 | `worldspawn` | `wad`, `mapversion` 220, `skyname`, palette keys used by tests | Always the first block. `"wad"` is the `--wad` value; the compiler stage resolves relative entries against its WAD search directories and appends auto-detected WADs in the staged copy. |
 | `light_environment` | `origin`, `angles` `0 345 0`, `pitch` `-60`, `_light`, `_ambient` | GoldSrc accepts these keys through ZHLT/VHLT compilers. |
 | `info_player_start` | `origin` above the ground | GoldSrc player origin is centred on the hull (`+36` units above ground); Source uses feet height (`+1`). CS 1.6 profiles use `info_player_deathmatch`. |
+| `func_buyzone` | `origin`, `angles` `0 0 0`, `model` `*N` | Written only for the `cs16` profile. A 256×256×128 unit brush entity centred on the player spawn; AAATRIGGER material. Team is left at the default so both teams can buy. |
 | `info_landmark`, `trigger_changelevel` | campaign link pair per shared tile edge | Written only with `--tile auto --link campaign`. |
 
 ## 2. VMF (`.vmf`) grammar

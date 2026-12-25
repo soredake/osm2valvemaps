@@ -149,7 +149,10 @@ public class CliTests
 
 		Assert.Equal(0, exitCode);
 		Assert.Equal(string.Empty, stderr);
-		Assert.Contains($"map: 7 brushes, 42 plane definitions, 2 entities ({profile}) -> ", stdout);
+		int expectedEntities = profile == "cs16" ? 3 : 2;
+		int expectedBrushes = profile == "cs16" ? 8 : 7;
+		int expectedPlanes = profile == "cs16" ? 48 : 42;
+		Assert.Contains($"map: {expectedBrushes} brushes, {expectedPlanes} plane definitions, {expectedEntities} entities ({profile}) -> ", stdout);
 		string map = File.ReadAllText(temp.File("building.map"));
 		Assert.StartsWith($"// Game: {gameTitle}\n", map);
 		Assert.Contains($"\"classname\" \"{spawnClass}\"", map);
@@ -166,7 +169,7 @@ public class CliTests
 
 		Assert.Equal(0, exitCode);
 		Assert.Equal(string.Empty, stderr);
-		Assert.Contains("map: 7 brushes, 42 plane definitions, 2 entities (cs16) -> ", stdout);
+		Assert.Contains("map: 8 brushes, 48 plane definitions, 3 entities (cs16) -> ", stdout);
 		Assert.Contains("vmf: 7 solids, 2 entities (cs16) -> ", stdout);
 		string map = File.ReadAllText(temp.File("building.map"));
 		string vmf = File.ReadAllText(temp.File("building.vmf"));

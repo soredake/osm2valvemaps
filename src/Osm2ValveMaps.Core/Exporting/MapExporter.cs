@@ -165,14 +165,36 @@ public static class MapExporter
 		sw.Write("}\n");
 
 		Vec3 spawn = shell.SpawnPlanPosition;
-		double spawnHeight = profile.Family == EngineFamily.Source ? SourcePlayerSpawnHeight : GoldSrcPlayerSpawnHeight;
-		sw.Write("\n{\n");
+	double spawnHeight = profile.Family == EngineFamily.Source ? SourcePlayerSpawnHeight : GoldSrcPlayerSpawnHeight;
+	sw.Write("\n{\n");
 		sw.Write($"\"classname\" \"{profile.SpawnClass}\"\n");
 		sw.Write($"\"origin\" \"{new Vec3(spawn.X, spawn.Y, spawnHeight)}\"\n");
 		sw.Write("\"angles\" \"0 0 0\"\n");
 		sw.Write("}\n");
 
-		sections.Add(new ExportSection("light and spawn", 0, 0, 0, 2));
+		// func_buyzone: Counter-Strike buy zone, required for cs16 playability.
+		// Placed at the player spawn position with a 256×256×128 unit volume.
+		// The brush is written as a solid box inside the entity block.
+		if (profile.Name == "cs16")
+		{
+			const double buyzoneHalfSize = 128; // units (half of 256)
+			const double buyzoneHeight = 128; // units
+			var buyzoneMin = new Vec3(spawn.X - buyzoneHalfSize, spawn.Y - buyzoneHalfSize, spawnHeight - 36); // ground level
+			var buyzoneMax = new Vec3(spawn.X + buyzoneHalfSize, spawn.Y + buyzoneHalfSize, spawnHeight - 36 + buyzoneHeight);
+			sw.Write("\n{\n");
+			sw.Write("\"classname\" \"func_buyzone\"\n");
+			sw.Write($"\"origin\" \"{new Vec3(spawn.X, spawn.Y, spawnHeight)}\"\n");
+			sw.Write("\"angles\" \"0 0 0\"\n");
+			sw.Write($"\"model\" \"*{brushModel++}\"\n");
+			WriteBoxSolid(sw, buyzoneMin, buyzoneMax, TriggerMaterial, leadingNewline: false);
+			brushCount++;
+			planeDefinitions += 6;
+			sw.Write("}\n");
+			entityCount++;
+		}
+
+		sections.Add(new ExportSection("light and spawn", 0, 0, 0, profile.Name == "cs16" ? 3 : 2));
+
 		sectionBrush = brushCount;
 		sectionPlanes = planeDefinitions;
 		sectionEntities = entityCount;
