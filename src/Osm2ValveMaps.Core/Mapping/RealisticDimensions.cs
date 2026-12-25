@@ -57,6 +57,24 @@ public static class RealisticDimensions
 		_ => 5.0
 	};
 
+	/// <summary>Width of one sidewalk strip beside an urban road, in metres.</summary>
+	public const double SidewalkWidthMeters = 1.5;
+
+	/// <summary>Kerb height: the sidewalk surface sits this far above the carriageway, in metres.</summary>
+	public const double CurbHeightMeters = 0.15;
+
+	/// <summary>
+	/// Whether a road class gets sidewalks when the way has no <c>sidewalk</c> tag.
+	/// Urban street classes do; motorways, paths, cycleways, tracks and steps do not.
+	/// </summary>
+	public static bool DefaultSidewalk(string highwayType) => highwayType.ToLowerInvariant() switch
+	{
+		"residential" or "unclassified" or "living_street" or "service" => true,
+		"primary" or "secondary" or "tertiary" or "road" => true,
+		"primary_link" or "secondary_link" or "tertiary_link" => true,
+		_ => false
+	};
+
 	/// <summary>Resolves a tree's height in metres from its optional <c>height</c> tag, clamped to a physical range.</summary>
 	public static double TreeHeightMeters(double? taggedHeight) =>
 		double.IsFinite(taggedHeight ?? double.NaN)

@@ -123,6 +123,37 @@ public sealed class OsmRoad
 
 	/// <summary>Raw tunnel=* value (e.g. "building_passage"), when present.</summary>
 	public string? TunnelValue { get; init; }
+
+	/// <summary>Raw sidewalk=* value ("both", "left", "right", "no", "separate", ...), when present.</summary>
+	public string? Sidewalk { get; init; }
+
+	/// <summary>Raw sidewalk:left=* value, overriding <see cref="Sidewalk"/> on the left side.</summary>
+	public string? SidewalkLeft { get; init; }
+
+	/// <summary>Raw sidewalk:right=* value, overriding <see cref="Sidewalk"/> on the right side.</summary>
+	public string? SidewalkRight { get; init; }
+
+	/// <summary>Whether a raised sidewalk should run along the left (CCW) side of the centreline.</summary>
+	public bool HasSidewalkLeft => ResolveSidewalk(SidewalkLeft, left: true);
+
+	/// <summary>Whether a raised sidewalk should run along the right side of the centreline.</summary>
+	public bool HasSidewalkRight => ResolveSidewalk(SidewalkRight, left: false);
+
+	private bool ResolveSidewalk(string? specific, bool left)
+	{
+		string? value = !string.IsNullOrWhiteSpace(specific) ? specific : Sidewalk;
+		if (string.IsNullOrWhiteSpace(value))
+			return RealisticDimensions.DefaultSidewalk(HighwayType);
+
+		return value.Trim().ToLowerInvariant() switch
+		{
+			"no" or "none" or "separate" => false,
+			"both" or "yes" => true,
+			"left" => left,
+			"right" => !left,
+			_ => RealisticDimensions.DefaultSidewalk(HighwayType)
+		};
+	}
 }
 
 /// <summary>Vegetation feature (tree point or forest/grass polygon) in WGS84 coordinates.</summary>

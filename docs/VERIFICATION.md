@@ -118,19 +118,19 @@ file, so every number can be checked with `grep -c`:
 
 | Texture | What it draws | Before | Now | Change |
 | --- | --- | ---: | ---: | ---: |
-| `OUT_WALL1A` | building walls, road sides, poles, signs | 7,399 | 5,351 | −2,048 |
+| `OUT_WALL1A` | building walls, road and sidewalk sides, poles, signs | 7,399 | 6,503 | −896 |
 | `OUT_SHRB1` | tree canopy (one cone instead of three tiers) | 4,590 | 1,530 | −3,060 |
-| `OUT_GALV1` | rails and rail steel | 2,376 | 1,632 | −744 |
+| `OUT_GALV1` | rails and rail steel | 2,376 | 1,614 | −762 |
 | `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,532 | −283 |
 | `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,418 | −331 |
 | `TRRM_WOOD` | tree trunks | 1,530 | 1,480 | −50 |
-| `OUT_GRAVEL` | rail bed and ground patches | 852 | 441 | −411 |
-| `OUT_PAVE1` | route ribbons | 780 | 78 | −702 |
+| `OUT_GRAVEL` | rail bed, ground patches and undersides | 852 | 729 | −123 |
+| `OUT_PAVE1` | route ribbons and raised sidewalk tops | 780 | 366 | −414 |
 | `OUT_WALL8` | barriers and fences | 372 | 258 | −114 |
 | `OUT_PAVE2` | road surfaces | 365 | 158 | −207 |
 | `SKY` | sky shell | 30 | 30 | 0 |
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
-| **Total** | | **21,859** | **13,909** | **−7,950** |
+| **Total** | | **21,859** | **15,619** | **−6,240** |
 
 `tests/Osm2ValveMaps.Tests/OdesaExportTests.cs` pins every number above. It
 exports `testdata/odesa.osm` with the `sven` profile and fails if the brush

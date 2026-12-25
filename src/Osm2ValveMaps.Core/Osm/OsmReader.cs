@@ -23,6 +23,9 @@ public static class OsmReader
 	private const string SurfaceTag = "surface";
 	private const string OnewayTag = "oneway";
 	private const string LanesTag = "lanes";
+	private const string SidewalkTag = "sidewalk";
+	private const string SidewalkLeftTag = "sidewalk:left";
+	private const string SidewalkRightTag = "sidewalk:right";
 
 	// Vegetation tags
 	private const string NaturalTag = "natural";
@@ -721,6 +724,9 @@ public static class OsmReader
 		double? gaugeMeters = null;
 		bool electrified = false;
 		bool trolleyWire = false;
+		string? sidewalk = null;
+		string? sidewalkLeft = null;
+		string? sidewalkRight = null;
 
 		foreach ((string key, string value) in tags)
 		{
@@ -816,6 +822,18 @@ public static class OsmReader
 				case LanesTag:
 					if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLanes))
 						lanes = parsedLanes;
+					break;
+				case SidewalkTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						sidewalk = value;
+					break;
+				case SidewalkLeftTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						sidewalkLeft = value;
+					break;
+				case SidewalkRightTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						sidewalkRight = value;
 					break;
 				case NaturalTag:
 					if (!string.IsNullOrWhiteSpace(value))
@@ -919,7 +937,10 @@ public static class OsmReader
 		{
 			var road = new OsmRoad(id, nodeIds, highwayType, name, layer, isBridge, isTunnel, width, surface, oneway, lanes)
 			{
-				TunnelValue = tunnelValue
+				TunnelValue = tunnelValue,
+				Sidewalk = sidewalk,
+				SidewalkLeft = sidewalkLeft,
+				SidewalkRight = sidewalkRight
 			};
 			roads.Add(road);
 		}
