@@ -1082,7 +1082,7 @@ public static class MapExporter
 		}
 	}
 
-	/// <summary>Writes an axis-aligned box brush centred on a local-metre position.</summary>
+	/// <summary>Writes a box brush centred on a local-metre position, optionally yawed in the X/Z plane.</summary>
 	private static void WriteLocalBox(
 		StreamWriter sw,
 		Vec3 center,
@@ -1093,13 +1093,33 @@ public static class MapExporter
 		string material,
 		double unitsPerMeter,
 		ref int brushCount,
-		ref int planeDefinitions)
+		ref int planeDefinitions,
+		double yawRadians = 0)
 	{
+		if (Math.Abs(yawRadians) > 1e-9)
+		{
+			double hx = sizeXMeters * 0.5;
+			double hz = sizeZMeters * 0.5;
+			double cos = Math.Cos(yawRadians);
+			double sin = Math.Sin(yawRadians);
+			Vec3 Corner(double x, double z) => new(center.X + x * cos - z * sin, 0, center.Z + x * sin + z * cos);
+			Polygon corners = new Polygon(new[]
+			{
+				Corner(hx, hz), Corner(-hx, hz), Corner(-hx, -hz), Corner(hx, -hz)
+			}).EnsureCcw();
+			sw.Write("\n{\n");
+			WriteConvexPrismFaces(sw, corners, bottomMeters + heightMeters, bottomMeters, material, material, material, unitsPerMeter);
+			sw.Write("}\n");
+			brushCount++;
+			planeDefinitions += 6;
+			return;
+		}
+
 		Vec3 mapCenter = ExportHelpers.ToMapCoordinates(center, 0, unitsPerMeter);
-		double hx = sizeXMeters * unitsPerMeter * 0.5;
-		double hy = sizeZMeters * unitsPerMeter * 0.5;
-		var bbmin = new Vec3(mapCenter.X - hx, mapCenter.Y - hy, bottomMeters * unitsPerMeter);
-		var bbmax = new Vec3(mapCenter.X + hx, mapCenter.Y + hy, (bottomMeters + heightMeters) * unitsPerMeter);
+		double sx = sizeXMeters * unitsPerMeter * 0.5;
+		double sy = sizeZMeters * unitsPerMeter * 0.5;
+		var bbmin = new Vec3(mapCenter.X - sx, mapCenter.Y - sy, bottomMeters * unitsPerMeter);
+		var bbmax = new Vec3(mapCenter.X + sx, mapCenter.Y + sy, (bottomMeters + heightMeters) * unitsPerMeter);
 		WriteBoxSolid(sw, bbmin, bbmax, material);
 		brushCount++;
 		planeDefinitions += 6;
@@ -1214,7 +1234,10 @@ public static class MapExporter
 		sp = planeDefinitions;
 		// Point features as small prop brushes.
 		foreach (PlacedPoint point in layout.Points)
-			ExportPointProp(sw, point.Source, point.Position, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		{
+			double? direction = ResolvePointDirection(point, layout);
+			ExportPointProp(sw, point.Source, point.Position, direction, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		}
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
 			ExportSignPost(sw, restriction.Position, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
@@ -1228,70 +1251,149 @@ public static class MapExporter
 		MaterialPalette palette,
 		double unitsPerMeter,
 		ref int brushCount,
-		ref int planeDefinitions)
+		ref int planeDefinitions,
+		double yawRadians = 0)
 	{
-		WriteLocalBox(sw, position, 0, 0.12, 0.12, 2.4, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
-		WriteLocalBox(sw, position, 1.9, 0.75, 0.08, 0.75, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+		WriteLocalBox(sw, position, 0, 0.12, 0.12, 2.4, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, yawRadians);
+		WriteLocalBox(sw, position, 1.9, 0.75, 0.08, 0.75, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, yawRadians);
+	}
+
+	/// <summary>
+	/// Point-prop yaw in local map metres (X = east, Z = north): explicit compass direction first,
+	/// otherwise the tangent of the nearest road, railway or barrier within 30 m.
+	/// </summary>
+	internal static double? ResolvePointDirection(PlacedPoint point, MapLayout layout)
+	{
+		if (TryParseCompassDirection(point.Source.Direction, out double angle))
+			return angle;
+
+		double bestDistanceSquared = 30.0 * 30.0;
+		double? bestAngle = null;
+		void Consider(Vec3[] line)
+		{
+			for (int i = 0; i < line.Length - 1; i++)
+			{
+				Vec3 a = line[i];
+				Vec3 b = line[i + 1];
+				double dx = b.X - a.X;
+				double dz = b.Z - a.Z;
+				double lengthSquared = dx * dx + dz * dz;
+				if (lengthSquared <= 1e-12)
+					continue;
+				double t = Math.Clamp(((point.Position.X - a.X) * dx + (point.Position.Z - a.Z) * dz) / lengthSquared, 0, 1);
+				double px = a.X + dx * t;
+				double pz = a.Z + dz * t;
+				double ox = point.Position.X - px;
+				double oz = point.Position.Z - pz;
+				double distanceSquared = ox * ox + oz * oz;
+				if (distanceSquared > bestDistanceSquared)
+					continue;
+				bestDistanceSquared = distanceSquared;
+				bestAngle = Math.Atan2(dz, dx);
+			}
+		}
+
+		foreach (PlacedRoad road in layout.Roads)
+			Consider(road.Centerline);
+		foreach (PlacedRailway railway in layout.Railways)
+			Consider(railway.Centerline);
+		foreach (PlacedBarrier barrier in layout.Barriers)
+			Consider(barrier.Centerline);
+		return bestAngle;
+	}
+
+	internal static bool TryParseCompassDirection(string? direction, out double angle)
+	{
+		angle = 0;
+		if (string.IsNullOrWhiteSpace(direction))
+			return false;
+		switch (direction.Trim().ToUpperInvariant())
+		{
+			case "N": angle = Math.PI * 0.5; return true;
+			case "NE": angle = Math.PI * 0.25; return true;
+			case "E": angle = 0; return true;
+			case "SE": angle = -Math.PI * 0.25; return true;
+			case "S": angle = -Math.PI * 0.5; return true;
+			case "SW": angle = -Math.PI * 0.75; return true;
+			case "W": angle = Math.PI; return true;
+			case "NW": angle = Math.PI * 0.75; return true;
+			default: return false;
+		}
+	}
+
+	private static Vec3 RotateLocalOffset(Vec3 center, double alongX, double alongZ, double yawRadians)
+	{
+		double cos = Math.Cos(yawRadians);
+		double sin = Math.Sin(yawRadians);
+		return new Vec3(
+			center.X + alongX * cos - alongZ * sin,
+			0,
+			center.Z + alongX * sin + alongZ * cos);
 	}
 
 	private static void ExportPointProp(
 		StreamWriter sw,
 		OsmPointFeature point,
 		Vec3 pos,
+		double? direction,
 		MaterialPalette palette,
 		double unitsPerMeter,
 		ref int brushCount,
 		ref int planeDefinitions)
 	{
+		// Signs, signals, barrier arms and zebra stripes are built across the road, so their
+		// local X axis is perpendicular to the way. Shelters run parallel to the way.
+		double acrossYaw = direction is null ? 0 : direction.Value - Math.PI * 0.5;
+		double alongYaw = direction ?? 0;
 		switch (point.Kind)
 		{
 			case OsmPointKind.TrafficSignals:
 				// 5 m mast with the signal head centred at driver eye height (~4.2 m).
-				WriteLocalBox(sw, pos, 0, 0.18, 0.18, 5.0, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				WriteLocalBox(sw, pos, 3.65, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0, 0.18, 0.18, 5.0, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+				WriteLocalBox(sw, pos, 3.65, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				break;
 			case OsmPointKind.Crossing:
 				// Three stripes 1.5 m apart still read as a zebra and cost three brushes, not five.
 				for (int i = -1; i <= 1; i++)
 				{
-					var stripe = new Vec3(pos.X + i * 1.5, 0, pos.Z);
+					Vec3 stripe = RotateLocalOffset(pos, i * 1.5, 0, acrossYaw);
 					// Zebra stripes span a typical two-lane carriageway.
-					WriteLocalBox(sw, stripe, 0.12, 0.5, 5.0, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					WriteLocalBox(sw, stripe, 0.12, 0.5, 5.0, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				}
 				break;
 			case OsmPointKind.GiveWay:
 			case OsmPointKind.StopSign:
 			case OsmPointKind.RestrictionSign:
-				ExportSignPost(sw, pos, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				ExportSignPost(sw, pos, palette, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				break;
 			case OsmPointKind.BusStop:
 			case OsmPointKind.TramStop:
-				WriteLocalBox(sw, pos, 0, 4.0, 1.4, 0.18, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				WriteLocalBox(sw, pos, 2.5, 4.4, 1.8, 0.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				WriteLocalBox(sw, new Vec3(pos.X - 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				WriteLocalBox(sw, new Vec3(pos.X + 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0, 4.0, 1.4, 0.18, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions, alongYaw);
+				WriteLocalBox(sw, pos, 2.5, 4.4, 1.8, 0.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, alongYaw);
+				WriteLocalBox(sw, RotateLocalOffset(pos, -1.8, 0, alongYaw), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, alongYaw);
+				WriteLocalBox(sw, RotateLocalOffset(pos, 1.8, 0, alongYaw), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, alongYaw);
 				break;
 			case OsmPointKind.RailwayCrossing:
-				WriteLocalBox(sw, pos, 0, 0.15, 0.15, 3.4, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				WriteLocalBox(sw, pos, 2.9, 1.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0, 0.15, 0.15, 3.4, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+				WriteLocalBox(sw, pos, 2.9, 1.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				// Barrier arm at car-window height, reaching across the lane.
-				WriteLocalBox(sw, pos, 1.05, 3.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 1.05, 3.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				break;
 			case OsmPointKind.RailwaySwitch:
-				WriteLocalBox(sw, pos, 0, 0.6, 0.6, 0.8, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0, 0.6, 0.6, 0.8, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				break;
 			case OsmPointKind.Gate:
-				WriteLocalBox(sw, pos, 0, 0.3, 0.3, 2.2, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0, 0.3, 0.3, 2.2, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				break;
 			case OsmPointKind.Pole:
-				WriteLocalBox(sw, pos, 0, 0.25, 0.25, 8, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				WriteLocalBox(sw, pos, 7.1, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0, 0.25, 0.25, 8, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+				WriteLocalBox(sw, pos, 7.1, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				break;
 			case OsmPointKind.Entrance:
-				WriteLocalBox(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				break;
 			default:
-				WriteLocalBox(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteLocalBox(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				break;
 		}
 	}

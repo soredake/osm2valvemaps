@@ -122,7 +122,7 @@ file, so every number can be checked with `grep -c`:
 | `OUT_SHRB1` | tree canopy (one cone instead of three tiers) | 4,590 | 1,530 | −3,060 |
 | `OUT_GALV1` | rails and rail steel | 2,376 | 1,614 | −762 |
 | `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,544 | −271 |
-| `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,418 | −331 |
+| `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,370 | −379 |
 | `TRRM_WOOD` | tree trunks | 1,530 | 1,530 | 0 |
 | `OUT_GRAVEL` | rail bed, ground patches and undersides | 852 | 729 | −123 |
 | `OUT_PAVE1` | route ribbons and raised sidewalk tops | 780 | 366 | −414 |
@@ -130,7 +130,7 @@ file, so every number can be checked with `grep -c`:
 | `OUT_PAVE2` | road surfaces | 365 | 158 | −207 |
 | `SKY` | sky shell | 30 | 30 | 0 |
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
-| **Total** | | **21,859** | **15,687** | **−6,172** |
+| **Total** | | **21,859** | **15,639** | **−6,220** |
 
 `tests/Osm2ValveMaps.Tests/OdesaExportTests.cs` pins every number above. It
 exports `testdata/odesa.osm` with the `sven` profile and fails if the brush

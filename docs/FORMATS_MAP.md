@@ -102,7 +102,7 @@ its name hash. The console prints the legend for the textures in the image.
 | Barrier / fence | Ribbon `0.3 m` wide from ground to `height` | `--fence` |
 | Route | Ribbon `1.2 m` wide at `0.12..0.2 m` over the member road | `--route` |
 | Indoor passage | Floor slab and two side walls `2.8 m` high | `--ceiling`, `--wall` |
-| Point features | Posts, sign plates, signal masts, zebra stripes, bus shelters, gates, poles, entrances | palette wall/roof/ground/ceiling |
+| Point features | Posts, sign plates, signal masts, zebra stripes, bus shelters, gates, poles, entrances, oriented by `direction` or the nearest way tangent | palette wall/roof/ground/ceiling |
 
 After the world block is written, the exporter reads it back and drops every
 brush that another solid brush fully covers: exact duplicates from OSM (several

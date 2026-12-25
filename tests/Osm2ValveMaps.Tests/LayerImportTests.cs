@@ -105,6 +105,35 @@ public class LayerImportTests
 	}
 
 	[Fact]
+	public void PointDirection_UsesCompassOrNearestWayTangent()
+	{
+		var empty = new MapLayout([], [], [], [], 0, 0, 0);
+		var compassPoint = new PlacedPoint(
+			new OsmPointFeature(1, 1, OsmPointKind.StopSign, OsmLayer.Nodes, null, "N"),
+			new Vec3(0, 0, 0));
+		double? north = MapExporter.ResolvePointDirection(compassPoint, empty);
+		Assert.NotNull(north);
+		Assert.Equal(Math.PI * 0.5, north.Value, 9);
+
+		var road = new PlacedRoad(
+			new OsmRoad(2, [1, 2], "residential", null, null, false, false, 6, null, false, null),
+			[new Vec3(-10, 0, 0), new Vec3(10, 0, 0)],
+			6);
+		var layout = new MapLayout([], [road], [], [], 0, 0, 0);
+		var nearbyPoint = new PlacedPoint(
+			new OsmPointFeature(3, 3, OsmPointKind.StopSign, OsmLayer.Nodes, null, null),
+			new Vec3(0, 0, 5));
+		double? east = MapExporter.ResolvePointDirection(nearbyPoint, layout);
+		Assert.NotNull(east);
+		Assert.Equal(0, east.Value, 9);
+
+		var farPoint = new PlacedPoint(
+			new OsmPointFeature(4, 4, OsmPointKind.StopSign, OsmLayer.Nodes, null, null),
+			new Vec3(0, 0, 100));
+		Assert.Null(MapExporter.ResolvePointDirection(farPoint, layout));
+	}
+
+	[Fact]
 	public void LayerNames_ParseSets()
 	{
 		Assert.True(OsmLayers.TryParse("water bodies", out OsmLayer water));
