@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Osm2ValveMaps.Core;
 
 /// <summary>
@@ -13,6 +15,10 @@ public sealed class ConversionService : IConversionService
 	private const string OutputExistsCode = "output.exists";
 	private const string OutputInvalidCode = "output.invalid";
 	private const string MapWarningCode = "map.warning";
+	/// <summary>Above this area the CLI/GUI recommends cropping or tiling before export.</summary>
+	private const double LargeRegionAreaSquareKilometers = 1.0;
+	/// <summary>Same default as the CLI's <c>--tile-max-faces</c>; one un-tiled map should stay below it.</summary>
+	private const int GoldSrcSingleMapFaceBudget = 4000;
 
 	public LoadedMap Load(string inputPath, CancellationToken ct = default, IProgress<ConversionProgress>? progress = null)
 	{
@@ -47,6 +53,7 @@ public sealed class ConversionService : IConversionService
 		TargetProfile profile = options.TargetProfile;
 		ShellGeometry shell = ComputePreviewShell(layout, options, profile, issues);
 		var warnings = map.Map.Warnings.Concat(layout.Warnings).ToList();
+		AddLargeRegionWarning(map.Map, options, warnings);
 		int skippedBuildings = map.Map.SkippedBuildings + layout.SkippedBuildings;
 		if (skippedBuildings > 0)
 		{
@@ -116,6 +123,8 @@ public sealed class ConversionService : IConversionService
 					? $".map ({profile.Name})"
 					: $"VMF ({profile.Name})";
 				ValidateProfile(layout, job.Options, profile, label, issues, addIssues: true);
+				if (job.Format == ExportFormat.Map)
+					AddGoldSrcBudgetWarnings(map.Map, layout, job.Options, issues);
 			}
 			else if (job.Format == ExportFormat.Obj)
 			{
@@ -251,6 +260,60 @@ public sealed class ConversionService : IConversionService
 			map.Layouts[key] = layout;
 		}
 		return layout;
+	}
+
+	private static void AddLargeRegionWarning(OsmMap map, MapOptions options, List<string> warnings)
+	{
+		GeoBounds region = options.Bounds ?? map.Bounds;
+		if (!region.IsValid)
+			return;
+
+		double area = RegionAreaSquareKilometers(region);
+		if (area <= LargeRegionAreaSquareKilometers)
+			return;
+
+		warnings.Add(string.Create(
+			CultureInfo.InvariantCulture,
+			$"Selected region is {area:0.0} km², above the recommended {LargeRegionAreaSquareKilometers:0.#} km². Use --bounds to crop a smaller area or --tile auto to split the map into compile-sized tiles."));
+	}
+
+	private static double RegionAreaSquareKilometers(GeoBounds bounds)
+	{
+		double latSpan = (bounds.MaxLat - bounds.MinLat) * Math.PI / 180.0;
+		double lonSpan = (bounds.MaxLon - bounds.MinLon) * Math.PI / 180.0;
+		double height = latSpan * MapProjection.EarthRadiusMeters;
+		double width = lonSpan * MapProjection.EarthRadiusMeters * Math.Cos(bounds.CenterLat * Math.PI / 180.0);
+		return width * height / 1_000_000.0;
+	}
+
+	private static void AddGoldSrcBudgetWarnings(OsmMap map, MapLayout layout, MapOptions options, List<ConversionIssue> issues)
+	{
+		GeoBounds region = options.Bounds ?? map.Bounds;
+		if (!region.IsValid)
+			return;
+
+		var projection = new MapProjection(region.CenterLat, region.CenterLon, options.RotationDegrees);
+		TileCostEstimator.Cost cost = TileCostEstimator.Estimate(layout, region, projection);
+		if (cost.Planes > GoldSrcSingleMapFaceBudget)
+		{
+			issues.Add(new ConversionIssue(
+				IssueSeverity.Warning,
+				MapWarningCode,
+				string.Create(
+					CultureInfo.InvariantCulture,
+					$"Estimated {cost.Planes} face-plane definitions for one map, above the {GoldSrcSingleMapFaceBudget} budget. Re-export with '--tile auto' to split the region into compile-sized tiles.")));
+		}
+
+		int clipnodeBudget = (int)(ClipnodeEstimate.GoldSrcLimit * ClipnodeEstimate.SafeFraction);
+		if (cost.Clipnodes > clipnodeBudget)
+		{
+			issues.Add(new ConversionIssue(
+				IssueSeverity.Warning,
+				MapWarningCode,
+				string.Create(
+					CultureInfo.InvariantCulture,
+					$"Estimated {cost.Clipnodes} collision clipnodes, above the safe GoldSrc budget of {clipnodeBudget} (MAX_MAP_CLIPNODES is {ClipnodeEstimate.GoldSrcLimit}). Re-export with '--tile auto'.")));
+		}
 	}
 
 	private static bool ValidateOptions(MapOptions options, List<ConversionIssue> issues, bool addIssues)

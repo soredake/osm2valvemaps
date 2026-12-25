@@ -129,8 +129,11 @@ public sealed class ShellGeometry
 					hint = string.Create(CultureInfo.InvariantCulture, $"; try --scale {rounded:0.###}");
 				}
 			}
+			string tilingHint = profile.Family == EngineFamily.GoldSrc
+				? " or split the region with --tile auto"
+				: string.Empty;
 			throw new MapLimitException(
-				$"{formatLabel} geometry exceeds the {profile.Name} world limit of ±{Vec3.Format(profile.WorldLimit)} units: the outer shell would reach {Vec3.Format(required)} units. Reduce --scale (currently {Vec3.Format(options.Scale)}){hint}.",
+				$"{formatLabel} geometry exceeds the {profile.Name} world limit of ±{Vec3.Format(profile.WorldLimit)} units: the outer shell would reach {Vec3.Format(required)} units. Reduce --scale (currently {Vec3.Format(options.Scale)}){hint}{tilingHint}.",
 				suggested);
 		}
 

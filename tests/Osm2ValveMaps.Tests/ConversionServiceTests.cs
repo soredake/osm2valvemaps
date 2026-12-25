@@ -209,6 +209,23 @@ public class ConversionServiceTests
 	}
 
 	[Fact]
+	public void Analyze_LargeRegion_RecommendsBoundsOrTiling()
+	{
+		using var temp = new TempDirectory();
+		string input = temp.File("large.osm");
+		File.WriteAllText(input, TestHelpers.OsmWithBuildings([(0.01, 0.01, 0.01, 10)]));
+		var service = new ConversionService();
+		LoadedMap map = service.Load(input);
+
+		ConversionAnalysis analysis = service.Analyze(map, new MapOptions { Target = MapTarget.Sven });
+
+		ConversionIssue warning = Assert.Single(analysis.Issues, issue =>
+			issue.Severity == IssueSeverity.Warning && issue.Message.Contains("km²", StringComparison.Ordinal));
+		Assert.Contains("--bounds", warning.Message, StringComparison.Ordinal);
+		Assert.Contains("--tile auto", warning.Message, StringComparison.Ordinal);
+	}
+
+	[Fact]
 	public void Analyze_CancelledToken_Throws()
 	{
 		using var temp = new TempDirectory();

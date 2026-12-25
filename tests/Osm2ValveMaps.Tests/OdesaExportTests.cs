@@ -64,6 +64,22 @@ public class OdesaExportTests
 		Assert.Contains(stats.Layers, layer => layer.Layer == "routes" && layer.Planes == 78);
 	}
 
+	[Fact]
+	public void Convert_Odesa_ReportsGoldSrcBudgetWarningWithTilingHint()
+	{
+		using var temp = new TempDirectory();
+		var service = new ConversionService();
+		LoadedMap map = service.Load(FindFixture());
+
+		ConversionResult result = service.Convert(
+			map,
+			new ConversionRequest([new ConversionJob(ExportFormat.Map, new MapOptions { Target = MapTarget.Sven }, temp.File("odesa.map"))]));
+
+		ConversionIssue warning = Assert.Single(result.Issues, issue =>
+			issue.Severity == IssueSeverity.Warning && issue.Message.Contains("face-plane", StringComparison.Ordinal));
+		Assert.Contains("--tile auto", warning.Message, StringComparison.Ordinal);
+	}
+
 	private static MapLayout BuildOdesaLayout()
 	{
 		string path = FindFixture();

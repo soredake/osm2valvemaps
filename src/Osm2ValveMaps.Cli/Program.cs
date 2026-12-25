@@ -226,6 +226,12 @@ public static class Program
 				return 1;
 			}
 
+			foreach (ConversionIssue issue in result.Issues)
+			{
+				if (issue.Severity == IssueSeverity.Warning)
+					stderr.WriteLine($"warning: {issue.Message}");
+			}
+
 			foreach (ConversionFileResult file in result.Files)
 			{
 				string prefix = file.Format switch
