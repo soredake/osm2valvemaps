@@ -136,4 +136,116 @@ public class RealisticSizeTests
 		using (matureTemp)
 			Assert.Equal(6.48, ObjMaxRadiusMeters(maturePath), precision: 1);
 	}
+
+	/// <summary>Vertices of a one-feature OSM export in metres (OBJ keeps map units: 30 per metre).</summary>
+	private static List<Vec3> ExportLayerVertices(string body)
+	{
+		string xml = $$"""
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+			  <bounds minlat="0" minlon="0" maxlat="0.001" maxlon="0.001"/>
+			{{body}}
+			</osm>
+			""";
+		using var temp = new TempDirectory();
+		OsmMap map = OsmReader.LoadXml(xml);
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		MapLayout layout = MapLayout.Build(map, projection);
+		string objPath = temp.File("layer.obj");
+		ObjExporter.Export(objPath, layout, new MapOptions());
+
+		var vertices = new List<Vec3>();
+		foreach (string line in File.ReadLines(objPath))
+		{
+			if (!line.StartsWith("v ", StringComparison.Ordinal))
+				continue;
+			string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+			vertices.Add(new Vec3(
+				double.Parse(parts[1], CultureInfo.InvariantCulture) / MapOptions.BaseUnitsPerMeter,
+				double.Parse(parts[2], CultureInfo.InvariantCulture) / MapOptions.BaseUnitsPerMeter,
+				double.Parse(parts[3], CultureInfo.InvariantCulture) / MapOptions.BaseUnitsPerMeter));
+		}
+
+		return vertices;
+	}
+
+	/// <summary>Vertices whose height (OBJ is Y-up) falls inside a band.</summary>
+	private static List<Vec3> Band(List<Vec3> vertices, double minHeight, double maxHeight)
+		=> vertices.Where(v => v.Y >= minHeight - 1e-6 && v.Y <= maxHeight + 1e-6).ToList();
+
+	private static double XExtent(List<Vec3> vertices) => vertices.Max(v => v.X) - vertices.Min(v => v.X);
+
+	private static double ZExtent(List<Vec3> vertices) => vertices.Max(v => v.Z) - vertices.Min(v => v.Z);
+
+	[Fact]
+	public void PowerLine_HangsAtEightMetres_TrolleyWireAtFiveAndAHalf()
+	{
+		// A real distribution line runs 7-9 m over the road; a trolleybus contact wire 5-6 m.
+		List<Vec3> line = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"/>
+			  <node id="2" lat="0.0005" lon="0.0006"/>
+			  <way id="20"><nd ref="1"/><nd ref="2"/><tag k="power" v="line"/><tag k="voltage" v="10000"/></way>
+			""");
+		Assert.Equal(8.0, line.Max(v => v.Y), precision: 1);
+		Assert.Equal(7.92, line.Min(v => v.Y), precision: 1);
+		Assert.Equal(0.08, ZExtent(line), precision: 1);
+		Assert.Equal(11.0, XExtent(line), precision: 0);
+
+		List<Vec3> trolley = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"/>
+			  <node id="2" lat="0.0005" lon="0.0006"/>
+			  <way id="21"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="trolley_wire" v="yes"/></way>
+			""");
+		Assert.Equal(5.5, trolley.Max(v => v.Y), precision: 1);
+	}
+
+	[Fact]
+	public void PowerPole_IsEightMetresWithCrossarmAtTop()
+	{
+		// A wooden/concrete distribution pole is 8-10 m with the crossarm just below the top.
+		List<Vec3> pole = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="man_made" v="pole"/></node>
+			""");
+		Assert.Equal(8.0, pole.Max(v => v.Y), precision: 1);
+		List<Vec3> crossarm = Band(pole, 7.1, 7.25);
+		Assert.NotEmpty(crossarm);
+		Assert.Equal(1.8, XExtent(crossarm), precision: 2);
+		Assert.Equal(0.15, ZExtent(crossarm), precision: 2);
+	}
+
+	[Fact]
+	public void TrafficSignal_MastFiveMetres_HeadAtDriverEyeHeight()
+	{
+		// Signal heads sit about 4 m up, visible to a 1.2 m eye height at 20 m; masts run 4-6 m.
+		List<Vec3> signal = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="highway" v="traffic_signals"/></node>
+			""");
+		Assert.Equal(5.0, signal.Max(v => v.Y), precision: 1);
+		List<Vec3> head = Band(signal, 3.65, 4.75);
+		Assert.NotEmpty(head);
+		Assert.Equal(0.4, XExtent(head), precision: 2);
+	}
+
+	[Fact]
+	public void StopSign_PostTwoPointFourMetres_PlateAtHeadHeight()
+	{
+		// A road sign post is 2-3 m tall with the plate starting about 1.9 m up.
+		List<Vec3> sign = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="highway" v="stop"/></node>
+			""");
+		Assert.Equal(2.65, sign.Max(v => v.Y), precision: 2);
+		Assert.Equal(0.12, XExtent(Band(sign, 0, 1.85)), precision: 2);
+		Assert.Equal(0.75, XExtent(Band(sign, 1.9, 2.65)), precision: 2);
+	}
+
+	[Fact]
+	public void AmenityMarker_IsAManHeightPost()
+	{
+		List<Vec3> bench = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="amenity" v="bench"/></node>
+			""");
+		Assert.Equal(1.0, bench.Max(v => v.Y), precision: 2);
+		Assert.Equal(0.4, XExtent(bench), precision: 2);
+		Assert.Equal(0.4, ZExtent(bench), precision: 2);
+	}
 }

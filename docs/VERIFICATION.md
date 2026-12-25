@@ -63,6 +63,7 @@ terrain below sea level (Sydney −453, Vancouver −273 units).
 | `venice.osm` | OSM API bbox (Venice) | 8 | 8 | 0 | clipnodes 13.5% |
 | `reykjavik.osm` | OSM API bbox (Reykjavik) | 3 | 3 | 0 | clipnodes 23.3% |
 | `manhattan.osm` (`hl1` + SDHLT) | OSM API bbox (Midtown) | 1 | 1 | 0 | vertices 10.0% |
+| `odesa.osm` | user extract (Odessa centre) | 4 | 4 | 0 | clipnodes 35.2% |
 
 Command used per extract (world extracts and NYC used `--no-vis --no-rad`;
 SDHLT run used `--fast-vis --fast-rad` and completed all four stages):
@@ -76,6 +77,13 @@ All 39 world BSPs and all 104 NYC BSPs passed `bspinfo` limit checks (no
 resource above 47% of the modern GoldSrc compiler chart). Sven VIS/RAD were also
 run on small maps earlier in the session; the 104-tile NYC run used CSG+BSP only
 to stay inside the session time budget.
+
+`odesa.osm` is the case that needed the tiler: as one map it exports 3,224
+solid brushes and 21,859 face-plane definitions, and `SC-BSP` stopped with
+`Exceeded MAX_MAP_CLIPNODES` (the run also printed "Ambiguous leafnode content"
+warnings, which are harmless). With `--tile auto` the same extract becomes 4
+maps of 631, 504, 453 and 490 brushes; all four compile, and the largest tile
+uses 11,540 of 32,767 clipnodes (35.2%).
 
 ## Campaign linking check
 
@@ -94,7 +102,9 @@ Every tile has one `worldspawn` and one `light_environment`.
 
 ## Layer realism observed in compiled BSPs
 
-Values from `bspinfo --json` across the compiled BSPs (units at 30 units/metre):
+Values from `bspinfo --json` across the compiled BSPs (units at 30 units/metre).
+The power line, pole, signal, sign and amenity rows are measured by
+`RealisticSizeTests` on a one-feature export, not only read from the BSP:
 
 | Layer / role | Texture(s) seen in BSP | Observed extent |
 | --- | --- | --- |
@@ -107,6 +117,11 @@ Values from `bspinfo --json` across the compiled BSPs (units at 30 units/metre):
 | Rail ballast / rails | `out_gravel`, `out_galv1` | rail tops z ≈ 4.8 units (0.16 m) |
 | Barriers / fences | `out_wall8` | 0..75 units (2.5 m walls, lower guard rails) |
 | Tree canopy / trunk | `out_shrb1` (foliage), `trrm_wood` (bark) | canopy z 54..300 units (1.8..10 m), trunks 0..90 units |
+| Power lines / trolley wire | `out_roof4` | wire at 8 m (7-9 m real range), 8 cm wide; trolleybus contact wire at 5.5 m |
+| Power pole / crossarm | `out_wall1a` | 8 m pole, 1.8 m crossarm at 7.1-7.25 m |
+| Traffic signal | `out_wall1a`, `out_roof4` | 5 m mast, 0.4 m head at 3.65-4.75 m (driver eye height) |
+| Road sign / stop sign | `out_wall1a`, `out_roof4` | 2.4 m post, 0.75 m plate starting at 1.9 m |
+| Amenity marker | `out_roof4` | 0.4 x 0.4 m post, 1 m tall |
 | Indoor corridor | `c1a0_labflrb`, `out_wall1a` | floor, 2.8 m walls and a ceiling slab |
 | Sky shell | `sky` | surrounds the tile bounds |
 

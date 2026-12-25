@@ -6,6 +6,14 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <RootNamespace>Osm2ValveMaps.Tests</RootNamespace>
+    <!--
+      Tests take half of the logical cores by default so a test run does not
+      saturate the machine. Override with `dotnet test -p:TestThreads=4` or the
+      TEST_THREADS environment variable.
+    -->
+    <TestThreads Condition="'$(TestThreads)' == ''">$(TEST_THREADS)</TestThreads>
+    <TestThreads Condition="'$(TestThreads)' == ''">$([MSBuild]::Divide($(NUMBER_OF_PROCESSORS), 2))</TestThreads>
+    <TestThreads Condition="'$(TestThreads)' == '' or '$(TestThreads)' == '0'">1</TestThreads>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,6 +27,13 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+
+  <!-- The test runner reads xunit.runner.json from the output folder. It is
+       generated so the thread count follows the machine, not a literal. -->
+  <Target Name="WriteXunitRunnerConfig" AfterTargets="Build" BeforeTargets="VSTest">
+    <WriteLinesToFile File="$(OutDir)xunit.runner.json" Overwrite="true"
+                      Lines="{ &quot;maxParallelThreads&quot;: $(TestThreads) }" />
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Osm2ValveMaps.Core\Osm2ValveMaps.Core.csproj" />
