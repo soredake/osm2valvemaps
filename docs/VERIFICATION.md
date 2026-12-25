@@ -1,4 +1,4 @@
-# Compilation and BSP verification (2026-12-24)
+# Compilation and BSP verification (2026-12-24, updated 2026-12-25)
 
 All results below were produced by the commands in this file on Windows with
 .NET 10, the Sven Co-op SDK compilers (`SC-CSG/BSP/VIS/RAD_x64_AVX2.exe`), and
@@ -12,6 +12,45 @@ and entities.
 dotnet build Osm2ValveMaps.sln -c Release   # 0 warnings, 0 errors
 dotnet test Osm2ValveMaps.sln -c Release --no-build   # 252/252 pass
 ```
+
+## Session 2026-12-25: six world extracts (fresh OSM API data)
+
+Six extracts were fetched from `api.openstreetmap.org/api/0.6/map` on
+2026-12-24 and compiled on 2026-12-25 with the same command line as below
+(`--no-vis --no-rad`, eleven layers, campaign linking). Every BSP was read by
+`bspinfo`; no compile error and no `bspinfo` failure occurred.
+
+| Extract | Region | Tiles / BSPs | Total size | Max limit used | Other limits >20% |
+| --- | --- | ---: | ---: | --- | --- |
+| cairo | Egypt, Cairo centre | 9 | 8.1 MB | clipnodes 43.7% | planes 25.9%, vertices 25.6% |
+| capetown | South Africa, Cape Town | 27 | 19.9 MB | clipnodes 30.8% | planes 21.9% |
+| saopaulo | Brazil, São Paulo centre | 56 | 33.9 MB | clipnodes 39.0% | planes 28.5% |
+| vancouver | Canada, Vancouver | 67 | 59.4 MB | clipnodes 59.8% | planes 46.6% |
+| singapore | Singapore | 33 | 22.4 MB | clipnodes 39.4% | planes 34.4% |
+| sydney | Australia, Sydney | 76 | 47.2 MB | clipnodes 45.9% | planes 33.6% |
+
+Total: 268 tiles, 268 BSPs, 0 errors. The worst tile in the whole run
+(Vancouver) used 59.8% of the clipnode limit and 46.6% of the plane limit, so
+the automatic tiler (`--tile auto`) kept every map inside the GoldSrc chart
+with a wide margin.
+
+Campaign linking stayed consistent: `info_landmark` and `trigger_changelevel`
+counts match the tile manifests in every project (Cairo 32/32, Cape Town
+126/126, São Paulo 278/278, Vancouver 338/338, Singapore 154/154,
+Sydney 392/392), and every tile has exactly one `info_player_start`,
+`light_environment` and `worldspawn`.
+
+Layer textures in these BSPs match the table further down, with one regional
+difference: Cairo (desert) has no `!water1` and no `out_pave1`, because the
+extract contains no water bodies and no route relations. All six extracts
+produce `out_wall1a`/`out_roof4` buildings, `out_gravel` ground,
+`out_pave2` roads, `out_wall8` barriers, `out_shrb1`/`trrm_wood` trees and the
+`sky` shell; the five coastal extracts add `!water1` water surfaces.
+
+Vertical extent per tile stayed realistic: ground and roads near z = 0, the
+tallest building tops at 8,682 units (Singapore, 289 m) and 8,322 units
+(Sydney, 277 m), and negative minima only where the extract has coast or
+terrain below sea level (Sydney −453, Vancouver −273 units).
 
 ## OSM extracts and tiling
 
