@@ -79,6 +79,49 @@ public static class RealisticDimensions
 	public static double TreeCanopyRadiusMeters(double heightMeters) =>
 		Math.Clamp(heightMeters * 0.27, 0.7, 6.5);
 
+	/// <summary>Height of the bare trunk as a fraction of the tree's height.</summary>
+	public const double TreeTrunkHeightFraction = 0.45;
+
+	/// <summary>Radius of each canopy ring, as a fraction of <see cref="TreeCanopyRadiusMeters"/>.</summary>
+	private static readonly double[] CanopyRadiusFractions = [1.0, 0.73, 0.13];
+
+	/// <summary>Height of each canopy ring, as a fraction of the tree's height.</summary>
+	private static readonly double[] CanopyHeightFractions = [0.3, 0.58, 1.0];
+
+	/// <summary>
+	/// One tier of a conifer-shaped crown: a frustum that tapers from <paramref name="BottomRadiusMeters"/>
+	/// to <paramref name="TopRadiusMeters"/> between <paramref name="BottomMeters"/> and <paramref name="TopMeters"/>.
+	/// </summary>
+	public readonly record struct TreeCanopyTier(
+		double BottomRadiusMeters,
+		double TopRadiusMeters,
+		double BottomMeters,
+		double TopMeters)
+	{
+		public double HeightMeters => TopMeters - BottomMeters;
+	}
+
+	/// <summary>
+	/// The canopy tiers of a tree of the given height, bottom to top. Every exporter that
+	/// draws tree geometry uses this list, so the .map, the .obj and any future format agree
+	/// on the crown shape; only the tier count and the ring radii live here.
+	/// </summary>
+	public static IReadOnlyList<TreeCanopyTier> TreeCanopyTiers(double treeHeightMeters)
+	{
+		double crownRadius = TreeCanopyRadiusMeters(treeHeightMeters);
+		var tiers = new List<TreeCanopyTier>(CanopyRadiusFractions.Length - 1);
+		for (int i = 0; i + 1 < CanopyRadiusFractions.Length; i++)
+		{
+			tiers.Add(new TreeCanopyTier(
+				crownRadius * CanopyRadiusFractions[i],
+				crownRadius * CanopyRadiusFractions[i + 1],
+				treeHeightMeters * CanopyHeightFractions[i],
+				treeHeightMeters * CanopyHeightFractions[i + 1]));
+		}
+
+		return tiers;
+	}
+
 	/// <summary>
 	/// Ballast/track-slab width in metres under a single track. Street tram and subway
 	/// tracks sit on a narrow slab barely wider than the rails, while open-line rail

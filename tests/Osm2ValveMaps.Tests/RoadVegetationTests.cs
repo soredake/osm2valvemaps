@@ -144,10 +144,12 @@ public class RoadVegetationTests
 		MapExporter.MapExportResult exported = MapExporter.Export(temp.File("with.map"), withFeatures, options);
 		MapExporter.MapExportResult baseline = MapExporter.Export(temp.File("without.map"), withoutFeatures, options);
 
-		// One road brush, three brushes per tree (trunk + two canopy tiers), and one forest ground patch.
+		// One road brush, one trunk plus one brush per shared canopy tier per tree,
+		// and one forest ground patch.
 		int treeCount = withFeatures.Vegetation.Count(veg => veg.Type == VegetationType.Tree);
+		int tiersPerTree = RealisticDimensions.TreeCanopyTiers(12).Count;
 		Assert.True(treeCount > 1);
-		Assert.Equal(baseline.Brushes + 1 + treeCount * 3 + 1, exported.Brushes);
+		Assert.Equal(baseline.Brushes + 1 + treeCount * (1 + tiersPerTree) + 1, exported.Brushes);
 		Assert.True(exported.PlaneDefinitions > baseline.PlaneDefinitions);
 		string map = File.ReadAllText(temp.File("with.map"));
 		Assert.Contains("\"classname\" \"worldspawn\"", map);

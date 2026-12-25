@@ -71,7 +71,7 @@ then independent entity blocks. Sides and entities are separated by lines.
 | Railway | Ballast ribbon plus two steel rail ribbons at half gauge | `--rail-bed`, `--rail-steel` |
 | Water body | Footprint prism or ribbon at `-0.2..0.02 m`; all faces use the water texture | `--water` |
 | Landuse | Ground prism at `-0.05..0.04 m` | top `--ground`, sides `--wall` |
-| Tree | Tapered octagonal trunk (45% of height) plus three tapering canopy tiers | trunk `TRRM_WOOD`, canopy `OUT_SHRB1` (foliage) |
+| Tree | Tapered octagonal trunk (45% of height) plus two tapering canopy tiers (tier list shared with the OBJ exporter, owned by `RealisticDimensions.TreeCanopyTiers`) | trunk `TRRM_WOOD`, canopy `OUT_SHRB1` (foliage) |
 | Forest / grass / scrub | Convex partition of the polygon as a thin ground patch | `--ground` / `--grass` / wall |
 | Power line | Thin suspended ribbon from `height-0.08 m` to `height` | `--roof` |
 | Boundary | Painted ribbon `0.35 m` wide, `-0.03..0.03 m` | `--fence` |

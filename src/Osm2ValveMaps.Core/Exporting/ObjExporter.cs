@@ -134,15 +134,20 @@ public static class ObjExporter
 			{
 				case VegetationType.Tree:
 					double height = RealisticDimensions.TreeHeightMeters(veg.Source.Height);
-					WritePrismObj(sw, RegularPolygonObj(veg.Position, RealisticDimensions.TreeTrunkRadiusMeters(height), 8), 0, height * 0.45, "trunk_mat", "trunk_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-					double canopyRadius = RealisticDimensions.TreeCanopyRadiusMeters(height);
-					double[] radii = [canopyRadius, canopyRadius * 0.73, canopyRadius * 0.46];
-					double[] levels = [height * 0.3, height * 0.58, height * 0.85];
-					for (int tier = 0; tier < radii.Length; tier++)
+					WritePrismObj(sw, RegularPolygonObj(veg.Position, RealisticDimensions.TreeTrunkRadiusMeters(height), 8), 0, height * RealisticDimensions.TreeTrunkHeightFraction, "trunk_mat", "trunk_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+					// Same tier list as the MAP exporter, so the crown shape matches across formats.
+					foreach (RealisticDimensions.TreeCanopyTier tier in RealisticDimensions.TreeCanopyTiers(height))
 					{
-						double tierBottom = tier == 0 ? levels[tier] : levels[tier] - 0.4;
-						double tierTop = tier + 1 < levels.Length ? levels[tier + 1] : height;
-						WritePrismObj(sw, RegularPolygonObj(veg.Position, radii[tier], 8), tierBottom, tierTop, "leaf_mat", "leaf_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+						WriteFrustumObj(
+							sw,
+							RegularPolygonObj(veg.Position, tier.BottomRadiusMeters, 8),
+							RegularPolygonObj(veg.Position, tier.TopRadiusMeters, 8),
+							tier.BottomMeters,
+							tier.TopMeters,
+							"leaf_mat",
+							unitsPerMeter,
+							ref vertexCount,
+							ref faceCount);
 					}
 					break;
 				case VegetationType.Forest:
@@ -387,6 +392,58 @@ public static class ObjExporter
 			Offset(b, lateralOffset - halfWidth),
 			Offset(b, lateralOffset + halfWidth)
 		}).EnsureCcw();
+	}
+
+	/// <summary>Writes a tapered prism (frustum) between two matching rings, as one canopy tier.</summary>
+	private static void WriteFrustumObj(
+		StreamWriter sw,
+		Polygon bottomPolygon,
+		Polygon topPolygon,
+		double bottomMeters,
+		double topMeters,
+		string material,
+		double unitsPerMeter,
+		ref long vertexCount,
+		ref int faceCount)
+	{
+		int sides = bottomPolygon.Count;
+		if (sides < 3 || topPolygon.Count != sides)
+			return;
+
+		sw.Write($"usemtl {material}\ns off\n");
+		long topFirst = vertexCount + 1;
+		for (int k = sides - 1; k >= 0; k--)
+		{
+			sw.Write($"v {ExportHelpers.ToObjCoordinates(topPolygon.At(k), topMeters, unitsPerMeter)}\n");
+			vertexCount++;
+		}
+		WriteFace(sw, topFirst, sides);
+		faceCount++;
+
+		long bottomFirst = vertexCount + 1;
+		for (int k = 0; k < sides; k++)
+		{
+			sw.Write($"v {ExportHelpers.ToObjCoordinates(bottomPolygon.At(k), bottomMeters, unitsPerMeter)}\n");
+			vertexCount++;
+		}
+		WriteFace(sw, bottomFirst, sides);
+		faceCount++;
+
+		for (int j = 0; j < sides; j++)
+		{
+			Vec3 topA = topPolygon.At(j);
+			Vec3 topB = topPolygon.At(j + 1);
+			Vec3 bottomA = bottomPolygon.At(j);
+			Vec3 bottomB = bottomPolygon.At(j + 1);
+			long wallFirst = vertexCount + 1;
+			sw.Write($"v {ExportHelpers.ToObjCoordinates(topA, topMeters, unitsPerMeter)}\n");
+			sw.Write($"v {ExportHelpers.ToObjCoordinates(topB, topMeters, unitsPerMeter)}\n");
+			sw.Write($"v {ExportHelpers.ToObjCoordinates(bottomB, bottomMeters, unitsPerMeter)}\n");
+			sw.Write($"v {ExportHelpers.ToObjCoordinates(bottomA, bottomMeters, unitsPerMeter)}\n");
+			vertexCount += 4;
+			sw.Write($"f {wallFirst} {wallFirst + 1} {wallFirst + 2} {wallFirst + 3}\n");
+			faceCount++;
+		}
 	}
 
 	private static Polygon RegularPolygonObj(Vec3 center, double radius, int sides)

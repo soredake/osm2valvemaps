@@ -500,9 +500,8 @@ public static class MapExporter
 	{
 		double height = RealisticDimensions.TreeHeightMeters(veg.Source.Height);
 		const int sides = 8;
-		double trunkHeight = height * 0.45;
+		double trunkHeight = height * RealisticDimensions.TreeTrunkHeightFraction;
 		double trunkRadius = RealisticDimensions.TreeTrunkRadiusMeters(height);
-		double canopyRadius = RealisticDimensions.TreeCanopyRadiusMeters(height);
 		Vec3 pos = veg.Position;
 
 		// Tapered octagonal trunk instead of a square box. Sub-unit radii collapse
@@ -526,27 +525,26 @@ public static class MapExporter
 		}
 
 		// Stepped, tapering canopy: a rough cone reads as a tree and avoids the
-		// "stack of boxes" silhouette that plain axis-aligned brushes produce. Two
-		// tiers, not three: the top two old tiers differed by a few centimetres of
-		// radius yet cost one extra brush (10 planes) for every tree on the map.
-		double[] radii = [canopyRadius, canopyRadius * 0.73, canopyRadius * 0.13];
-		double[] levels = [height * 0.3, height * 0.58, height];
-		for (int tier = 0; tier < radii.Length - 1; tier++)
+		// "stack of boxes" silhouette that plain axis-aligned brushes produce. The
+		// tier list is shared with the OBJ exporter, so both formats draw one shape.
+		IReadOnlyList<RealisticDimensions.TreeCanopyTier> tiers = RealisticDimensions.TreeCanopyTiers(height);
+		for (int index = 0; index < tiers.Count; index++)
 		{
-			if (radii[tier + 1] * unitsPerMeter < 1.0)
+			RealisticDimensions.TreeCanopyTier tier = tiers[index];
+			if (tier.TopRadiusMeters * unitsPerMeter < 1.0)
 				continue;
 
 			// Slightly overlap tiers so no two brush faces are coplanar.
-			double bottom = levels[tier] - (tier == 0 ? 0 : 0.05);
+			double bottom = tier.BottomMeters - (index == 0 ? 0 : 0.05);
 			sw.Write("\n{\n");
 			brushCount++;
 			planeDefinitions += sides + 2;
 			WriteConvexFrustumFaces(
 				sw,
-				RegularPolygon(pos, radii[tier], sides),
-				RegularPolygon(pos, radii[tier + 1], sides),
+				RegularPolygon(pos, tier.BottomRadiusMeters, sides),
+				RegularPolygon(pos, tier.TopRadiusMeters, sides),
 				bottom,
-				levels[tier + 1],
+				tier.TopMeters,
 				palette.TreeCanopy,
 				palette.TreeCanopy,
 				palette.TreeCanopy,

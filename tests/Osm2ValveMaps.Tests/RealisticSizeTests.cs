@@ -45,6 +45,34 @@ public class RealisticSizeTests
 	}
 
 	[Fact]
+	public void TreeCanopyTiers_AreOneSharedShape()
+	{
+		// Every exporter draws the crown from this single list, so the tier count and
+		// the ring radii cannot drift apart between the .map and the .obj.
+		double height = 12;
+		IReadOnlyList<RealisticDimensions.TreeCanopyTier> tiers = RealisticDimensions.TreeCanopyTiers(height);
+		Assert.Equal(2, tiers.Count);
+		double crown = RealisticDimensions.TreeCanopyRadiusMeters(height);
+		Assert.Equal(crown, tiers[0].BottomRadiusMeters, precision: 6);
+		Assert.Equal(crown * 0.73, tiers[0].TopRadiusMeters, precision: 6);
+		Assert.Equal(crown * 0.13, tiers[1].TopRadiusMeters, precision: 6);
+		Assert.Equal(tiers[0].TopRadiusMeters, tiers[1].BottomRadiusMeters, precision: 6);
+		Assert.Equal(0.3 * height, tiers[0].BottomMeters, precision: 6);
+		Assert.Equal(0.58 * height, tiers[0].TopMeters, precision: 6);
+		Assert.Equal(tiers[0].TopMeters, tiers[1].BottomMeters, precision: 6);
+		Assert.Equal(height, tiers[^1].TopMeters, precision: 6);
+		Assert.Equal(RealisticDimensions.TreeTrunkHeightFraction, 0.45);
+
+		// The OBJ exporter draws the same list: crown top at tree height, widest ring = 2 × crown radius.
+		List<Vec3> tree = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="natural" v="tree"/><tag k="height" v="12"/></node>
+			""");
+		Assert.Equal(height, tree.Max(v => v.Y), precision: 2);
+		Assert.Equal(crown * 2, tree.Max(v => v.X) - tree.Min(v => v.X), precision: 1);
+		Assert.Equal(crown * 2, tree.Max(v => v.Z) - tree.Min(v => v.Z), precision: 1);
+	}
+
+	[Fact]
 	public void RailwayBallast_TramSlabNarrowerThanRailBallast()
 	{
 		// Odessa tram gauge 1.524 m on a street slab; standard-gauge rail on ballast needs shoulders.
