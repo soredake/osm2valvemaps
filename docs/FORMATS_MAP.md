@@ -80,6 +80,13 @@ then independent entity blocks. Sides and entities are separated by lines.
 | Indoor passage | Floor slab and two side walls `2.8 m` high | `--ceiling`, `--wall` |
 | Point features | Posts, sign plates, signal masts, zebra stripes, bus shelters, gates, poles, entrances | palette wall/roof/ground/ceiling |
 
+After the world block is written, the exporter reads it back and drops every
+brush that another solid brush fully covers: exact duplicates from OSM (several
+stops at one node, a route drawn twice) and features that land inside the ground
+or sky shell. Such a brush is never drawn and adds nothing to collision. The
+count of dropped brushes is reported as `dropped N hidden brush(es)`.
+`MapExportResult.HiddenBrushesRemoved` carries it for callers.
+
 Default GoldSrc palette (all names ≤ 15 characters, checked by
 `MaterialPalette.ValidateGoldSrcName`):
 

@@ -404,4 +404,43 @@ public class ExporterTests
 		Assert.Equal(3, parts.Length);
 		return double.Parse(parts[2], CultureInfo.InvariantCulture);
 	}
+
+	[Fact]
+	public void MapExporter_DropsBrushesHiddenInsideAnotherSolidBrush()
+	{
+		// The same footprint twice (a duplicate OSM feature) and a small building inside a big one
+		// are both invisible in the game, so neither should reach the file.
+		using var temp = new TempDirectory();
+		string path = temp.File("hidden.map");
+		MapLayout layout = TestHelpers.Layout(
+			TestHelpers.Building(0, 0, 20, 20),
+			TestHelpers.Building(0, 0, 20, 20, id: 2),
+			TestHelpers.Building(5, 5, 10, 10, 4, id: 3));
+		var options = new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" };
+
+		MapExporter.MapExportResult result = MapExporter.Export(path, layout, options);
+
+		Assert.Equal(2, result.HiddenBrushesRemoved);
+		Assert.Equal(7, result.Brushes); // one visible building plus six shell brushes
+		Assert.Equal(42, result.PlaneDefinitions);
+		Assert.Equal(result.Brushes, MapExporter.CountSledgeSolids(path));
+	}
+
+	[Fact]
+	public void MapExporter_KeepsBrushesThatStickOutOfTheirNeighbour()
+	{
+		// A low annexe pokes one metre past the tower's south wall, so it is visible and must stay.
+		using var temp = new TempDirectory();
+		MapLayout layout = TestHelpers.Layout(
+			TestHelpers.Building(0, 0, 20, 20),
+			TestHelpers.Building(0, -1, 10, 10, 4, id: 2));
+
+		MapExporter.MapExportResult result = MapExporter.Export(
+			temp.File("annexe.map"),
+			layout,
+			new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" });
+
+		Assert.Equal(0, result.HiddenBrushesRemoved);
+		Assert.Equal(8, result.Brushes);
+	}
 }

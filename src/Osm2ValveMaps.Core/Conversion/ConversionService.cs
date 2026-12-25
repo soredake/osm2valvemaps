@@ -203,10 +203,13 @@ public sealed class ConversionService : IConversionService
 					string discarded = result.DiscardedDegenerateParts == 0
 						? string.Empty
 						: $", omitted {result.DiscardedDegenerateParts} degenerate part(s)";
+					string hidden = result.HiddenBrushesRemoved == 0
+						? string.Empty
+						: $", dropped {result.HiddenBrushesRemoved} hidden brush(es)";
 					return new ConversionFileResult(
 						ExportFormat.Map,
 						resultPath,
-						$"{result.Brushes} brushes, {result.PlaneDefinitions} plane definitions, {result.Entities} entities ({job.Options.TargetProfile.Name}){discarded}");
+						$"{result.Brushes} brushes, {result.PlaneDefinitions} plane definitions, {result.Entities} entities ({job.Options.TargetProfile.Name}){discarded}{hidden}");
 				}
 				case ExportFormat.Vmf:
 				{

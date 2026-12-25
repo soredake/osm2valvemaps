@@ -149,7 +149,11 @@ public class RoadVegetationTests
 		int treeCount = withFeatures.Vegetation.Count(veg => veg.Type == VegetationType.Tree);
 		int tiersPerTree = RealisticDimensions.TreeCanopyTiers(12).Count;
 		Assert.True(treeCount > 1);
-		Assert.Equal(baseline.Brushes + 1 + treeCount * (1 + tiersPerTree) + 1, exported.Brushes);
+		// A tree that lands outside the map shell sits inside the sky slab and is dropped as hidden,
+		// so the shape count before that drop is what the layout predicts.
+		Assert.Equal(
+			baseline.Brushes + 1 + treeCount * (1 + tiersPerTree) + 1,
+			exported.Brushes + exported.HiddenBrushesRemoved);
 		Assert.True(exported.PlaneDefinitions > baseline.PlaneDefinitions);
 		string map = File.ReadAllText(temp.File("with.map"));
 		Assert.Contains("\"classname\" \"worldspawn\"", map);
