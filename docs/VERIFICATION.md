@@ -111,14 +111,31 @@ run on these four tiles took under 90 seconds with both flags.
 ### Plane budget after the 2026-12-25 export cuts
 
 `odesa.osm` exported 3,224 brushes and 21,859 face-plane definitions, and that
-plane count is what broke `SC-BSP`. Measuring the file by material showed where
-the planes came from:
+plane count is what broke `SC-BSP`. The two maps below were exported from the
+same `odesa.osm` with the same options: `before` from commit `d2914cb`,
+`after` from `e14b11e`. The counts are face lines per texture in each `.map`
+file, so every number can be checked with `grep -c`:
 
-| Source | Before | After | Change |
-| --- | ---: | ---: | --- |
-| Tree canopies (`OUT_SHRB1`, two tiers instead of three) | 4,590 faces | 3,060 faces | −1,530 |
-| Ribbon and road segments (near-collinear centreline points merged) | ~5,900 planes | ~1,840 fewer | −4,062 |
-| Whole map | 3,224 brushes / 21,859 planes | 2,394 brushes / 16,267 planes | −26% / −25.6% |
+| Texture | What it draws | Before | After | Change |
+| --- | --- | ---: | ---: | ---: |
+| `OUT_WALL1A` | building walls, road sides, poles, signs | 7,399 | 5,918 | −1,481 |
+| `OUT_SHRB1` | tree canopy (two tiers instead of three) | 4,590 | 3,060 | −1,530 |
+| `OUT_GALV1` | rails and rail steel | 2,376 | 1,284 | −1,092 |
+| `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,647 | −168 |
+| `C1A0_LABFLRB` | building bottoms, indoor slabs | 1,749 | 1,683 | −66 |
+| `TRRM_WOOD` | tree trunks | 1,530 | 1,530 | 0 |
+| `OUT_GRAVEL` | rail bed and ground patches | 852 | 554 | −298 |
+| `OUT_PAVE1` | route ribbons | 780 | 156 | −624 |
+| `OUT_WALL8` | barriers and fences | 372 | 246 | −126 |
+| `OUT_PAVE2` | road surfaces | 365 | 158 | −207 |
+| `SKY` | sky shell | 30 | 30 | 0 |
+| `OUT_GRND1` | grass patches | 1 | 1 | 0 |
+| **Total** | | **21,859** | **16,267** | **−5,592** |
+
+Brushes fell from 3,224 to 2,394 (−830). The −1,530 on `OUT_SHRB1` is the
+removed canopy tier, one brush per tree. The rest (−4,062) is the centreline
+merge, spread over the materials that draw long ribbons: rails, route ribbons,
+road surfaces and road sides.
 
 The merge uses Douglas–Peucker on each centreline with a 0.35 m tolerance, well
 under OSM node spacing, so layout and road width do not change; only points that
