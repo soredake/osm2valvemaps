@@ -60,6 +60,26 @@ then independent entity blocks. Sides and entities are separated by lines.
 - A brush side with a sky texture is not a special entity; the engine uses the
   brush contents and the world `skyname` key. The sky shell uses the texture
   named by `--sky` (default `SKY`).
+- A .map is Z-up like Quake: X is east, Y is north and Z is height. Anything that
+  reads the file back (`bspinfo`, `mappreview`) must use Z as height.
+
+### Looking at a map without the game: `mappreview`
+
+`mappreview <file.map> --out <image.png> [--width <pixels>]` draws the world
+brushes from above. For each brush it takes the plane with the largest upward Z
+normal, builds that face's polygon from the brush volume, fills it with the
+colour of that texture and strokes the outline in a darker shade. Brushes are
+painted from low Z to high Z, so a roof covers the walls under it. Sky brushes
+are left out, so the image frames the map and not the shell. The image is drawn
+at twice the requested width and box-filtered down, which softens the edges.
+The PNG is written with stored deflate blocks, so it is larger than a normal PNG
+(about 3 bytes per pixel) but needs no image library.
+
+Colours are fixed per stock texture: `OUT_ROOF4` red-brown, `OUT_WALL1A` light
+grey, `C1A0_LABFLRB` blue-grey, `OUT_GRAVEL` tan, `OUT_PAVE2` dark grey road,
+`OUT_PAVE1` yellow route, `OUT_GALV1` steel, `OUT_SHRB1` green crown,
+`TRRM_WOOD` brown trunk, `OUT_GRND1` grass. Any other texture gets a colour from
+its name hash. The console prints the legend for the textures in the image.
 
 ### Brush geometry written by the converter
 

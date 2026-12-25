@@ -1,4 +1,3 @@
-using System.Globalization;
 using Sledge.Formats.Map.Formats;
 using Sledge.Formats.Map.Objects;
 
@@ -193,78 +192,27 @@ public static class MapExporter
 			hiddenBrushes);
 	}
 
-	/// <summary>One world brush read back from the finished .map file.</summary>
-	private sealed record WrittenBrush(
-		int FirstLine,
-		int LastLine,
-		int FaceCount,
-		Vec3 Min,
-		Vec3 Max,
-		IReadOnlyList<(Vec3 Normal, double Distance)> Planes,
-		IReadOnlyList<Vec3> Corners);
-
 	/// <summary>
 	/// Removes world brushes that sit completely inside another solid brush, which includes
-	/// exact duplicates (two tram stops from the same OSM node, a route drawn twice). Such a
-	/// brush is never visible and adds nothing to collision, so dropping it changes no pixels.
+	/// exact duplicates (two tram stops from the same OSM node, a duplicated building part).
+	/// Such a brush is never visible and adds nothing to collision, so dropping it changes no
+	/// pixels.
 	/// </summary>
 	private static (int Brushes, int Faces) RemoveHiddenBrushes(string path)
 	{
 		string[] lines = File.ReadAllLines(path);
-		int worldKey = Array.FindIndex(lines, line => line.Trim() == "\"classname\" \"worldspawn\"");
-		int worldStart = worldKey < 0 ? -1 : Array.FindLastIndex(lines, worldKey, line => line.Trim() == "{");
-		if (worldStart < 0)
-			return (0, 0);
-
-		var brushes = new List<WrittenBrush>();
-		var faceLines = new List<int>();
-		int depth = 0;
-		int brushStart = -1;
-		for (int i = worldStart; i < lines.Length; i++)
-		{
-			string text = lines[i].Trim();
-			if (text == "{")
-			{
-				depth++;
-				if (depth == 2)
-				{
-					brushStart = i;
-					faceLines.Clear();
-				}
-				continue;
-			}
-
-			if (text == "}")
-			{
-				if (depth == 2 && brushStart >= 0)
-				{
-					WrittenBrush? brush = BuildWrittenBrush(lines, brushStart, i, faceLines);
-					if (brush is not null)
-						brushes.Add(brush);
-					brushStart = -1;
-				}
-
-				depth--;
-				if (depth == 0)
-					break; // end of worldspawn
-				continue;
-			}
-
-			if (depth == 2 && text.StartsWith('('))
-				faceLines.Add(i);
-		}
-
+		IReadOnlyList<MapBrush> brushes = MapBrushGeometry.ReadWorldBrushes(lines);
 		if (brushes.Count < 2)
 			return (0, 0);
 
 		// Largest first: a brush can only be hidden by one at least as big. Kept brushes go
 		// into a coarse grid on X/Z, so a candidate is only tested against brushes near it;
 		// brushes that span many cells are rare and are all tested.
-		var grid = new Dictionary<(int X, int Z), List<WrittenBrush>>();
-		var wide = new List<WrittenBrush>();
-		var hidden = new List<WrittenBrush>();
-		var candidates = new List<WrittenBrush>();
-		foreach (WrittenBrush brush in brushes.OrderByDescending(BoxVolume))
+		var grid = new Dictionary<(int X, int Z), List<MapBrush>>();
+		var wide = new List<MapBrush>();
+		var hidden = new List<MapBrush>();
+		var candidates = new List<MapBrush>();
+		foreach (MapBrush brush in brushes.OrderByDescending(BoxVolume))
 		{
 			(int minX, int minZ, int maxX, int maxZ) = BrushCells(brush);
 			bool small = ((long)maxX - minX + 1) * ((long)maxZ - minZ + 1) <= HiddenBrushMaxCells;
@@ -274,18 +222,18 @@ public static class MapExporter
 			{
 				for (int x = minX; x <= maxX; x++)
 					for (int z = minZ; z <= maxZ; z++)
-						if (grid.TryGetValue((x, z), out List<WrittenBrush>? cell))
+						if (grid.TryGetValue((x, z), out List<MapBrush>? cell))
 							candidates.AddRange(cell);
 			}
 			else
 			{
-				foreach (List<WrittenBrush> cell in grid.Values)
+				foreach (List<MapBrush> cell in grid.Values)
 					candidates.AddRange(cell);
 			}
 
 			bool covered = false;
 			candidates.Sort((left, right) => BoxVolume(right).CompareTo(BoxVolume(left)));
-			foreach (WrittenBrush other in candidates)
+			foreach (MapBrush other in candidates)
 			{
 				if (BoxVolume(other) < BoxVolume(brush))
 					break;
@@ -311,7 +259,7 @@ public static class MapExporter
 			{
 				for (int z = minZ; z <= maxZ; z++)
 				{
-					if (!grid.TryGetValue((x, z), out List<WrittenBrush>? cell))
+					if (!grid.TryGetValue((x, z), out List<MapBrush>? cell))
 					{
 						cell = [];
 						grid[(x, z)] = cell;
@@ -326,7 +274,7 @@ public static class MapExporter
 			return (0, 0);
 
 		var skip = new bool[lines.Length];
-		foreach (WrittenBrush brush in hidden)
+		foreach (MapBrush brush in hidden)
 			for (int i = brush.FirstLine; i <= brush.LastLine; i++)
 				skip[i] = true;
 
@@ -336,16 +284,16 @@ public static class MapExporter
 	}
 
 	/// <summary>Grid cells a brush covers on X/Z; brushes wider than a few cells skip the grid.</summary>
-	private static (int MinX, int MinZ, int MaxX, int MaxZ) BrushCells(WrittenBrush brush) => (
+	private static (int MinX, int MinZ, int MaxX, int MaxZ) BrushCells(MapBrush brush) => (
 		(int)Math.Floor(brush.Min.X / HiddenBrushCellUnits),
 		(int)Math.Floor(brush.Min.Z / HiddenBrushCellUnits),
 		(int)Math.Floor(brush.Max.X / HiddenBrushCellUnits),
 		(int)Math.Floor(brush.Max.Z / HiddenBrushCellUnits));
 
-	private static double BoxVolume(WrittenBrush brush) =>
+	private static double BoxVolume(MapBrush brush) =>
 		(brush.Max.X - brush.Min.X) * (brush.Max.Y - brush.Min.Y) * (brush.Max.Z - brush.Min.Z);
 
-	private static bool BoxContains(WrittenBrush outer, WrittenBrush inner) =>
+	private static bool BoxContains(MapBrush outer, MapBrush inner) =>
 		inner.Min.X >= outer.Min.X - HiddenBrushEpsilon
 		&& inner.Min.Y >= outer.Min.Y - HiddenBrushEpsilon
 		&& inner.Min.Z >= outer.Min.Z - HiddenBrushEpsilon
@@ -353,9 +301,9 @@ public static class MapExporter
 		&& inner.Max.Y <= outer.Max.Y + HiddenBrushEpsilon
 		&& inner.Max.Z <= outer.Max.Z + HiddenBrushEpsilon;
 
-	private static bool BrushContains(WrittenBrush outer, WrittenBrush inner)
+	private static bool BrushContains(MapBrush outer, MapBrush inner)
 	{
-		foreach (Vec3 corner in inner.Corners)
+		foreach (Vec3 corner in inner.Vertices)
 		{
 			foreach ((Vec3 normal, double distance) in outer.Planes)
 			{
@@ -365,150 +313,6 @@ public static class MapExporter
 			}
 		}
 
-		return true;
-	}
-
-	private static WrittenBrush? BuildWrittenBrush(string[] lines, int firstLine, int lastLine, List<int> faceLines)
-	{
-		if (faceLines.Count < 4)
-			return null;
-
-		var planes = new List<(Vec3 Normal, double Distance)>(faceLines.Count);
-		foreach (int index in faceLines)
-		{
-			if (!TryParseFacePoints(lines[index], out Vec3 a, out Vec3 b, out Vec3 c))
-				return null;
-
-			var normal = new Vec3(
-				(b.Y - a.Y) * (c.Z - a.Z) - (b.Z - a.Z) * (c.Y - a.Y),
-				(b.Z - a.Z) * (c.X - a.X) - (b.X - a.X) * (c.Z - a.Z),
-				(b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X));
-			double length = Math.Sqrt((normal.X * normal.X) + (normal.Y * normal.Y) + (normal.Z * normal.Z));
-			if (length < 1e-9)
-				return null;
-			normal = new Vec3(normal.X / length, normal.Y / length, normal.Z / length);
-			planes.Add((normal, (normal.X * a.X) + (normal.Y * a.Y) + (normal.Z * a.Z)));
-		}
-
-		// Face points may sit anywhere on their plane, so the brush volume comes from the half-spaces.
-		List<Vec3> vertices = BrushVertices(planes);
-		if (vertices.Count < 4)
-		{
-			planes = planes.Select(plane => (new Vec3(-plane.Normal.X, -plane.Normal.Y, -plane.Normal.Z), -plane.Distance)).ToList();
-			vertices = BrushVertices(planes);
-			if (vertices.Count < 4)
-				return null;
-		}
-
-		var min = new Vec3(vertices.Min(vertex => vertex.X), vertices.Min(vertex => vertex.Y), vertices.Min(vertex => vertex.Z));
-		var max = new Vec3(vertices.Max(vertex => vertex.X), vertices.Max(vertex => vertex.Y), vertices.Max(vertex => vertex.Z));
-		return new WrittenBrush(firstLine, lastLine, faceLines.Count, min, max, planes, vertices);
-	}
-
-	/// <summary>Corners of the convex volume that all listed planes bound.</summary>
-	private static List<Vec3> BrushVertices(IReadOnlyList<(Vec3 Normal, double Distance)> planes)
-	{
-		var vertices = new List<Vec3>();
-		for (int i = 0; i < planes.Count; i++)
-		{
-			for (int j = i + 1; j < planes.Count; j++)
-			{
-				for (int k = j + 1; k < planes.Count; k++)
-				{
-					if (!TryIntersectPlanes(planes[i], planes[j], planes[k], out Vec3 point))
-						continue;
-					bool inside = true;
-					foreach ((Vec3 normal, double distance) in planes)
-					{
-						if ((normal.X * point.X) + (normal.Y * point.Y) + (normal.Z * point.Z) - distance > HiddenBrushEpsilon)
-						{
-							inside = false;
-							break;
-						}
-					}
-
-					if (inside)
-						vertices.Add(point);
-				}
-			}
-		}
-
-		return vertices;
-	}
-
-	private static bool TryIntersectPlanes(
-		(Vec3 Normal, double Distance) first,
-		(Vec3 Normal, double Distance) second,
-		(Vec3 Normal, double Distance) third,
-		out Vec3 point)
-	{
-		var a = first.Normal;
-		var b = second.Normal;
-		var c = third.Normal;
-		var cross = new Vec3(
-			(b.Y * c.Z) - (b.Z * c.Y),
-			(b.Z * c.X) - (b.X * c.Z),
-			(b.X * c.Y) - (b.Y * c.X));
-		double determinant = (a.X * cross.X) + (a.Y * cross.Y) + (a.Z * cross.Z);
-		if (Math.Abs(determinant) < 1e-9)
-		{
-			point = default;
-			return false;
-		}
-
-		var crossBC = new Vec3(
-			(b.Y * c.Z) - (b.Z * c.Y),
-			(b.Z * c.X) - (b.X * c.Z),
-			(b.X * c.Y) - (b.Y * c.X));
-		var crossCA = new Vec3(
-			(c.Y * a.Z) - (c.Z * a.Y),
-			(c.Z * a.X) - (c.X * a.Z),
-			(c.X * a.Y) - (c.Y * a.X));
-		var crossAB = new Vec3(
-			(a.Y * b.Z) - (a.Z * b.Y),
-			(a.Z * b.X) - (a.X * b.Z),
-			(a.X * b.Y) - (a.Y * b.X));
-		point = new Vec3(
-			((first.Distance * crossBC.X) + (second.Distance * crossCA.X) + (third.Distance * crossAB.X)) / determinant,
-			((first.Distance * crossBC.Y) + (second.Distance * crossCA.Y) + (third.Distance * crossAB.Y)) / determinant,
-			((first.Distance * crossBC.Z) + (second.Distance * crossCA.Z) + (third.Distance * crossAB.Z)) / determinant);
-		return double.IsFinite(point.X) && double.IsFinite(point.Y) && double.IsFinite(point.Z);
-	}
-
-	private static bool TryParseFacePoints(string line, out Vec3 a, out Vec3 b, out Vec3 c)
-	{
-		a = default;
-		b = default;
-		c = default;
-		Span<double> values = stackalloc double[9];
-		int found = 0;
-		int position = 0;
-		while (found < 9)
-		{
-			int open = line.IndexOf('(', position);
-			if (open < 0)
-				break;
-			int close = line.IndexOf(')', open);
-			if (close < 0)
-				break;
-			string[] parts = line[(open + 1)..close].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-			if (parts.Length != 3)
-				return false;
-			foreach (string part in parts)
-			{
-				if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out values[found]))
-					return false;
-				found++;
-			}
-
-			position = close + 1;
-		}
-
-		if (found != 9)
-			return false;
-		a = new Vec3(values[0], values[1], values[2]);
-		b = new Vec3(values[3], values[4], values[5]);
-		c = new Vec3(values[6], values[7], values[8]);
 		return true;
 	}
 
