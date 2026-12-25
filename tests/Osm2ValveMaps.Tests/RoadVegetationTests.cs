@@ -238,6 +238,54 @@ public class RoadVegetationTests
 		Assert.Equal(baseline.PlaneDefinitions + 6 + (expectedSidewalks * 6), exported.PlaneDefinitions);
 	}
 
+	[Fact]
+	public void SidewalkTopIsHigherThanRoadSurface()
+	{
+		const string xml = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+				<bounds minlat="0" maxlat="0.001" minlon="0" maxlon="0.001"/>
+				<node id="1" lat="0.000100" lon="0.0001"/>
+				<node id="2" lat="0.000100" lon="0.0005"/>
+				<way id="20">
+					<nd ref="1"/><nd ref="2"/>
+					<tag k="highway" v="residential"/><tag k="width" v="6"/><tag k="sidewalk" v="both"/>
+				</way>
+			</osm>
+			""";
+		OsmMap map = OsmReader.LoadXml(xml);
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" };
+		MapLayout layout = MapLayout.Build(map, projection);
+		string path = temp.File("road.map");
+		MapExporter.Export(path, layout, options);
+		string mapText = File.ReadAllText(path);
+
+		double roadTop = HighestFaceZ(mapText, "OUT_PAVE2");
+		double sidewalkTop = HighestFaceZ(mapText, "OUT_PAVE1");
+
+		Assert.True(sidewalkTop > roadTop, $"Expected sidewalk top {sidewalkTop} above road top {roadTop}");
+	}
+
+	private static double HighestFaceZ(string mapText, string material)
+	{
+		double highest = double.NegativeInfinity;
+		foreach (string rawLine in mapText.Split('\n'))
+		{
+			string line = rawLine.Trim();
+			if (!line.Contains(material, StringComparison.Ordinal))
+				continue;
+			foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(line, @"\(\s*([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)\s*\)"))
+			{
+				if (double.TryParse(match.Groups[3].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double z))
+					highest = Math.Max(highest, z);
+			}
+		}
+
+		return highest;
+	}
+
 	private static List<string> TopLevelMapBlocks(string map)
 	{
 		var blocks = new List<string>();

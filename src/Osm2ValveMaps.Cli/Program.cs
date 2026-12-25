@@ -773,7 +773,8 @@ public static class Program
 		writer.WriteLine("Options:");
 		writer.WriteLine("  --profile <name>     target profile: hl1, cs16, sven, xash, hl2");
 		writer.WriteLine("                       (default: hl1 for .map, hl2 for VMF; explicit profile applies to all)");
-		writer.WriteLine("  --scale <factor>     scale multiplier; 1.0 = 30 units per metre (default 1.0)");
+		writer.WriteLine("  --scale <factor>     scale multiplier; 1.0 = 30 units per metre (default 1.0;");
+		writer.WriteLine("                       use 1.3123 for metric-accurate 1 HU = 1 inch)");
 		writer.WriteLine("  --rotation <deg>     rotate the map counter-clockwise, east toward north (default 0)");
 		writer.WriteLine("  --wad <value>        worldspawn wad key value for .map (for example a halflife.wad path)");
 		writer.WriteLine("  --wall <name>        wall texture/material override");

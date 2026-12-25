@@ -63,7 +63,7 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `-map` | Export a Valve 220 `.map`. |
    | `-novmf` | Do not export VMF (use with `-obj` or `-map`). |
    | `--profile <name>` | Target `hl1`, `cs16`, `sven`, `xash`, or `hl2`. Applies to every exported format. |
-   | `--scale <factor>` | Multiply the default 30 Hammer units per metre (default `1.0`). |
+   | `--scale <factor>` | Multiply the default 30 Hammer units per metre (default `1.0`). Use `1.3123` for metric-accurate `1 HU = 1 inch` (39.37 HU/m), or smaller values when a city extract must fit GoldSrc's ±4,096-unit world bounds. |
    | `--rotation <degrees>` | Rotate the projected map counter-clockwise (default `0`). |
    | `--bounds <minLat,minLon,maxLat,maxLon>` | Crop to a geographic box before projecting. Defaults to the extract's `<bounds>` when present, so ways extending past the extract are clipped rather than exported whole. |
    | `--tile auto` | Split the region into a set of maps that each fit the face and clipnode budgets. |
