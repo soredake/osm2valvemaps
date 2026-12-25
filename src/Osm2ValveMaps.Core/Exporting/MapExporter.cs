@@ -821,33 +821,26 @@ public static class MapExporter
 			sw.Write("}\n");
 		}
 
-		// Stepped, tapering canopy: a rough cone reads as a tree and avoids the
-		// "stack of boxes" silhouette that plain axis-aligned brushes produce. The
-		// tier list is shared with the OBJ exporter, so both formats draw one shape.
-		IReadOnlyList<RealisticDimensions.TreeCanopyTier> tiers = RealisticDimensions.TreeCanopyTiers(height);
-		for (int index = 0; index < tiers.Count; index++)
-		{
-			RealisticDimensions.TreeCanopyTier tier = tiers[index];
-			if (tier.TopRadiusMeters * unitsPerMeter < 1.0)
-				continue;
+		// A tapering crown reads as a tree and avoids the "stack of boxes" silhouette
+		// that plain axis-aligned brushes produce. The OBJ exporter draws the same crown.
+		RealisticDimensions.TreeCrown crown = RealisticDimensions.TreeCrownFor(height);
+		if (crown.TopRadiusMeters * unitsPerMeter < 1.0)
+			return;
 
-			// Slightly overlap tiers so no two brush faces are coplanar.
-			double bottom = tier.BottomMeters - (index == 0 ? 0 : 0.05);
-			sw.Write("\n{\n");
-			brushCount++;
-			planeDefinitions += sides + 2;
-			WriteConvexFrustumFaces(
-				sw,
-				RegularPolygon(pos, tier.BottomRadiusMeters, sides),
-				RegularPolygon(pos, tier.TopRadiusMeters, sides),
-				bottom,
-				tier.TopMeters,
-				palette.TreeCanopy,
-				palette.TreeCanopy,
-				palette.TreeCanopy,
-				unitsPerMeter);
-			sw.Write("}\n");
-		}
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += sides + 2;
+		WriteConvexFrustumFaces(
+			sw,
+			RegularPolygon(pos, crown.BottomRadiusMeters, sides),
+			RegularPolygon(pos, crown.TopRadiusMeters, sides),
+			crown.BottomMeters,
+			crown.TopMeters,
+			palette.TreeCanopy,
+			palette.TreeCanopy,
+			palette.TreeCanopy,
+			unitsPerMeter);
+		sw.Write("}\n");
 	}
 
 	/// <summary>Builds a regular polygon in the X/Z plane, counter-clockwise.</summary>

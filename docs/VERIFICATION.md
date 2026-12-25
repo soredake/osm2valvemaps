@@ -137,8 +137,9 @@ cuts, largest first:
 
 1. **Centreline merge** (−3,666 before the next two cuts): Douglas–Peucker on
 every road and ribbon, tolerance = half the feature width up to 0.35 m.
-2. **One canopy tier per tree** (−1,530): the crown is a single cone instead of
-three stacked frustums. The trunk stays, so a tree costs two brushes, not four.
+2. **One crown cone per tree** (−1,530): the crown is a single tapering frustum
+instead of three stacked ones. The trunk stays, so a tree costs two brushes, not
+four.
 3. **Street tram loses its ballast bed** (−618: bed top, bottom and side faces):
 Odessa is all `railway=tram`, and a tram rail sits flush in the road surface, so
 the bed only duplicated the road.
@@ -160,8 +161,8 @@ well under OSM node spacing; only points that sit on the chord are dropped. One
 brush per straight run replaces one brush per node pair. Duplicate points and
 steps under 5 cm are removed too, because they export as brushes with no width.
 A closed way (a roundabout, a loop route) keeps its repeated first node, so the
-ring stays closed. The canopy lost its smallest tier, which was a few
-centimetres of radius wide.
+ring stays closed. The crown lost its upper ring, which was a few centimetres of
+radius wide.
 
 The single map still sits above the measured `MAX_MAP_CLIPNODES` ceiling at
 13,765 planes (the cost is about 2.7 clipnodes per plane on these dense tiles,

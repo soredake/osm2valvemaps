@@ -45,29 +45,26 @@ public class RealisticSizeTests
 	}
 
 	[Fact]
-	public void TreeCanopyTiers_AreOneSharedShape()
+	public void TreeCrown_IsOneSharedShape()
 	{
-		// Every exporter draws the crown from this single list, so the tier count and
-		// the ring radii cannot drift apart between the .map and the .obj.
+		// Every exporter draws the crown from this one shape, so the .map and the .obj agree.
 		double height = 12;
-		IReadOnlyList<RealisticDimensions.TreeCanopyTier> tiers = RealisticDimensions.TreeCanopyTiers(height);
-		Assert.Equal(1, tiers.Count);
-		Assert.Equal(1, RealisticDimensions.TreeCanopyTierCount);
+		RealisticDimensions.TreeCrown crown = RealisticDimensions.TreeCrownFor(height);
 		Assert.Equal(2, RealisticDimensions.TreeBrushCount);
-		double crown = RealisticDimensions.TreeCanopyRadiusMeters(height);
-		Assert.Equal(crown, tiers[0].BottomRadiusMeters, precision: 6);
-		Assert.Equal(crown * 0.13, tiers[0].TopRadiusMeters, precision: 6);
-		Assert.Equal(0.3 * height, tiers[0].BottomMeters, precision: 6);
-		Assert.Equal(height, tiers[0].TopMeters, precision: 6);
+		double radius = RealisticDimensions.TreeCanopyRadiusMeters(height);
+		Assert.Equal(radius, crown.BottomRadiusMeters, precision: 6);
+		Assert.Equal(radius * 0.13, crown.TopRadiusMeters, precision: 6);
+		Assert.Equal(0.3 * height, crown.BottomMeters, precision: 6);
+		Assert.Equal(height, crown.TopMeters, precision: 6);
 		Assert.Equal(RealisticDimensions.TreeTrunkHeightFraction, 0.45);
 
-		// The OBJ exporter draws the same list: crown top at tree height, widest ring = 2 × crown radius.
+		// The OBJ exporter draws the same shape: crown top at tree height, widest ring = 2 × radius.
 		List<Vec3> tree = ExportLayerVertices("""
 			  <node id="1" lat="0.0005" lon="0.0005"><tag k="natural" v="tree"/><tag k="height" v="12"/></node>
 			""");
 		Assert.Equal(height, tree.Max(v => v.Y), precision: 2);
-		Assert.Equal(crown * 2, tree.Max(v => v.X) - tree.Min(v => v.X), precision: 1);
-		Assert.Equal(crown * 2, tree.Max(v => v.Z) - tree.Min(v => v.Z), precision: 1);
+		Assert.Equal(radius * 2, tree.Max(v => v.X) - tree.Min(v => v.X), precision: 1);
+		Assert.Equal(radius * 2, tree.Max(v => v.Z) - tree.Min(v => v.Z), precision: 1);
 	}
 
 	[Fact]

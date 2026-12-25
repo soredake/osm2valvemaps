@@ -44,11 +44,7 @@ public class CenterlineSimplificationTests
 		Vec3[] tinyStep = [P(0, 0), P(0.02, 0), P(0.02, 4), P(0.04, 4)];
 		Vec3[] simplified = MapExporter.SimplifyCenterline(tinyStep, 0.35);
 
-		Assert.True(simplified.Length >= 2);
-		Assert.Equal(P(0, 0), simplified[0]);
-		Assert.Equal(P(0.04, 4), simplified[^1]);
-		for (int i = 1; i < simplified.Length; i++)
-			Assert.True(Vec3.DistanceXZ(simplified[i - 1], simplified[i]) > 0.02);
+		Assert.Equal([P(0, 0), P(0.04, 4)], simplified);
 	}
 
 	[Fact]

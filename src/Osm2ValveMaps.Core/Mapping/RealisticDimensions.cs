@@ -82,23 +82,21 @@ public static class RealisticDimensions
 	/// <summary>Height of the bare trunk as a fraction of the tree's height.</summary>
 	public const double TreeTrunkHeightFraction = 0.45;
 
-	/// <summary>Radius of each canopy ring, as a fraction of <see cref="TreeCanopyRadiusMeters"/>.</summary>
-	private static readonly double[] CanopyRadiusFractions = [1.0, 0.13];
+	/// <summary>Height where the crown starts, as a fraction of the tree's height.</summary>
+	public const double TreeCrownBottomFraction = 0.3;
 
-	/// <summary>Height of each canopy ring, as a fraction of the tree's height.</summary>
-	private static readonly double[] CanopyHeightFractions = [0.3, 1.0];
+	/// <summary>Radius of the crown top, as a fraction of its widest radius.</summary>
+	public const double TreeCrownTopRadiusFraction = 0.13;
 
-	/// <summary>Number of canopy tiers in a tree crown (rings minus one).</summary>
-	public static int TreeCanopyTierCount => CanopyRadiusFractions.Length - 1;
-
-	/// <summary>Brushes one tree costs in a brush format: the trunk plus one per canopy tier.</summary>
-	public static int TreeBrushCount => 1 + TreeCanopyTierCount;
+	/// <summary>Brushes and OBJ solids one tree costs: the trunk plus the crown.</summary>
+	public const int TreeBrushCount = 2;
 
 	/// <summary>
-	/// One tier of a conifer-shaped crown: a frustum that tapers from <paramref name="BottomRadiusMeters"/>
-	/// to <paramref name="TopRadiusMeters"/> between <paramref name="BottomMeters"/> and <paramref name="TopMeters"/>.
+	/// The conifer-shaped crown every exporter draws: a frustum that tapers from
+	/// <paramref name="BottomRadiusMeters"/> to <paramref name="TopRadiusMeters"/> between
+	/// <paramref name="BottomMeters"/> and <paramref name="TopMeters"/>.
 	/// </summary>
-	public readonly record struct TreeCanopyTier(
+	public readonly record struct TreeCrown(
 		double BottomRadiusMeters,
 		double TopRadiusMeters,
 		double BottomMeters,
@@ -107,26 +105,15 @@ public static class RealisticDimensions
 		public double HeightMeters => TopMeters - BottomMeters;
 	}
 
-	/// <summary>
-	/// The canopy tiers of a tree of the given height, bottom to top. Every exporter that
-	/// draws tree geometry uses this list, so the .map, the .obj and any future format agree
-	/// on the crown shape; only the tier count and the ring radii live here. One tier is a
-	/// plain cone, which reads as a tree and costs a single brush per crown.
-	/// </summary>
-	public static IReadOnlyList<TreeCanopyTier> TreeCanopyTiers(double treeHeightMeters)
+	/// <summary>The one crown shape shared by the MAP and OBJ exporters.</summary>
+	public static TreeCrown TreeCrownFor(double treeHeightMeters)
 	{
 		double crownRadius = TreeCanopyRadiusMeters(treeHeightMeters);
-		var tiers = new List<TreeCanopyTier>(CanopyRadiusFractions.Length - 1);
-		for (int i = 0; i + 1 < CanopyRadiusFractions.Length; i++)
-		{
-			tiers.Add(new TreeCanopyTier(
-				crownRadius * CanopyRadiusFractions[i],
-				crownRadius * CanopyRadiusFractions[i + 1],
-				treeHeightMeters * CanopyHeightFractions[i],
-				treeHeightMeters * CanopyHeightFractions[i + 1]));
-		}
-
-		return tiers;
+		return new TreeCrown(
+			crownRadius,
+			crownRadius * TreeCrownTopRadiusFraction,
+			treeHeightMeters * TreeCrownBottomFraction,
+			treeHeightMeters);
 	}
 
 	/// <summary>

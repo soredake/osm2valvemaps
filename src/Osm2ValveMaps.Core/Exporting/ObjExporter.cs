@@ -135,20 +135,18 @@ public static class ObjExporter
 				case VegetationType.Tree:
 					double height = RealisticDimensions.TreeHeightMeters(veg.Source.Height);
 					WritePrismObj(sw, RegularPolygonObj(veg.Position, RealisticDimensions.TreeTrunkRadiusMeters(height), 8), 0, height * RealisticDimensions.TreeTrunkHeightFraction, "trunk_mat", "trunk_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-					// Same tier list as the MAP exporter, so the crown shape matches across formats.
-					foreach (RealisticDimensions.TreeCanopyTier tier in RealisticDimensions.TreeCanopyTiers(height))
-					{
-						WriteFrustumObj(
-							sw,
-							RegularPolygonObj(veg.Position, tier.BottomRadiusMeters, 8),
-							RegularPolygonObj(veg.Position, tier.TopRadiusMeters, 8),
-							tier.BottomMeters,
-							tier.TopMeters,
-							"leaf_mat",
-							unitsPerMeter,
-							ref vertexCount,
-							ref faceCount);
-					}
+					// Same crown shape as the MAP exporter.
+					RealisticDimensions.TreeCrown crown = RealisticDimensions.TreeCrownFor(height);
+					WriteFrustumObj(
+						sw,
+						RegularPolygonObj(veg.Position, crown.BottomRadiusMeters, 8),
+						RegularPolygonObj(veg.Position, crown.TopRadiusMeters, 8),
+						crown.BottomMeters,
+						crown.TopMeters,
+						"leaf_mat",
+						unitsPerMeter,
+						ref vertexCount,
+						ref faceCount);
 					break;
 				case VegetationType.Forest:
 				case VegetationType.Wood:
