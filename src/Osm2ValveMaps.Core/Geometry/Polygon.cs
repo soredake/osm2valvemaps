@@ -51,9 +51,12 @@ public sealed class Polygon
 
 	public Polygon EnsureCcw()
 	{
-		if (SignedArea() >= 0)
-			return this;
+		return SignedArea() >= 0 ? this : Reversed();
+	}
 
+	/// <summary>Same ring, traversed clockwise: holes run opposite to the outer boundary.</summary>
+	public Polygon Reversed()
+	{
 		var reversed = new Vec3[Vertices.Length];
 		for (int i = 0; i < Vertices.Length; i++)
 			reversed[i] = Vertices[Vertices.Length - 1 - i];

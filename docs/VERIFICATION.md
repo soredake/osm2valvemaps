@@ -118,11 +118,11 @@ file, so every number can be checked with `grep -c`:
 
 | Texture | What it draws | Before | Now | Change |
 | --- | --- | ---: | ---: | ---: |
-| `OUT_WALL1A` | building walls, road sides, poles, signs | 7,399 | 5,253 | −2,146 |
+| `OUT_WALL1A` | building walls, road sides, poles, signs | 7,399 | 5,351 | −2,048 |
 | `OUT_SHRB1` | tree canopy (one cone instead of three tiers) | 4,590 | 1,530 | −3,060 |
 | `OUT_GALV1` | rails and rail steel | 2,376 | 1,632 | −744 |
-| `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,509 | −306 |
-| `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,395 | −354 |
+| `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,532 | −283 |
+| `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,418 | −331 |
 | `TRRM_WOOD` | tree trunks | 1,530 | 1,480 | −50 |
 | `OUT_GRAVEL` | rail bed and ground patches | 852 | 441 | −411 |
 | `OUT_PAVE1` | route ribbons | 780 | 78 | −702 |
@@ -130,7 +130,7 @@ file, so every number can be checked with `grep -c`:
 | `OUT_PAVE2` | road surfaces | 365 | 158 | −207 |
 | `SKY` | sky shell | 30 | 30 | 0 |
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
-| **Total** | | **21,859** | **13,765** | **−8,094** |
+| **Total** | | **21,859** | **13,909** | **−7,950** |
 
 `tests/Osm2ValveMaps.Tests/OdesaExportTests.cs` pins every number above. It
 exports `testdata/odesa.osm` with the `sven` profile and fails if the brush
@@ -150,8 +150,10 @@ The report prints a layer table (brushes, planes, entities) and a texture table
 `--tile auto` run. Both tables end in a total that equals the numbers in the CLI
 summary line.
 
-Brushes fell from 3,224 to 2,083 (−1,141), that is −37.0% of the planes. The
-cuts, largest first:
+Brushes fell from 3,224 to 2,107 (−1,117), that is −36.4% of the planes. Eight
+blocks in the extract carry a multipolygon courtyard, and those are now cut out
+of the solid rather than filled, which adds the inner wall faces such a block
+needs. The cuts, largest first:
 
 1. **Centreline merge** (−3,666 before the next two cuts): Douglas–Peucker on
 every road and ribbon, tolerance = half the feature width up to 0.35 m.

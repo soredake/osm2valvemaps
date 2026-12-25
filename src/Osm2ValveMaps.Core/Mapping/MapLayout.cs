@@ -479,6 +479,42 @@ public sealed class MapLayout
 				continue;
 			}
 
+			// Courtyards: cut every inner ring out of the footprint and partition again, so the
+			// block is not a solid box around a hole that should be open to the sky.
+			if (building.InnerNodeIds.Count > 0)
+			{
+				var holes = new List<Polygon>(building.InnerNodeIds.Count);
+				foreach (long[] innerRing in building.InnerNodeIds)
+				{
+					var holePoints = new List<Vec3>(innerRing.Length);
+					foreach (long nodeId in innerRing)
+					{
+						if (!map.Nodes.TryGetValue(nodeId, out OsmNode? holeNode))
+							continue;
+						Vec3 point = projection.Project(holeNode);
+						if (holePoints.Count == 0 || Vec3.DistanceXZ(holePoints[^1], point) > DuplicateVertexTolerance)
+							holePoints.Add(point);
+					}
+
+					if (holePoints.Count > 1 && Vec3.DistanceXZ(holePoints[0], holePoints[^1]) <= DuplicateVertexTolerance)
+						holePoints.RemoveAt(holePoints.Count - 1);
+
+					Polygon? hole = holePoints.Count >= 3 ? new Polygon(holePoints.ToArray()).SimplifyCollinear(ConvexPartitioner.DefaultCollinearTolerance) : null;
+					if (hole is null || Math.Abs(hole.SignedArea()) <= ConvexPartitioner.DefaultCollinearTolerance)
+						continue;
+					holes.Add(hole.EnsureCcw());
+				}
+
+				if (holes.Count > 0 && PolygonHoles.Cut(footprint, holes) is Polygon cut)
+				{
+					List<Polygon> cutParts = ConvexPartitioner.Partition(cut);
+					if (cutParts.Count > 0)
+						parts = cutParts;
+					else
+						warnings.Add($"Building way {building.Id}: courtyard cut did not partition; kept the solid footprint.");
+				}
+			}
+
 			placedBuildings.Add(new PlacedBuilding(building, footprint, parts));
 		}
 

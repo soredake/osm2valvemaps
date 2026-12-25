@@ -325,8 +325,16 @@ public static class OsmReader
 
 		// Multipolygon buildings: outer ways inherit the relation's building tags.
 		var multipolygonInnerIds = new HashSet<long>();
+		var innerRingsByOuter = new Dictionary<long, List<long[]>>();
 		foreach (MultipolygonBuilding multipolygon in multipolygonBuildings)
 		{
+			var innerRings = new List<long[]>();
+			foreach (long innerId in multipolygon.InnerWayIds)
+			{
+				if (waysById.TryGetValue(innerId, out WayInfo? innerRing))
+					innerRings.Add(innerRing.NodeIds.ToArray());
+			}
+
 			foreach (long outerId in multipolygon.OuterWayIds)
 			{
 				if (!waysById.TryGetValue(outerId, out WayInfo? outer))
@@ -338,12 +346,19 @@ public static class OsmReader
 				outer.BuildingKind ??= multipolygon.BuildingKind;
 				outer.Name ??= multipolygon.Name;
 				relationPartIds.Add(outerId);
+
+				if (innerRings.Count > 0)
+				{
+					if (!innerRingsByOuter.TryGetValue(outerId, out List<long[]>? list))
+						innerRingsByOuter[outerId] = list = new List<long[]>();
+					list.AddRange(innerRings);
+				}
 			}
 			foreach (long innerId in multipolygon.InnerWayIds)
 				multipolygonInnerIds.Add(innerId);
 		}
 		if (multipolygonInnerIds.Count > 0)
-			layers.RelationWarnings.Add($"Skipped {multipolygonInnerIds.Count} multipolygon inner ring(s); courtyards are not cut out of buildings yet.");
+			layers.RelationWarnings.Add($"Cut {multipolygonInnerIds.Count} multipolygon inner ring(s) out of their buildings as courtyards.");
 
 		var buildings = new List<OsmBuilding>();
 		int skippedBuildings = 0;
@@ -355,7 +370,11 @@ public static class OsmReader
 			if (!included || skippedOutlines.Contains(way.Id))
 				continue;
 
-			OsmBuilding? building = TryBuildBuilding(way, nodes, warnings);
+			OsmBuilding? building = TryBuildBuilding(
+				way,
+				nodes,
+				warnings,
+				innerRingsByOuter.TryGetValue(way.Id, out List<long[]>? innerRings) ? innerRings : null);
 			if (building is null)
 				skippedBuildings++;
 			else
@@ -932,7 +951,11 @@ public static class OsmReader
 		return isBuildingRelation ? new BuildingRelation(outlineId, partIds) : null;
 	}
 
-	private static OsmBuilding? TryBuildBuilding(WayInfo way, Dictionary<long, OsmNode> nodes, List<string> warnings)
+	private static OsmBuilding? TryBuildBuilding(
+		WayInfo way,
+		Dictionary<long, OsmNode> nodes,
+		List<string> warnings,
+		IReadOnlyList<long[]>? innerRings = null)
 	{
 		if (way.NodeIds.Length < 3)
 		{
@@ -984,8 +1007,20 @@ public static class OsmReader
 			minHeight = 0;
 		}
 
+		var validInner = new List<long[]>();
+		if (innerRings is { Count: > 0 })
+		{
+			foreach (long[] inner in innerRings)
+			{
+				long[] opened = OpenRing(inner);
+				if (opened.Length >= 3 && opened.All(nodes.ContainsKey))
+					validInner.Add(opened);
+			}
+		}
+
 		return new OsmBuilding(way.Id, ring.ToArray(), height, minHeight, levels, way.IsBuildingPart)
 		{
+			InnerNodeIds = validInner,
 			BuildingKind = way.BuildingKind,
 			Name = way.Name,
 			AddressStreet = way.AddressStreet,

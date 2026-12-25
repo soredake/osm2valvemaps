@@ -40,6 +40,12 @@ public sealed class OsmBuilding
 	/// <summary>Open ring of node ids (the closing node is not repeated).</summary>
 	public long[] NodeIds { get; }
 
+	/// <summary>
+	/// Inner rings of a multipolygon building (courtyards, light wells), each an open ring of
+	/// node ids. Empty for a plain way building.
+	/// </summary>
+	public IReadOnlyList<long[]> InnerNodeIds { get; init; } = Array.Empty<long[]>();
+
 	public double Height { get; }
 	public double MinHeight { get; }
 	public double Levels { get; }
