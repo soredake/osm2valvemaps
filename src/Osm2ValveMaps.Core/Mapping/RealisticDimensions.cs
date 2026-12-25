@@ -83,10 +83,10 @@ public static class RealisticDimensions
 	public const double TreeTrunkHeightFraction = 0.45;
 
 	/// <summary>Radius of each canopy ring, as a fraction of <see cref="TreeCanopyRadiusMeters"/>.</summary>
-	private static readonly double[] CanopyRadiusFractions = [1.0, 0.73, 0.13];
+	private static readonly double[] CanopyRadiusFractions = [1.0, 0.13];
 
 	/// <summary>Height of each canopy ring, as a fraction of the tree's height.</summary>
-	private static readonly double[] CanopyHeightFractions = [0.3, 0.58, 1.0];
+	private static readonly double[] CanopyHeightFractions = [0.3, 1.0];
 
 	/// <summary>Number of canopy tiers in a tree crown (rings minus one).</summary>
 	public static int TreeCanopyTierCount => CanopyRadiusFractions.Length - 1;
@@ -110,7 +110,8 @@ public static class RealisticDimensions
 	/// <summary>
 	/// The canopy tiers of a tree of the given height, bottom to top. Every exporter that
 	/// draws tree geometry uses this list, so the .map, the .obj and any future format agree
-	/// on the crown shape; only the tier count and the ring radii live here.
+	/// on the crown shape; only the tier count and the ring radii live here. One tier is a
+	/// plain cone, which reads as a tree and costs a single brush per crown.
 	/// </summary>
 	public static IReadOnlyList<TreeCanopyTier> TreeCanopyTiers(double treeHeightMeters)
 	{

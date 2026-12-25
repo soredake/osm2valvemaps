@@ -89,8 +89,9 @@ public static class TileCostEstimator
 				continue;
 
 			int segments = Math.Max(1, railway.Centerline.Length - 1);
-			brushes += 3 * segments;
-			planes += 3 * segments * 6;
+			int perSegment = MapExporter.RailwayBrushCount(railway.Source.RailwayType);
+			brushes += perSegment * segments;
+			planes += perSegment * segments * 6;
 		}
 
 		foreach (PlacedBarrier barrier in layout.Barriers)

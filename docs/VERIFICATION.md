@@ -82,8 +82,8 @@ to stay inside the session time budget.
 solid brushes and 21,859 face-plane definitions, and `SC-BSP` stopped with
 `Exceeded MAX_MAP_CLIPNODES` (the run also printed "Ambiguous leafnode content"
 warnings, which are harmless). With `--tile auto` the same extract becomes 4
-maps of 631, 504, 453 and 490 brushes; all four compile, and the largest tile
-uses 11,525 of 32,767 clipnodes (35.2%).
+maps of 436, 462, 462 and 495 brushes after the plane cuts below; all four
+compile, and the largest tile uses 9,152 of 32,767 clipnodes (27.9%).
 
 ### Full four-stage run (CSG, BSP, VIS, RAD)
 
@@ -93,10 +93,10 @@ The same four Odessa tiles were compiled through all four stages on
 
 | Tile | Brushes | Faces | Clipnodes | Visibility | Lighting |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| tile_001 | 631 | 6,995 (10.7%) | 11,525 (35.2%) | 776,146 B | 1,738,866 B |
-| tile_002 | 504 | 5,106 (7.8%) | 7,379 (22.5%) | 302,322 B | 2,568,015 B |
-| tile_003 | 453 | 4,496 (6.9%) | 7,417 (22.6%) | 195,676 B | 2,880,054 B |
-| tile_004 | 490 | 4,779 (7.3%) | 7,101 (21.7%) | 292,359 B | 2,016,366 B |
+| tile_001 | 436 | 5,348 (8.2%) | 9,152 (27.9%) | 444,892 B | 1,706,082 B |
+| tile_002 | 462 | 4,734 (7.2%) | 6,654 (20.3%) | 253,471 B | 2,557,023 B |
+| tile_003 | 462 | 4,158 (6.3%) | 6,877 (21.0%) | 165,768 B | 2,867,688 B |
+| tile_004 | 495 | 4,240 (6.5%) | 6,629 (20.2%) | 233,610 B | 1,965,636 B |
 
 Campaign links match across the set: tile_001 has `info_landmark` gates to
 tile_002 and tile_004, tile_002 adds gate to tile_003, and every gate name has
@@ -118,24 +118,34 @@ file, so every number can be checked with `grep -c`:
 
 | Texture | What it draws | Before | After | Change |
 | --- | --- | ---: | ---: | ---: |
-| `OUT_WALL1A` | building walls, road sides, poles, signs | 7,399 | 5,930 | −1,469 |
-| `OUT_SHRB1` | tree canopy (two tiers instead of three) | 4,590 | 3,060 | −1,530 |
+| `OUT_WALL1A` | building walls, road sides, poles, signs | 7,399 | 5,415 | −1,984 |
+| `OUT_SHRB1` | tree canopy (one cone instead of three tiers) | 4,590 | 1,530 | −3,060 |
 | `OUT_GALV1` | rails and rail steel | 2,376 | 1,632 | −744 |
 | `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,671 | −144 |
-| `C1A0_LABFLRB` | building bottoms, indoor slabs | 1,749 | 1,683 | −66 |
+| `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,419 | −330 |
 | `TRRM_WOOD` | tree trunks | 1,530 | 1,530 | 0 |
-| `OUT_GRAVEL` | rail bed and ground patches | 852 | 554 | −298 |
+| `OUT_GRAVEL` | rail bed and ground patches | 852 | 451 | −401 |
 | `OUT_PAVE1` | route ribbons | 780 | 156 | −624 |
 | `OUT_WALL8` | barriers and fences | 372 | 258 | −114 |
 | `OUT_PAVE2` | road surfaces | 365 | 158 | −207 |
 | `SKY` | sky shell | 30 | 30 | 0 |
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
-| **Total** | | **21,859** | **16,663** | **−5,196** |
+| **Total** | | **21,859** | **14,251** | **−7,608** |
 
-Brushes fell from 3,224 to 2,460 (−764), that is −23.8% of the planes. The
-−1,530 on `OUT_SHRB1` is the removed canopy tier, one brush per tree. The rest
-(−3,666) is the centreline merge, spread over the materials that draw long
-ribbons: rails, route ribbons, road surfaces and road sides.
+Brushes fell from 3,224 to 2,160 (−1,064), that is −34.8% of the planes. The
+cuts, largest first:
+
+1. **Centreline merge** (−3,666 before the next two cuts): Douglas–Peucker on
+every road and ribbon, tolerance = half the feature width up to 0.35 m.
+2. **One canopy tier per tree** (−1,530): the crown is a single cone instead of
+three stacked frustums. The trunk stays, so a tree costs two brushes, not four.
+3. **Street tram loses its ballast bed** (−618: bed top, bottom and side faces):
+Odessa is all `railway=tram`, and a tram rail sits flush in the road surface, so
+the bed only duplicated the road.
+4. **Three zebra stripes instead of five** (−264): still reads as a crossing.
+
+A list of what is left shows the floor: building walls, roofs and bottom faces
+are real geometry, one plane per wall and one per brush for the bottom.
 
 The merge uses Douglas–Peucker on each centreline. The allowed sideways move is
 half the feature width, capped at 0.35 m, so a 6.5 m road straightens by up to

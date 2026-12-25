@@ -332,6 +332,16 @@ public static class MapExporter
 		sw.Write($"{ExportHelpers.TextureAxis(uaxis)} {ExportHelpers.TextureAxis(vaxis)} 0 1.0 1.0\n");
 	}
 
+	/// <summary>
+	/// True when a track needs a raised ballast bed. A street tram runs flush in the road
+	/// surface, so its bed would only duplicate the road and cost a brush per segment.
+	/// </summary>
+	public static bool HasTrackBed(string? railwayType) =>
+		!string.Equals(railwayType, "tram", StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>Brushes one railway segment costs: two rails, plus the bed when the track has one.</summary>
+	public static int RailwayBrushCount(string? railwayType) => HasTrackBed(railwayType) ? 3 : 2;
+
 	/// <summary>Writes an axis-aligned box as a six-sided GoldSrc brush using the established outward plane ordering.</summary>
 	private static void WriteBoxSolid(StreamWriter sw, Vec3 bbmin, Vec3 bbmax, string material, bool leadingNewline = true)
 	{
@@ -815,11 +825,12 @@ public static class MapExporter
 		foreach (PlacedLanduse area in layout.Landuse)
 			WritePrismFootprint(sw, area.Footprint, -0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
-		// Railways: track bed plus two steel rails.
+		// Railways: two steel rails, plus a ballast bed everywhere except a street tram.
 		foreach (PlacedRailway railway in layout.Railways)
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
-			WriteRibbon(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			if (HasTrackBed(railway.Source.RailwayType))
+				WriteRibbon(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
@@ -894,9 +905,10 @@ public static class MapExporter
 				WriteLocalBox(sw, pos, 3.65, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				break;
 			case OsmPointKind.Crossing:
-				for (int i = -2; i <= 2; i++)
+				// Three stripes 1.5 m apart still read as a zebra and cost three brushes, not five.
+				for (int i = -1; i <= 1; i++)
 				{
-					var stripe = new Vec3(pos.X + i * 0.9, 0, pos.Z);
+					var stripe = new Vec3(pos.X + i * 1.5, 0, pos.Z);
 					// Zebra stripes span a typical two-lane carriageway.
 					WriteLocalBox(sw, stripe, 0.12, 0.5, 5.0, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				}
