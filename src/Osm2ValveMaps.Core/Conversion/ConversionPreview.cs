@@ -1,6 +1,6 @@
 namespace Osm2ValveMaps.Core;
 
-/// <summary>A point in exported top-down map coordinates (X east, Y south; 1 unit at scale 1 = 1/30 m).</summary>
+/// <summary>A point in exported top-down map coordinates (X east, Y north; 1 unit at scale 1 = 1/30 m).</summary>
 public sealed record PreviewPoint(double X, double Y);
 
 /// <summary>A placed building footprint split into convex polygons, in exported map units.</summary>

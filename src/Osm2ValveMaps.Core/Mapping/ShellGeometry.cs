@@ -210,11 +210,11 @@ public sealed class ShellGeometry
 			return new ShellGeometry(emptyOuterMin, emptyOuterMax, emptyInnerMin, emptyInnerMax, false);
 		}
 
-		// Output map space: X = east, Y = -north, Z = height.
+		// Output map space: X = east, Y = north, Z = height.
 		double minXUnits = minX * unitsPerMeter;
 		double maxXUnits = maxX * unitsPerMeter;
-		double minYUnits = -maxNorth * unitsPerMeter;
-		double maxYUnits = -minNorth * unitsPerMeter;
+		double minYUnits = minNorth * unitsPerMeter;
+		double maxYUnits = maxNorth * unitsPerMeter;
 		double maxHeightUnits = maxHeight * unitsPerMeter;
 
 		var shellInnerMin = new Vec3(minXUnits - Padding, minYUnits - Padding, 0);

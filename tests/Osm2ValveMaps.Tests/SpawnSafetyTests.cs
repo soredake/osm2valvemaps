@@ -13,11 +13,11 @@ public class SpawnSafetyTests
 		string path = temp.File("spawn-in-tree.map");
 		MapLayout buildings = TestHelpers.SimpleLayout(height: 10);
 
-		// The default spawn is 64 units west and 150 units south of the shell centre,
-		// which is local metres (-2.133, 5.0) before scaling.
+		// The default spawn is 64 units west and 150 units north of the shell centre,
+		// which is local metres (-2.133, -5.0) before scaling.
 		var tree = new PlacedVegetation(
 			new OsmVegetation(1, new long[] { 1 }, VegetationType.Tree, null, 10, "natural=tree"),
-			new Vec3(-64.0 / 30.0, 0, 150.0 / 30.0),
+			new Vec3(-64.0 / 30.0, 0, -150.0 / 30.0),
 			null,
 			VegetationType.Tree);
 		var layout = new MapLayout(
@@ -47,7 +47,7 @@ public class SpawnSafetyTests
 
 		Vec3 spawn = SpawnOrigin(File.ReadAllLines(path), "info_player_start");
 		Assert.Equal(-64.0, Math.Round(spawn.X, 3));
-		Assert.Equal(-150.0, Math.Round(spawn.Y, 3));
+		Assert.Equal(150.0, Math.Round(spawn.Y, 3));
 	}
 
 	private static Vec3 SpawnOrigin(string[] lines, string spawnClass)

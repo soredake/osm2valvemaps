@@ -112,10 +112,10 @@ public static class MapExporter
 
 					// Top and bottom planes use fixed triangles on the horizontal planes z = h2 / h1.
 					WriteFace(sw,
-						new Vec3(0, 50, h2), new Vec3(50, 50, h2), new Vec3(50, 0, h2),
-						palette.Roof, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+						new Vec3(0, 0, h2), new Vec3(50, 0, h2), new Vec3(50, 50, h2),
+						palette.Roof, new Vec3(1, 0, 0), new Vec3(0, 1, 0));
 					WriteFace(sw,
-						new Vec3(0, 0, h1), new Vec3(50, 0, h1), new Vec3(50, 50, h1),
+						new Vec3(0, 50, h1), new Vec3(50, 50, h1), new Vec3(50, 0, h1),
 						palette.Ceiling, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
 
 					sw.Write("}\n");

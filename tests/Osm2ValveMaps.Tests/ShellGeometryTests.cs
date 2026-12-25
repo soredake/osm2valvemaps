@@ -32,13 +32,13 @@ public class ShellGeometryTests
 
 		// 10 m building at 30 units/m: exported X/Y span 0..300, height 300.
 		Assert.True(shell.HasBuildings);
-		Assert.Equal(new Vec3(-192, -492, -64), shell.OuterMin);
-		Assert.Equal(new Vec3(492, 192, 492), shell.OuterMax);
-		Assert.Equal(new Vec3(-128, -428, 0), shell.InnerMin);
-		Assert.Equal(new Vec3(428, 128, 428), shell.InnerMax);
+		Assert.Equal(new Vec3(-192, -192, -64), shell.OuterMin);
+		Assert.Equal(new Vec3(492, 492, 492), shell.OuterMax);
+		Assert.Equal(new Vec3(-128, -128, 0), shell.InnerMin);
+		Assert.Equal(new Vec3(428, 428, 428), shell.InnerMax);
 		// Spawn sits just outside the building extents and inside the wall.
 		Assert.Equal(-64, shell.SpawnPlanPosition.X);
-		Assert.Equal(-150, shell.SpawnPlanPosition.Y);
+		Assert.Equal(150, shell.SpawnPlanPosition.Y);
 		Assert.Equal(364, shell.LightOrigin.Z);
 		Assert.Equal(6, shell.Boxes.Count);
 	}
@@ -123,8 +123,8 @@ public class ShellGeometryTests
 
 		Assert.True(shell.HasBuildings);
 		// Road runs 20 m north from the origin, so the shell must span it with padding and thickness.
-		Assert.True(shell.OuterMin.Y <= -792);
-		Assert.True(shell.OuterMax.Y >= 192);
+		Assert.True(shell.OuterMin.Y <= -192);
+		Assert.True(shell.OuterMax.Y >= 792);
 		Assert.True(shell.OuterMax.Z >= 192);
 	}
 

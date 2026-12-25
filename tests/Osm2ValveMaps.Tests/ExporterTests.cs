@@ -13,6 +13,16 @@ public class ExporterTests
 		RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
 	[Fact]
+	public void ExportHelpers_KeepsOsmNorthOnPositiveY()
+	{
+		Vec3 map = ExportHelpers.ToMapCoordinates(new Vec3(1, 0, 2), 3, 30);
+
+		Assert.Equal(30, map.X, 6);
+		Assert.Equal(60, map.Y, 6);
+		Assert.Equal(90, map.Z, 6);
+	}
+
+	[Fact]
 	public void ObjExporter_WritesOutwardFacesWithRelativeMaterialLibrary()
 	{
 		using var temp = new TempDirectory();

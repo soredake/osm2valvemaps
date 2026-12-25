@@ -437,7 +437,7 @@ public sealed class ConversionService : IConversionService
 			{
 				var points = new List<PreviewPoint>(part.Count);
 				foreach (Vec3 vertex in part.Vertices)
-					points.Add(new PreviewPoint(vertex.X * unitsPerMeter, -vertex.Z * unitsPerMeter));
+					points.Add(new PreviewPoint(vertex.X * unitsPerMeter, vertex.Z * unitsPerMeter));
 				parts.Add(points);
 			}
 
@@ -449,7 +449,7 @@ public sealed class ConversionService : IConversionService
 		{
 			var centerline = new List<PreviewPoint>(road.Centerline.Length);
 			foreach (Vec3 vertex in road.Centerline)
-				centerline.Add(new PreviewPoint(vertex.X * unitsPerMeter, -vertex.Z * unitsPerMeter));
+				centerline.Add(new PreviewPoint(vertex.X * unitsPerMeter, vertex.Z * unitsPerMeter));
 			roads.Add(new PreviewRoad(centerline, road.Width * unitsPerMeter));
 		}
 
@@ -457,13 +457,13 @@ public sealed class ConversionService : IConversionService
 		foreach (PlacedVegetation veg in layout.Vegetation)
 		{
 			Vec3 pos = veg.Position;
-			var previewPos = new PreviewPoint(pos.X * unitsPerMeter, -pos.Z * unitsPerMeter);
+			var previewPos = new PreviewPoint(pos.X * unitsPerMeter, pos.Z * unitsPerMeter);
 			IReadOnlyList<PreviewPoint>? footprint = null;
 			if (veg.Footprint is Polygon poly)
 			{
 				var points = new List<PreviewPoint>(poly.Count);
 				foreach (Vec3 vertex in poly.Vertices)
-					points.Add(new PreviewPoint(vertex.X * unitsPerMeter, -vertex.Z * unitsPerMeter));
+					points.Add(new PreviewPoint(vertex.X * unitsPerMeter, vertex.Z * unitsPerMeter));
 				footprint = points;
 			}
 			vegetation.Add(new PreviewVegetation(previewPos, footprint));
