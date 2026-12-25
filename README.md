@@ -2,7 +2,7 @@
 
 ![Screenshot](res/Screenshot.png)
 
-This project imports an [*.osm XML](https://wiki.openstreetmap.org/wiki/OSM_XML) text file and exports [vmf](https://developer.valvesoftware.com/wiki/VMF_(Valve_Map_Format)), [obj](https://en.wikipedia.org/wiki/Wavefront_.obj_file), and [map](https://developer.valvesoftware.com/wiki/MAP_(file_format)) files. It includes a cross-platform desktop GUI and a command-line converter.
+This project imports an [OpenStreetMap](https://wiki.openstreetmap.org/wiki/OSM_XML) extract — `.osm` XML or `.osm.pbf` binary — and exports [vmf](https://developer.valvesoftware.com/wiki/VMF_(Valve_Map_Format)), [obj](https://en.wikipedia.org/wiki/Wavefront_.obj_file), and [map](https://developer.valvesoftware.com/wiki/MAP_(file_format)) files. It includes a cross-platform desktop GUI and a command-line converter.
 
 Since only convex polygons can be used in vmf/map, the program uses the [polygon decomposition algorithm created by Mark Bayazit](https://mpen.ca/406/bayazit).
 Currently, it uses information only about buildings.
@@ -37,7 +37,7 @@ CI builds and smoke-tests pushes and pull requests. Publishing is a separate man
 
 ## Desktop GUI
 
-Run `osm2valvemaps-gui` (or `osm2valvemaps-gui.exe` on Windows) from the release archive. The GUI opens an `.osm` file, shows a read-only 2D preview of the projected buildings and generated shell, validates the selected profile and textures, reports warnings, and exports the formats supported by the selected target.
+Run `osm2valvemaps-gui` (or `osm2valvemaps-gui.exe` on Windows) from the release archive. The GUI opens an `.osm` or `.osm.pbf` file, shows a read-only 2D preview of the projected buildings and generated shell, validates the selected profile and textures, reports warnings, and exports the formats supported by the selected target.
 
 - The GUI starts with the `hl2` profile and VMF selected. VMF is available only with `hl2` (Source); MAP is available only with the GoldSrc profiles (`hl1`, `cs16`, `sven`, `xash`); OBJ works with any profile. Switching between Source and GoldSrc automatically unchecks the incompatible format and selects the family's primary format.
 - The **Import layers** panel toggles the feature groups listed under **Import layers** below (all on by default; **All**/**None** buttons reset them). The selection persists in the settings file and applies to analysis, preview, and every export. Buildings are always imported; the legacy **Import roads** / **Import vegetation** checkboxes stay in sync with the `roads` and `trees`/`vegetation`/`grass` toggles.
@@ -54,8 +54,8 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
 
 ## How to use it
 
-1. Export OSM data from <https://www.openstreetmap.org>.
-2. Run `osm2valvemaps <input.osm> [options]` (no arguments or `--help` prints the full option list):
+1. Export OSM data from <https://www.openstreetmap.org>, or download a `.osm.pbf` extract from a provider linked in `docs/OSM_EXPORT.md` (both are read directly).
+2. Run `osm2valvemaps <input.osm|input.osm.pbf> [options]` (no arguments or `--help` prints the full option list):
 
    | Option | Meaning |
    | --- | --- |

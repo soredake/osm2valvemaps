@@ -47,14 +47,16 @@ public static class Program
 		CliOptions options = cli!;
 		if (options.InputPath is null)
 		{
-			stderr.WriteLine("error: You must provide the input .osm file.");
+			stderr.WriteLine("error: You must provide the input .osm or .osm.pbf file.");
 			Usage(stderr);
 			return 1;
 		}
 
-		if (!options.InputPath.EndsWith(".osm", StringComparison.OrdinalIgnoreCase))
+		if (!options.InputPath.EndsWith(".osm", StringComparison.OrdinalIgnoreCase)
+			&& !options.InputPath.EndsWith(".osm.pbf", StringComparison.OrdinalIgnoreCase)
+			&& !options.InputPath.EndsWith(".pbf", StringComparison.OrdinalIgnoreCase))
 		{
-			stderr.WriteLine("error: The input file must have an .osm extension.");
+			stderr.WriteLine("error: The input file must have an .osm or .pbf extension.");
 			return 1;
 		}
 
@@ -755,7 +757,7 @@ public static class Program
 	{
 		writer.WriteLine("OpenStreetMap to Valve map converter: VMF (Source), Valve 220 .map, and OBJ.");
 		writer.WriteLine();
-		writer.WriteLine("Usage: osm2valvemaps <input.osm> [options]");
+		writer.WriteLine("Usage: osm2valvemaps <input.osm|input.osm.pbf> [options]");
 		writer.WriteLine();
 		writer.WriteLine("Formats (default: VMF only):");
 		writer.WriteLine("  -obj                 export Wavefront OBJ and MTL");

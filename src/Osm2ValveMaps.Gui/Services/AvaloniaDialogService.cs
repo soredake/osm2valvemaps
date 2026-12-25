@@ -21,6 +21,7 @@ public sealed class AvaloniaDialogService(Func<Window?> ownerAccessor) : IDialog
 			FileTypeFilter =
 			[
 				new FilePickerFileType("OpenStreetMap XML") { Patterns = ["*.osm"] },
+				new FilePickerFileType("OpenStreetMap PBF") { Patterns = ["*.osm.pbf", "*.pbf"] },
 				FilePickerFileTypes.All
 			]
 		});

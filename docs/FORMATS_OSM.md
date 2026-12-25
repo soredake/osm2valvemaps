@@ -8,8 +8,8 @@ Owner files: `src/Osm2ValveMaps.Core/Osm/OsmReader.cs`, `OsmModels.cs`,
 ## 1. What an `.osm` file is
 
 `.osm` is the plain XML flavour of the OSM data model (protocol version 0.6).
-It is not the binary `.osm.pbf` or a compressed `.osm.gz`. Convert those first
-with `osmium cat` (see `docs/OSM_EXPORT.md`). An extract from the editing API
+The binary `.osm.pbf` flavour is read too — see section 10 — but a compressed
+`.osm.gz` must be decompressed first. An extract from the editing API
 (`/api/0.6/map?bbox=left,bottom,right,top`, longitude first) or from Overpass
 (`out body; >; out skel qt;`) has this shape:
 
@@ -199,3 +199,26 @@ filtered by individual value).
    `<name>.tiles.json` manifest (tile bounds, buildings, faces, clipnodes, links).
 4. Use `bspinfo <name>.bsp` on the compiled result to compare faces, textures
    and entities with the expected source layers.
+
+## 10. `.osm.pbf` input
+
+The binary PBF flavour is read directly: `.osm.pbf`/`.pbf` files, extension-less
+downloads whose stream starts with a PBF `OSMHeader` block, and streams with a
+`.pbf` extension. `src/Osm2ValveMaps.Core/Osm/Pbf/` owns the container (block
+framing, zlib `Blob` decompression, protobuf primitives); `OsmPbfDecoder` maps
+nodes/ways/relations onto the same `ParsedOsm` container the XML reader fills,
+so geometry, tag interpretation and relation semantics live in one place
+(`OsmReader.AddWay` and friends).
+
+Supported: `OsmSchema-V0.6`, `DenseNodes`, `LocationsOnWays` (ignored: way node
+coordinates come from the node table either way), `sort.Type_then_ID` (ignored).
+`HistoricalInformation` and any other unknown *required* feature are refused
+with an error; a history file must be converted to a current-data extract first.
+Compression is limited to `raw` and `zlib_data`; `lzma_data`, `lz4_data`,
+`zstd_data` and the obsolete `bzip2_data` are refused.
+
+Two quirks worth knowing when debugging: the `OSMHeader` block's `HeaderBBox`
+is in nanodegrees and independent of the `granularity` setting (it becomes the
+projection centre, avoiding the node-derived-bounds warning), and the string
+table index 0 is a real entry in the wire format (usually empty) — the decoder
+does not synthesise it.

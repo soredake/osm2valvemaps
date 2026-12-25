@@ -26,7 +26,7 @@ public class CliTests
 		{
 			Assert.Equal(0, exitCode);
 			Assert.Equal(string.Empty, stderr);
-			Assert.Contains("Usage: osm2valvemaps <input.osm> [options]", stdout);
+			Assert.Contains("Usage: osm2valvemaps <input.osm|input.osm.pbf> [options]", stdout);
 			foreach (string expected in new[] { "--profile", "hl1", "cs16", "sven", "xash", "hl2", "--scale", "--rotation", "--wad", "--threads", "--verbose" })
 				Assert.Contains(expected, stdout);
 		}
@@ -48,9 +48,9 @@ public class CliTests
 		using var temp = new TempDirectory();
 		string osm = WriteOsm(temp);
 
-		AssertCliError(TestHelpers.RunCli("--scale", "2"), "You must provide the input .osm file.");
+		AssertCliError(TestHelpers.RunCli("--scale", "2"), "You must provide the input .osm or .osm.pbf file.");
 		AssertCliError(TestHelpers.RunCli(temp.File("missing.osm")), "Input file not found:");
-		AssertCliError(TestHelpers.RunCli(temp.File("map.txt")), "The input file must have an .osm extension.");
+		AssertCliError(TestHelpers.RunCli(temp.File("map.txt")), "The input file must have an .osm or .pbf extension.");
 		AssertCliError(TestHelpers.RunCli(osm, "--bogus"), "Unknown option: --bogus");
 		AssertCliError(TestHelpers.RunCli(osm, "--scale", "abc"), "Invalid --scale value 'abc'. Expected a finite number greater than zero.");
 		AssertCliError(TestHelpers.RunCli(osm, "--scale", "0"), "Invalid --scale value '0'. Expected a finite number greater than zero.");

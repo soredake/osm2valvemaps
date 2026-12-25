@@ -28,7 +28,15 @@ Current converter support is narrower: `OsmReader` recognizes selected building 
 
 A normal `.osm` data extract, a full-history XML file, an editing document, and an Overpass response are not interchangeable assumptions. Full-history files can contain multiple versions of the same primitive; a consumer expecting one current object per ID must select/interpret versions deliberately. Editing-oriented files may include editor-specific extensions. Overpass queries can return only selected objects, and selecting ways/relations without recursively fetching their members can leave references unresolved. Bbox selection may include complete ways whose nodes lie outside the bbox. See [Planet.osm/full](https://wiki.openstreetmap.org/wiki/Planet.osm/full), [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API), and [Overpass API QL](https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL).
 
-`.osm` is the XML form. `.osm.pbf` is a separate compact binary encoding and cannot be parsed by an XML reader; formats such as o5m are also distinct. Compressed `.osm.gz` is XML after decompression, not raw XML bytes. This application currently accepts XML `.osm` input and does not claim PBF/o5m support. See [OSM file formats](https://wiki.openstreetmap.org/wiki/OSM_file_formats) and [OSM XML](https://wiki.openstreetmap.org/wiki/OSM_XML).
+`.osm` is the XML form. `.osm.pbf` is a separate compact binary encoding that the
+converter also reads directly (`.osm.pbf`/`.pbf` extension or a stream starting
+with a PBF `OSMHeader` block); a compressed `.osm.gz` is XML after
+decompression, not raw XML bytes, and must be unpacked first. Formats such as
+o5m are distinct and unsupported. PBF history extracts (required feature
+`HistoricalInformation`) are refused rather than imported; see
+[`FORMATS_OSM.md`](FORMATS_OSM.md#10-osmpbf-input). See
+[OSM file formats](https://wiki.openstreetmap.org/wiki/OSM_file_formats) and
+[OSM XML](https://wiki.openstreetmap.org/wiki/OSM_XML).
 
 ## Parser behavior and improvement priorities
 
@@ -40,7 +48,7 @@ The current `OsmReader` securely prohibits DTDs/external entities, validates coo
 4. Supports only a project-specific subset of relation semantics; general multipolygon assembly, nested relation resolution, and holes are not implemented.
 5. Requires the complete XML tree in memory. A future large-extract mode could use `XmlReader` streaming with temporary/indexed storage or a two-pass strategy, but must preserve dependency resolution and produce the same diagnostics/results.
 6. Does not explicitly validate root version or recognize history/editing variants. It should either reject unsupported variants with actionable errors or detect them and warn; do not silently treat multiple versions of the same ID as a normal extract.
-7. Does not parse PBF/o5m or transparently decompress `.osm.gz`; file-picker/CLI help should say the accepted format clearly.
+7. Parses PBF input as well as XML (see [`FORMATS_OSM.md`](FORMATS_OSM.md#10-osmpbf-input)) but still does not read o5m or transparently decompress `.osm.gz`. PBF history extracts are refused by required-feature name instead of being imported silently.
 
 A practical implementation sequence is: first add fixtures/tests for out-of-order definitions, missing way refs, duplicate IDs/history-style input, relation member ordering, multipolygon outer/inner rings and holes, and absent/invalid bounds; next improve diagnostics and unsupported-format messaging; only then consider streaming or external format support. Keep geometry/feature support explicit so users can tell “not tagged/supported” from “reference missing” and “unsupported relation geometry.”
 

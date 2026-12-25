@@ -7,6 +7,9 @@
     <AssemblyName>Osm2ValveMaps.Core</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Osm2ValveMaps.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Sledge.Formats.Map" Version="1.2.9" />
   </ItemGroup>
 </Project>

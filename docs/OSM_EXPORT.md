@@ -7,9 +7,11 @@ and server load. The supported data shape and what the parser ignores are in
 
 ## Rules that apply to every download
 
-- **Format is `.osm` XML, not `.pbf` or `.osm.gz`.** The parser reads XML text.
-  Binary PBF extracts that most map-download sites offer must be converted first
-  (see [Large areas](#large-areas) below).
+- **Format is `.osm` XML or `.osm.pbf`; `.osm.gz` must be decompressed.** The
+  parser reads both XML text and binary PBF directly, so an extract provider's
+  `.osm.pbf` download works without conversion. Use `osmium cat` only when you
+  need a different format or a `.gz` wrapper removed (see
+  [Large areas](#large-areas) below).
 - **Use a descriptive User-Agent.** `osm2valvemaps/1.0 (+your contact or repo URL)`.
   The OSM API policy blocks clients that fake another application's identity.
 - **The editing API is for small extracts, not bulk work.** It is meant for
@@ -156,10 +158,10 @@ Above the 50k-node ceiling the map call is the wrong tool. Two paths:
 
 - **Geofabrik / regional extracts** — <https://download.geofabrik.de/> and
   <https://download.openstreetmap.fr/extracts/> publish up-to-date `.osm.pbf`
-  per country/region. These are binary; convert to `.osm` XML with
-  [Osmium](https://osmcode.org/osmium-tool/) (`osmium cat region.osm.pbf -o
-  region.osm`) or [Osmosis](https://wiki.openstreetmap.org/wiki/Osmosis), then
-  crop with the converter's `--bounds`.
+  per country/region. These are binary; feed the `.osm.pbf` to `osm2valvemaps`
+  directly (it reads PBF), crop with `--bounds`, and convert only if you need
+  XML for another tool ([Osmium](https://osmcode.org/osmium-tool/):
+  `osmium cat region.osm.pbf -o region.osm`).
 - **Planet.osm** — <https://planet.openstreetmap.org/> for the whole world; only
   sane with Osmium/Osmosis filtering, never loaded whole.
 

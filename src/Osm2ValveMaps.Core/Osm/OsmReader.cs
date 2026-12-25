@@ -115,12 +115,50 @@ public static class OsmReader
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(path);
 		using FileStream stream = File.OpenRead(path);
-		return Load(stream);
+		if (path.EndsWith(".pbf", StringComparison.OrdinalIgnoreCase) || LooksLikePbf(stream))
+			return OsmPbfDecoder.Load(stream);
+		return LoadXmlStream(stream);
+	}
+
+	/// <summary>
+	/// Detects a PBF stream from the 4-byte big-endian block-header length and the OSMHeader block
+	/// type that follows. Streams that cannot seek are treated as XML.
+	/// </summary>
+	private static bool LooksLikePbf(Stream stream)
+	{
+		if (!stream.CanSeek || stream.Length - stream.Position < 4)
+			return false;
+
+		long origin = stream.Position;
+		try
+		{
+			Span<byte> prefix = stackalloc byte[4];
+			stream.ReadExactly(prefix);
+			int headerSize = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(prefix);
+			if (headerSize <= 0 || headerSize > PbfBlockReader.MaxHeaderSize || stream.Length - origin < 4 + headerSize)
+				return false;
+
+			stream.Position = origin + 4;
+			byte[] header = new byte[headerSize];
+			stream.ReadExactly(header);
+			return header.AsSpan().IndexOf("OSMHeader"u8) >= 0;
+		}
+		finally
+		{
+			stream.Position = origin;
+		}
 	}
 
 	public static OsmMap Load(Stream stream)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
+		if (LooksLikePbf(stream))
+			return OsmPbfDecoder.Load(stream);
+		return LoadXmlStream(stream);
+	}
+
+	private static OsmMap LoadXmlStream(Stream stream)
+	{
 		try
 		{
 			using XmlReader reader = XmlReader.Create(stream, CreateSecureSettings());
@@ -178,7 +216,6 @@ public static class OsmReader
 			nodes[id] = new OsmNode(id, lat, lon);
 		}
 
-		// Second pass: collect vegetation and point features from tagged nodes.
 		var nodeVegetation = new List<OsmVegetation>();
 		var pointFeatures = new List<OsmPointFeature>();
 		foreach (XElement element in root.Elements())
@@ -189,12 +226,7 @@ public static class OsmReader
 			if (!TryParseLong(element.Attribute("id")?.Value, out long id))
 				continue;
 
-			VegetationType? vegType = null;
-			string? species = null;
-			double? vegHeight = null;
-			string? sourceTag = null;
-			var tags = new Dictionary<string, string>(StringComparer.Ordinal);
-
+			var tags = new List<(string Key, string Value)>();
 			foreach (XElement child in element.Elements())
 			{
 				if (child.Name.LocalName != "tag")
@@ -203,55 +235,235 @@ public static class OsmReader
 				string key = child.Attribute("k")?.Value ?? string.Empty;
 				string value = child.Attribute("v")?.Value ?? string.Empty;
 				if (key.Length > 0)
-					tags[key] = value;
-
-				if (key == NaturalTag)
-				{
-					vegType = ParseNaturalVegetation(value);
-					if (vegType.HasValue)
-						sourceTag = $"{NaturalTag}={value}";
-				}
-				else if (key == SpeciesTag)
-				{
-					if (!string.IsNullOrWhiteSpace(value))
-						species = value;
-				}
-				else if (key == DefaultHeightTag)
-				{
-					double? parsedVegHeight = MeasurementParser.ParseLength(value);
-					if (parsedVegHeight is > 0)
-						vegHeight = parsedVegHeight;
-				}
+					tags.Add((key, value));
 			}
 
-			if (vegType.HasValue)
-			{
-				var veg = new OsmVegetation(id, [id], vegType.Value, species, vegHeight, sourceTag ?? string.Empty);
-				nodeVegetation.Add(veg);
-			}
-
-			if (nodes.ContainsKey(id) && ClassifyPoint(tags, out OsmPointKind kind, out OsmLayer layer))
-			{
-				pointFeatures.Add(new OsmPointFeature(
-					id,
-					id,
-					kind,
-					layer,
-					tags.TryGetValue(NameTag, out string? pointName) ? pointName : null,
-					tags.TryGetValue(TrafficSignalsDirectionTag, out string? dir1) ? dir1
-						: tags.TryGetValue(DirectionTag, out string? dir2) ? dir2 : null));
-			}
+			AddNodeTags(id, tags, nodes.ContainsKey(id), nodeVegetation, pointFeatures);
 		}
 
 		if (invalidNodes > 0)
 			warnings.Add($"Ignored {invalidNodes} malformed node(s).");
 
+		var parsed = new ParsedOsm
+		{
+			Version = version,
+			ExplicitBounds = TryReadXmlBounds(root),
+			Nodes = nodes,
+			InvalidNodes = invalidNodes,
+			NodeVegetation = nodeVegetation,
+			PointFeatures = pointFeatures,
+			Warnings = warnings
+		};
+
+		foreach (XElement element in root.Elements())
+		{
+			switch (element.Name.LocalName)
+			{
+				case "way":
+					ParseWay(element, parsed);
+					break;
+				case "relation":
+					ParseRelation(element, parsed);
+					break;
+			}
+		}
+
+		return Resolve(parsed);
+	}
+
+	private static void ParseRelation(XElement element, ParsedOsm parsed)
+	{
+		if (!TryParseLong(element.Attribute("id")?.Value, out long id))
+			return;
+
+		var tags = new List<(string Key, string Value)>();
+		var members = new List<(long Ref, string Role, bool IsNode)>();
+		string? type = null;
+
+		foreach (XElement child in element.Elements())
+		{
+			switch (child.Name.LocalName)
+			{
+				case "tag":
+					string key = child.Attribute("k")?.Value ?? string.Empty;
+					string value = child.Attribute("v")?.Value ?? string.Empty;
+					if (key.Length == 0)
+						break;
+					tags.Add((key, value));
+					if (key == "type")
+						type = value;
+					break;
+				case "member":
+					string memberType = child.Attribute("type")?.Value ?? string.Empty;
+					string role = child.Attribute("role")?.Value ?? string.Empty;
+					if (!TryParseLong(child.Attribute("ref")?.Value, out long refId))
+						break;
+					if (memberType == "way")
+						members.Add((refId, role, false));
+					else if (memberType == "node")
+						members.Add((refId, role, true));
+					break;
+			}
+		}
+
+		AddRelation(id, type, tags, members, parsed);
+	}
+
+	/// <summary>
+	/// Interprets a relation from neutral primitives. Both format readers call this, so
+	/// building/route/restriction/boundary semantics are defined once.
+	/// </summary>
+	internal static void AddRelation(
+		long id,
+		string? type,
+		IReadOnlyList<(string Key, string Value)> relationTags,
+		IReadOnlyList<(long Ref, string Role, bool IsNode)> members,
+		ParsedOsm parsed)
+	{
+		var tags = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach ((string key, string value) in relationTags)
+		{
+			if (key.Length > 0)
+				tags[key] = value;
+		}
+
+		if (string.Equals(type, "building", StringComparison.OrdinalIgnoreCase))
+		{
+			long? outlineId = null;
+			var partIds = new List<long>();
+			foreach ((long Ref, string Role, bool IsNode) member in members)
+			{
+				if (member.IsNode)
+					continue;
+				if (member.Role == "outline")
+					outlineId = member.Ref;
+				else if (member.Role == "part")
+					partIds.Add(member.Ref);
+			}
+			parsed.BuildingRelations.Add(new BuildingRelation(outlineId, partIds));
+			return;
+		}
+
+		var memberWays = new List<(long Ref, string Role)>();
+		long? viaNode = null;
+		foreach ((long Ref, string Role, bool IsNode) member in members)
+		{
+			if (member.IsNode)
+			{
+				if (member.Role == "via")
+					viaNode = member.Ref;
+			}
+			else
+			{
+				memberWays.Add((member.Ref, member.Role));
+			}
+		}
+
+		AddLayerRelation(id, type, tags, memberWays, viaNode, parsed);
+	}
+
+	private static GeoBounds? TryReadXmlBounds(XElement root)
+	{
+		XElement? boundsElement = root.Elements().FirstOrDefault(e => e.Name.LocalName == "bounds");
+		if (boundsElement is not null && TryParseBounds(boundsElement, out GeoBounds bounds))
+			return bounds;
+		return null;
+	}
+
+	/// <summary>
+	/// Interprets the tags of a single node (tree, point feature). Both format readers call this,
+	/// so point classification is defined once.
+	/// </summary>
+	internal static void AddNodeTags(
+		long id,
+		IReadOnlyList<(string Key, string Value)> nodeTags,
+		bool nodeIsValid,
+		List<OsmVegetation> nodeVegetation,
+		List<OsmPointFeature> pointFeatures)
+	{
+		VegetationType? vegType = null;
+		string? species = null;
+		double? vegHeight = null;
+		string? sourceTag = null;
+		var tags = new Dictionary<string, string>(StringComparer.Ordinal);
+
+		foreach ((string key, string value) in nodeTags)
+		{
+			if (key.Length > 0)
+				tags[key] = value;
+
+			if (key == NaturalTag)
+			{
+				vegType = ParseNaturalVegetation(value);
+				if (vegType.HasValue)
+					sourceTag = $"{NaturalTag}={value}";
+			}
+			else if (key == SpeciesTag)
+			{
+				if (!string.IsNullOrWhiteSpace(value))
+					species = value;
+			}
+			else if (key == DefaultHeightTag)
+			{
+				double? parsedVegHeight = MeasurementParser.ParseLength(value);
+				if (parsedVegHeight is > 0)
+					vegHeight = parsedVegHeight;
+			}
+		}
+
+		if (vegType.HasValue)
+		{
+			var veg = new OsmVegetation(id, [id], vegType.Value, species, vegHeight, sourceTag ?? string.Empty);
+			nodeVegetation.Add(veg);
+		}
+
+		if (nodeIsValid && ClassifyPoint(tags, out OsmPointKind kind, out OsmLayer layer))
+		{
+			pointFeatures.Add(new OsmPointFeature(
+				id,
+				id,
+				kind,
+				layer,
+				tags.TryGetValue(NameTag, out string? pointName) ? pointName : null,
+				tags.TryGetValue(TrafficSignalsDirectionTag, out string? dir1) ? dir1
+					: tags.TryGetValue(DirectionTag, out string? dir2) ? dir2 : null));
+		}
+	}
+
+	internal sealed class ParsedOsm
+	{
+		public string Version { get; set; } = string.Empty;
+		public GeoBounds? ExplicitBounds { get; set; }
+		public Dictionary<long, OsmNode> Nodes { get; init; } = new();
+		public int InvalidNodes { get; set; }
+		public List<OsmVegetation> NodeVegetation { get; init; } = new();
+		public List<OsmPointFeature> PointFeatures { get; init; } = new();
+		public List<WayInfo> Ways { get; init; } = new();
+		public Dictionary<long, WayInfo> WaysById { get; init; } = new();
+		public List<BuildingRelation> BuildingRelations { get; init; } = new();
+		public List<MultipolygonBuilding> MultipolygonBuildings { get; init; } = new();
+		public LayerCollections Layers { get; init; } = new();
+		public List<OsmRoad> Roads { get; init; } = new();
+		public List<OsmVegetation> WayVegetation { get; init; } = new();
+		public List<string> Warnings { get; init; } = new();
+		/// <summary>Current PBF block string table; XML readers leave it empty.</summary>
+		public List<string> StringTable { get; init; } = new();
+	}
+
+	internal static OsmMap Finish(ParsedOsm parsed) => Resolve(parsed);
+
+	private static OsmMap Resolve(ParsedOsm parsed)
+	{
+		string version = parsed.Version;
+		var warnings = parsed.Warnings;
+		Dictionary<long, OsmNode> nodes = parsed.Nodes;
+		int invalidNodes = parsed.InvalidNodes;
+
 		bool boundsDerived = false;
 		GeoBounds bounds;
-		XElement? boundsElement = root.Elements().FirstOrDefault(e => e.Name.LocalName == "bounds");
-		if (boundsElement is not null && TryParseBounds(boundsElement, out bounds))
+		if (parsed.ExplicitBounds is GeoBounds explicitBounds)
 		{
-			boundsDerived = false;
+			bounds = explicitBounds;
 		}
 		else
 		{
@@ -264,36 +476,22 @@ public static class OsmReader
 			double maxLon = nodes.Values.Max(n => n.Lon);
 			bounds = new GeoBounds(minLat, maxLat, minLon, maxLon);
 			boundsDerived = true;
-			warnings.Add("The OSM document has no valid <bounds>; bounds were derived from nodes.");
+			warnings.Add("The OSM document has no valid bounds; bounds were derived from nodes.");
 		}
 
 		if (nodes.Count == 0)
 			throw new OsmFormatException("The OSM document contains no nodes.");
 
-		var ways = new List<WayInfo>();
-		var waysById = new Dictionary<long, WayInfo>();
-		var buildingRelations = new List<BuildingRelation>();
-		var multipolygonBuildings = new List<MultipolygonBuilding>();
-		var layers = new LayerCollections();
-		var roads = new List<OsmRoad>();
-		var vegetation = new List<OsmVegetation>();
-
-		foreach (XElement element in root.Elements())
-		{
-			switch (element.Name.LocalName)
-			{
-				case "way":
-					ParseWay(element, ways, waysById, warnings, roads, vegetation, nodes, layers);
-					break;
-				case "relation":
-					BuildingRelation? relation = ParseBuildingRelation(element);
-					if (relation is not null)
-						buildingRelations.Add(relation);
-					else
-						ParseLayerRelation(element, layers, multipolygonBuildings);
-					break;
-			}
-		}
+		List<WayInfo> ways = parsed.Ways;
+		Dictionary<long, WayInfo> waysById = parsed.WaysById;
+		List<BuildingRelation> buildingRelations = parsed.BuildingRelations;
+		List<MultipolygonBuilding> multipolygonBuildings = parsed.MultipolygonBuildings;
+		LayerCollections layers = parsed.Layers;
+		List<OsmRoad> roads = parsed.Roads;
+		List<OsmVegetation> vegetation = parsed.WayVegetation;
+		List<OsmVegetation> nodeVegetation = parsed.NodeVegetation;
+		List<OsmPointFeature> pointFeatures = parsed.PointFeatures;
+		_ = invalidNodes;
 
 		// Resolve building relations: when a building outline has at least one valid part,
 		// the parts define the volumes and the outline itself must not be extruded.
@@ -432,14 +630,51 @@ public static class OsmReader
 			layers.RelationWarnings);
 	}
 
-	private static void ParseWay(XElement element, List<WayInfo> ways, Dictionary<long, WayInfo> waysById, List<string> warnings, List<OsmRoad> roads, List<OsmVegetation> vegetation, Dictionary<long, OsmNode> nodes, LayerCollections layers)
+	private static void ParseWay(XElement element, ParsedOsm parsed)
 	{
 		if (!TryParseLong(element.Attribute("id")?.Value, out long id))
 		{
-			warnings.Add("Ignored a <way> without a numeric id.");
+			parsed.Warnings.Add("Ignored a <way> without a numeric id.");
 			return;
 		}
 
+		var nodeIds = new List<long>();
+		var tags = new List<(string Key, string Value)>();
+		foreach (XElement child in element.Elements())
+		{
+			switch (child.Name.LocalName)
+			{
+				case "nd":
+					if (TryParseLong(child.Attribute("ref")?.Value, out long refId))
+						nodeIds.Add(refId);
+					else
+						nodeIds.Add(0); // forces the way to be rejected as incomplete
+					break;
+				case "tag":
+					tags.Add((child.Attribute("k")?.Value ?? string.Empty, child.Attribute("v")?.Value ?? string.Empty));
+					break;
+			}
+		}
+
+		AddWay(id, tags, nodeIds.ToArray(), parsed.Ways, parsed.WaysById, parsed.Warnings, parsed.Roads, parsed.WayVegetation, parsed.Layers);
+	}
+
+	/// <summary>
+	/// Interprets a way's tags into a <see cref="WayInfo"/> and the layer features it produces.
+	/// Both format readers call this, so tag handling is defined once.
+	/// </summary>
+	internal static void AddWay(
+		long id,
+		IReadOnlyList<(string Key, string Value)> tags,
+		long[] nodeIds,
+		List<WayInfo> ways,
+		Dictionary<long, WayInfo> waysById,
+		List<string> warnings,
+		List<OsmRoad> roads,
+		List<OsmVegetation> vegetation,
+		LayerCollections layers)
+	{
+		_ = warnings;
 		bool isBuilding = false;
 		bool isBuildingPart = false;
 		bool buildingExplicitlyNo = false;
@@ -487,195 +722,180 @@ public static class OsmReader
 		bool electrified = false;
 		bool trolleyWire = false;
 
-		var nodeIds = new List<long>();
-
-		foreach (XElement child in element.Elements())
+		foreach ((string key, string value) in tags)
 		{
-			switch (child.Name.LocalName)
+			switch (key)
 			{
-				case "nd":
-					if (TryParseLong(child.Attribute("ref")?.Value, out long refId))
-						nodeIds.Add(refId);
-					else
-						nodeIds.Add(0); // forces the way to be rejected as incomplete
-					break;
-				case "tag":
-					string key = child.Attribute("k")?.Value ?? string.Empty;
-					string value = child.Attribute("v")?.Value ?? string.Empty;
-					switch (key)
+				case "building":
+					if (IsNo(value))
 					{
-						case "building":
-							if (IsNo(value))
-							{
-								buildingExplicitlyNo = true;
-							}
-							else
-							{
-								isBuilding = true;
-								if (!string.IsNullOrWhiteSpace(value))
-									buildingKind = value;
-							}
-							break;
-						case AddrStreetTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								addressStreet = value;
-							break;
-						case AddrHouseNumberTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								houseNumber = value;
-							break;
-						case "building:part":
-							if (IsNo(value))
-							{
-								partExplicitlyNo = true;
-							}
-							else
-							{
-								isBuildingPart = true;
-							}
-							break;
-						case DefaultHeightTag:
-							double? parsedHeight = MeasurementParser.ParseLength(value);
-							if (parsedHeight is > 0)
-							{
-								// If we're parsing a road/vegetation, this could be vegetation height
-								// For buildings, it's building height
-								if (highwayType is not null || vegType.HasValue)
-									vegHeight = parsedHeight;
-								else
-									height = parsedHeight;
-							}
-							break;
-						case DefaultMinHeightTag:
-							double? parsedMinHeight = MeasurementParser.ParseLength(value);
-							if (parsedMinHeight is not null)
-								minHeight = parsedMinHeight;
-							break;
-						case DefaultLevelsTag:
-							double? parsedLevels = MeasurementParser.ParseLevels(value);
-							if (parsedLevels is not null)
-								levels = parsedLevels;
-							break;
-						case HighwayTag:
-							if (SupportedHighwayTypes.Contains(value))
-								highwayType = value;
-							break;
-						case NameTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								name = value;
-							break;
-						case LayerTag:
-							if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLayer))
-								layer = parsedLayer;
-							break;
-						case BridgeTag:
-							if (IsYes(value))
-								isBridge = true;
-							break;
-						case TunnelTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								tunnelValue = value;
-							if (IsYes(value))
-								isTunnel = true;
-							break;
-						case WidthTag:
-							double? parsedWidth = MeasurementParser.ParseLength(value);
-							if (parsedWidth is > 0)
-								width = parsedWidth;
-							break;
-						case SurfaceTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								surface = value;
-							break;
-						case OnewayTag:
-							if (IsYes(value) || value == "-1")
-								oneway = true;
-							break;
-						case LanesTag:
-							if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLanes))
-								lanes = parsedLanes;
-							break;
-						case NaturalTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								naturalValue = value;
-							if (string.Equals(value, "water", StringComparison.OrdinalIgnoreCase))
-								waterValue ??= "water";
-							vegType = ParseNaturalVegetation(value);
-							if (vegType.HasValue)
-								sourceTag = $"{NaturalTag}={value}";
-							break;
-						case LanduseTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								landuseValue = value;
-							vegType = ParseLanduseVegetation(value);
-							if (vegType.HasValue)
-								sourceTag = $"{LanduseTag}={value}";
-							break;
-						case SpeciesTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								species = value;
-							break;
-						case WaterTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								waterValue = value;
-							break;
-						case WaterwayTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								waterwayValue = value;
-							break;
-						case LeisureTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								leisureValue = value;
-							break;
-						case RailwayTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								railwayValue = value;
-							break;
-						case GaugeTag:
-							double? parsedGauge = ParsePlainDouble(value) ?? MeasurementParser.ParseLength(value);
-							if (parsedGauge is > 0)
-								gaugeMeters = parsedGauge > 100 ? parsedGauge / 1000.0 : parsedGauge;
-							break;
-						case ElectrifiedTag:
-							if (IsYes(value) || string.Equals(value.Trim(), "contact_line", StringComparison.OrdinalIgnoreCase))
-								electrified = true;
-							break;
-						case TrolleyWireTag:
-							if (IsYes(value))
-								trolleyWire = true;
-							break;
-						case BarrierTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								barrierValue = value;
-							break;
-						case BoundaryTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								boundaryValue = value;
-							break;
-						case AdminLevelTag:
-							if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedAdminLevel))
-								adminLevel = parsedAdminLevel;
-							break;
-						case IndoorTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								indoorValue = value;
-							break;
-						case LevelTag:
-							levelValue = ParsePlainDouble(value);
-							break;
-						case PowerTag:
-							if (!string.IsNullOrWhiteSpace(value))
-								powerValue = value;
-							break;
-						case VoltageTag:
-							voltage = ParsePlainDouble(value);
-							break;
+						buildingExplicitlyNo = true;
 					}
+					else
+					{
+						isBuilding = true;
+						if (!string.IsNullOrWhiteSpace(value))
+							buildingKind = value;
+					}
+					break;
+				case AddrStreetTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						addressStreet = value;
+					break;
+				case AddrHouseNumberTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						houseNumber = value;
+					break;
+				case "building:part":
+					if (IsNo(value))
+					{
+						partExplicitlyNo = true;
+					}
+					else
+					{
+						isBuildingPart = true;
+					}
+					break;
+				case DefaultHeightTag:
+					double? parsedHeight = MeasurementParser.ParseLength(value);
+					if (parsedHeight is > 0)
+					{
+						// If we're parsing a road/vegetation, this could be vegetation height
+						// For buildings, it's building height
+						if (highwayType is not null || vegType.HasValue)
+							vegHeight = parsedHeight;
+						else
+							height = parsedHeight;
+					}
+					break;
+				case DefaultMinHeightTag:
+					double? parsedMinHeight = MeasurementParser.ParseLength(value);
+					if (parsedMinHeight is not null)
+						minHeight = parsedMinHeight;
+					break;
+				case DefaultLevelsTag:
+					double? parsedLevels = MeasurementParser.ParseLevels(value);
+					if (parsedLevels is not null)
+						levels = parsedLevels;
+					break;
+				case HighwayTag:
+					if (SupportedHighwayTypes.Contains(value))
+						highwayType = value;
+					break;
+				case NameTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						name = value;
+					break;
+				case LayerTag:
+					if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLayer))
+						layer = parsedLayer;
+					break;
+				case BridgeTag:
+					if (IsYes(value))
+						isBridge = true;
+					break;
+				case TunnelTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						tunnelValue = value;
+					if (IsYes(value))
+						isTunnel = true;
+					break;
+				case WidthTag:
+					double? parsedWidth = MeasurementParser.ParseLength(value);
+					if (parsedWidth is > 0)
+						width = parsedWidth;
+					break;
+				case SurfaceTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						surface = value;
+					break;
+				case OnewayTag:
+					if (IsYes(value) || value == "-1")
+						oneway = true;
+					break;
+				case LanesTag:
+					if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLanes))
+						lanes = parsedLanes;
+					break;
+				case NaturalTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						naturalValue = value;
+					if (string.Equals(value, "water", StringComparison.OrdinalIgnoreCase))
+						waterValue ??= "water";
+					vegType = ParseNaturalVegetation(value);
+					if (vegType.HasValue)
+						sourceTag = $"{NaturalTag}={value}";
+					break;
+				case LanduseTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						landuseValue = value;
+					vegType = ParseLanduseVegetation(value);
+					if (vegType.HasValue)
+						sourceTag = $"{LanduseTag}={value}";
+					break;
+				case SpeciesTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						species = value;
+					break;
+				case WaterTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						waterValue = value;
+					break;
+				case WaterwayTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						waterwayValue = value;
+					break;
+				case LeisureTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						leisureValue = value;
+					break;
+				case RailwayTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						railwayValue = value;
+					break;
+				case GaugeTag:
+					double? parsedGauge = ParsePlainDouble(value) ?? MeasurementParser.ParseLength(value);
+					if (parsedGauge is > 0)
+						gaugeMeters = parsedGauge > 100 ? parsedGauge / 1000.0 : parsedGauge;
+					break;
+				case ElectrifiedTag:
+					if (IsYes(value) || string.Equals(value.Trim(), "contact_line", StringComparison.OrdinalIgnoreCase))
+						electrified = true;
+					break;
+				case TrolleyWireTag:
+					if (IsYes(value))
+						trolleyWire = true;
+					break;
+				case BarrierTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						barrierValue = value;
+					break;
+				case BoundaryTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						boundaryValue = value;
+					break;
+				case AdminLevelTag:
+					if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedAdminLevel))
+						adminLevel = parsedAdminLevel;
+					break;
+				case IndoorTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						indoorValue = value;
+					break;
+				case LevelTag:
+					levelValue = ParsePlainDouble(value);
+					break;
+				case PowerTag:
+					if (!string.IsNullOrWhiteSpace(value))
+						powerValue = value;
+					break;
+				case VoltageTag:
+					voltage = ParsePlainDouble(value);
 					break;
 			}
 		}
 
-		var way = new WayInfo(id, nodeIds.ToArray())
+		var way = new WayInfo(id, nodeIds)
 		{
 			IsBuilding = isBuilding && !buildingExplicitlyNo,
 			IsBuildingPart = isBuildingPart && !partExplicitlyNo,
@@ -695,31 +915,31 @@ public static class OsmReader
 		bool isBuildingPassage = string.Equals(tunnelValue, BuildingPassageValue, StringComparison.OrdinalIgnoreCase);
 
 		// Build road if highway tag present (building passages become indoor corridors instead)
-		if (highwayType is not null && !isBuildingPassage && nodeIds.Count >= 2)
+		if (highwayType is not null && !isBuildingPassage && nodeIds.Length >= 2)
 		{
-			var road = new OsmRoad(id, nodeIds.ToArray(), highwayType, name, layer, isBridge, isTunnel, width, surface, oneway, lanes)
+			var road = new OsmRoad(id, nodeIds, highwayType, name, layer, isBridge, isTunnel, width, surface, oneway, lanes)
 			{
 				TunnelValue = tunnelValue
 			};
 			roads.Add(road);
 		}
 
-		if (isBuildingPassage && nodeIds.Count >= 2)
-			layers.IndoorPassages.Add(new OsmIndoorPassage(id, nodeIds.ToArray(), width));
+		if (isBuildingPassage && nodeIds.Length >= 2)
+			layers.IndoorPassages.Add(new OsmIndoorPassage(id, nodeIds, width));
 
 		// Build vegetation if applicable
-		if (vegType.HasValue && nodeIds.Count >= 1)
+		if (vegType.HasValue && nodeIds.Length >= 1)
 		{
-			var veg = new OsmVegetation(id, nodeIds.ToArray(), vegType.Value, species, vegHeight, sourceTag ?? string.Empty);
+			var veg = new OsmVegetation(id, nodeIds, vegType.Value, species, vegHeight, sourceTag ?? string.Empty);
 			vegetation.Add(veg);
 		}
 
 		// Water bodies: polygons (natural=water / waterway=*bank) and linear waterways.
-		if (nodeIds.Count >= 2 && waterValue is not null && IsPolygonRing(nodeIds))
+		if (nodeIds.Length >= 2 && waterValue is not null && IsPolygonRing(nodeIds))
 		{
 			layers.WaterBodies.Add(new OsmWaterBody(id, OpenRing(nodeIds), waterValue, name, false, 0));
 		}
-		else if (nodeIds.Count >= 2 && waterwayValue is not null && LinearWaterwayTypes.Contains(waterwayValue))
+		else if (nodeIds.Length >= 2 && waterwayValue is not null && LinearWaterwayTypes.Contains(waterwayValue))
 		{
 			double defaultWidth = waterwayValue.ToLowerInvariant() switch
 			{
@@ -728,9 +948,9 @@ public static class OsmReader
 				"ditch" or "drain" => 1.5,
 				_ => 3
 			};
-			layers.WaterBodies.Add(new OsmWaterBody(id, nodeIds.ToArray(), waterwayValue, name, true, width ?? defaultWidth));
+			layers.WaterBodies.Add(new OsmWaterBody(id, nodeIds, waterwayValue, name, true, width ?? defaultWidth));
 		}
-		else if (nodeIds.Count >= 2 && waterwayValue is not null
+		else if (nodeIds.Length >= 2 && waterwayValue is not null
 			&& waterwayValue.EndsWith("_bank", StringComparison.OrdinalIgnoreCase) && IsPolygonRing(nodeIds))
 		{
 			layers.WaterBodies.Add(new OsmWaterBody(id, OpenRing(nodeIds), waterwayValue, name, false, 0));
@@ -743,22 +963,22 @@ public static class OsmReader
 		}
 
 		// Railways / tram tracks.
-		if (railwayValue is not null && TrackRailwayTypes.Contains(railwayValue) && nodeIds.Count >= 2)
+		if (railwayValue is not null && TrackRailwayTypes.Contains(railwayValue) && nodeIds.Length >= 2)
 		{
 			double? gauge = gaugeMeters ?? (string.Equals(railwayValue, "tram", StringComparison.OrdinalIgnoreCase) ? (double?)1.524 : null);
-			layers.Railways.Add(new OsmRailway(id, nodeIds.ToArray(), railwayValue, name, gauge, electrified));
+			layers.Railways.Add(new OsmRailway(id, nodeIds, railwayValue, name, gauge, electrified));
 		}
 
 		// Barriers (walls/fences) as linear features.
-		if (barrierValue is not null && LinearBarrierTypes.Contains(barrierValue) && nodeIds.Count >= 2)
+		if (barrierValue is not null && LinearBarrierTypes.Contains(barrierValue) && nodeIds.Length >= 2)
 		{
-			layers.Barriers.Add(new OsmBarrier(id, nodeIds.ToArray(), barrierValue, height ?? vegHeight));
+			layers.Barriers.Add(new OsmBarrier(id, nodeIds, barrierValue, height ?? vegHeight));
 		}
 
 		// Boundaries.
-		if (boundaryValue is not null && nodeIds.Count >= 2)
+		if (boundaryValue is not null && nodeIds.Length >= 2)
 		{
-			layers.Boundaries.Add(new OsmBoundary(id, nodeIds.ToArray(), boundaryValue, name, adminLevel));
+			layers.Boundaries.Add(new OsmBoundary(id, nodeIds, boundaryValue, name, adminLevel));
 		}
 
 		// Indoor areas at their level height.
@@ -768,13 +988,13 @@ public static class OsmReader
 		}
 
 		// Power lines: explicit power=line ways and trolleybus contact wire along roads.
-		if (powerValue is not null && OverheadPowerTypes.Contains(powerValue) && nodeIds.Count >= 2 && !isTunnel)
+		if (powerValue is not null && OverheadPowerTypes.Contains(powerValue) && nodeIds.Length >= 2 && !isTunnel)
 		{
-			layers.PowerLines.Add(new OsmPowerLine(id, nodeIds.ToArray(), powerValue, voltage, 8));
+			layers.PowerLines.Add(new OsmPowerLine(id, nodeIds, powerValue, voltage, 8));
 		}
-		else if (trolleyWire && nodeIds.Count >= 2 && highwayType is not null && !isTunnel)
+		else if (trolleyWire && nodeIds.Length >= 2 && highwayType is not null && !isTunnel)
 		{
-			layers.PowerLines.Add(new OsmPowerLine(id, nodeIds.ToArray(), "trolley_wire", voltage, 5.5));
+			layers.PowerLines.Add(new OsmPowerLine(id, nodeIds, "trolley_wire", voltage, 5.5));
 		}
 
 		// Keep unused-tag warnings away: naturalValue/leisureValue are retained for future layers.
@@ -920,37 +1140,6 @@ public static class OsmReader
 
 	private static bool IsYes(string value) => string.Equals(value.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
 
-	private static BuildingRelation? ParseBuildingRelation(XElement element)
-	{
-		bool isBuildingRelation = false;
-		long? outlineId = null;
-		var partIds = new List<long>();
-
-		foreach (XElement child in element.Elements())
-		{
-			switch (child.Name.LocalName)
-			{
-				case "tag":
-					if (child.Attribute("k")?.Value == "type" && child.Attribute("v")?.Value == "building")
-						isBuildingRelation = true;
-					break;
-				case "member":
-					if (child.Attribute("type")?.Value != "way")
-						break;
-					string role = child.Attribute("role")?.Value ?? string.Empty;
-					if (!TryParseLong(child.Attribute("ref")?.Value, out long refId))
-						break;
-					if (role == "outline")
-						outlineId = refId;
-					else if (role == "part")
-						partIds.Add(refId);
-					break;
-			}
-		}
-
-		return isBuildingRelation ? new BuildingRelation(outlineId, partIds) : null;
-	}
-
 	private static OsmBuilding? TryBuildBuilding(
 		WayInfo way,
 		Dictionary<long, OsmNode> nodes,
@@ -1033,41 +1222,16 @@ public static class OsmReader
 	/// turn restrictions and boundary relations. Other relation types (associatedStreet,
 	/// stop areas, route masters) are built from their member ways/nodes directly.
 	/// </summary>
-	private static void ParseLayerRelation(XElement element, LayerCollections layers, List<MultipolygonBuilding> multipolygonBuildings)
+	private static void AddLayerRelation(
+		long id,
+		string? type,
+		Dictionary<string, string> tags,
+		List<(long Ref, string Role)> memberWays,
+		long? viaNode,
+		ParsedOsm parsed)
 	{
-		if (!TryParseLong(element.Attribute("id")?.Value, out long id))
-			return;
-
-		string? type = null;
-		var tags = new Dictionary<string, string>(StringComparer.Ordinal);
-		var memberWays = new List<(long Ref, string Role)>();
-		long? viaNode = null;
-
-		foreach (XElement child in element.Elements())
-		{
-			switch (child.Name.LocalName)
-			{
-				case "tag":
-					string key = child.Attribute("k")?.Value ?? string.Empty;
-					string value = child.Attribute("v")?.Value ?? string.Empty;
-					if (key.Length > 0)
-						tags[key] = value;
-					if (key == "type")
-						type = value;
-					break;
-				case "member":
-					string memberType = child.Attribute("type")?.Value ?? string.Empty;
-					string role = child.Attribute("role")?.Value ?? string.Empty;
-					if (!TryParseLong(child.Attribute("ref")?.Value, out long refId))
-						break;
-					if (memberType == "way")
-						memberWays.Add((refId, role));
-					else if (memberType == "node" && role == "via")
-						viaNode = refId;
-					break;
-			}
-		}
-
+		List<MultipolygonBuilding> multipolygonBuildings = parsed.MultipolygonBuildings;
+		LayerCollections layers = parsed.Layers;
 		string GetTag(string key) => tags.TryGetValue(key, out string? value) ? value : string.Empty;
 
 		switch (type)
@@ -1171,7 +1335,7 @@ public static class OsmReader
 
 	private static bool IsNo(string value) => string.Equals(value.Trim(), "no", StringComparison.OrdinalIgnoreCase);
 
-	private sealed class WayInfo
+	internal sealed class WayInfo
 	{
 		public WayInfo(long id, long[] nodeIds)
 		{
@@ -1195,7 +1359,7 @@ public static class OsmReader
 	}
 
 	/// <summary>Collections populated while parsing layered way/relation features.</summary>
-	private sealed class LayerCollections
+	internal sealed class LayerCollections
 	{
 		public List<OsmWaterBody> WaterBodies { get; } = new();
 		public List<OsmLandusePolygon> LandusePolygons { get; } = new();
@@ -1212,10 +1376,10 @@ public static class OsmReader
 		public List<(long RelationId, long[] WayIds, string Type, string? Name, int? AdminLevel)> PendingBoundaryRelations { get; } = new();
 	}
 
-	private sealed record BuildingRelation(long? OutlineId, List<long> PartIds);
+	internal sealed record BuildingRelation(long? OutlineId, List<long> PartIds);
 
 	/// <summary>A multipolygon building relation whose outer ways become the building footprint.</summary>
-	private sealed record MultipolygonBuilding(
+	internal sealed record MultipolygonBuilding(
 		List<long> OuterWayIds,
 		List<long> InnerWayIds,
 		double? Height,
