@@ -213,6 +213,39 @@ public sealed class CompilationServiceTests
 	}
 
 	[Fact]
+	public void Compile_RetriesVisOnceWhenItExitsSilentlyWithCodeOne()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		CompilationPlan plan = new(
+			MapTarget.Sven,
+			ExportFormat.Map,
+			mapPath,
+			temp.File("maps/city.bsp"),
+			[
+				new CompileTool(CompileStage.Csg, "CSG", "fake-csg.exe"),
+				new CompileTool(CompileStage.Bsp, "BSP", "fake-bsp.exe"),
+				new CompileTool(CompileStage.Vis, "VIS", "fake-vis.exe"),
+				new CompileTool(CompileStage.Rad, "RAD", "fake-rad.exe")
+			],
+			[],
+			[],
+			null,
+			"Sven Co-op SDK",
+			RunVisibility: true,
+			RunLighting: false,
+			Threads: 3,
+			SuppressConsole: true,
+			FastVis: true);
+		var runner = new FlakyVisProcessRunner();
+
+		CompilationResult result = new CompilationService(runner).Compile(plan);
+
+		Assert.True(result.Succeeded);
+		Assert.Equal(2, runner.VisCalls);
+	}
+
+	[Fact]
 	public void Compile_PassesVerboseFlagToEveryGoldSrcCompilerStageWhenEnabled()
 	{
 		using var temp = new TempDirectory();
@@ -363,6 +396,30 @@ public sealed class CompilationServiceTests
 	}
 
 	private sealed record ProcessInvocation(string Executable, IReadOnlyList<string> Arguments);
+
+	private sealed class FlakyVisProcessRunner : IProcessRunner
+	{
+		public int VisCalls { get; private set; }
+
+		public ProcessRunResult Run(string executablePath, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+		{
+			string executableName = Path.GetFileName(executablePath);
+			if (string.Equals(executableName, "fake-bsp.exe", StringComparison.OrdinalIgnoreCase))
+			{
+				File.WriteAllBytes(Path.Combine(workingDirectory, "city.bsp"), []);
+			}
+
+			if (string.Equals(executableName, "fake-vis.exe", StringComparison.OrdinalIgnoreCase))
+			{
+				VisCalls++;
+				return VisCalls == 1
+					? new ProcessRunResult(1, "", Started: true)
+					: new ProcessRunResult(0, "ok", Started: true);
+			}
+
+			return new ProcessRunResult(0, "ok", Started: true);
+		}
+	}
 
 	private sealed class CapturingProcessRunner(string failExecutable) : IProcessRunner
 	{
