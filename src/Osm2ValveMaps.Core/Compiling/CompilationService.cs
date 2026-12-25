@@ -129,11 +129,11 @@ public sealed class CompilationService : ICompilationService
 					stem + ".bsp",
 					stem);
 				ProcessRunResult run = _processRunner.Run(executable, arguments, stagingDirectory, ct);
-				if (stage.Stage == CompileStage.Vis && run.Started && run.ExitCode != 0 && string.IsNullOrWhiteSpace(run.Output))
+				if (stage.Stage == CompileStage.Vis && run.Started && run.ExitCode != 0)
 				{
-					// SC-VIS occasionally exits with code 1 and no output on the first launch
-					// right after BSP even though the .prt file is complete and a rerun succeeds.
-					// Retry once before failing the whole tile compilation.
+					// SC-VIS can report "There was a problem compiling the map" and exit 1 on the
+					// first launch right after BSP, even though the .prt file is valid and a rerun
+					// succeeds (observed with SC-VIS_x64 from the Sven Co-op SDK). Retry once.
 					run = _processRunner.Run(executable, arguments, stagingDirectory, ct);
 				}
 				stages.Add(new CompileStageResult(stage.Stage, stage.DisplayName, executable, run.ExitCode, Skipped: false, run.Output, arguments));

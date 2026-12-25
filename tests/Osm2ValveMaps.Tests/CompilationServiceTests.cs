@@ -213,7 +213,7 @@ public sealed class CompilationServiceTests
 	}
 
 	[Fact]
-	public void Compile_RetriesVisOnceWhenItExitsSilentlyWithCodeOne()
+	public void Compile_RetriesVisOnceWhenItFailsOnFirstLaunch()
 	{
 		using var temp = new TempDirectory();
 		string mapPath = CreateMap(temp);
@@ -413,7 +413,7 @@ public sealed class CompilationServiceTests
 			{
 				VisCalls++;
 				return VisCalls == 1
-					? new ProcessRunResult(1, "", Started: true)
+					? new ProcessRunResult(1, ">> There was a problem compiling the map.", Started: true)
 					: new ProcessRunResult(0, "ok", Started: true);
 			}
 
