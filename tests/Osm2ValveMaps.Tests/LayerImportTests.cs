@@ -205,6 +205,40 @@ public class LayerImportTests
 	}
 
 	[Fact]
+	public void MapLayout_DrawsOneRouteRibbonPerStreetWay()
+	{
+		// Each direction of a transit line is its own relation in OSM, so one way is often a
+		// member of two routes. The ribbon is the same, so only the first route may draw it.
+		string xml = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+			  <bounds minlat="0" minlon="0" maxlat="0.001" maxlon="0.001"/>
+			  <node id="1" lat="0.0002" lon="0.0002"/>
+			  <node id="2" lat="0.0002" lon="0.0006"/>
+			  <node id="3" lat="0.0006" lon="0.0006"/>
+			  <way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/></way>
+			  <way id="11"><nd ref="2"/><nd ref="3"/><tag k="highway" v="residential"/></way>
+			  <relation id="100">
+			    <member type="way" ref="10" role=""/><member type="way" ref="11" role=""/>
+			    <tag k="type" v="route"/><tag k="route" v="tram"/><tag k="ref" v="28"/>
+			  </relation>
+			  <relation id="101">
+			    <member type="way" ref="10" role=""/>
+			    <tag k="type" v="route"/><tag k="route" v="tram"/><tag k="ref" v="28"/>
+			  </relation>
+			</osm>
+			""";
+		OsmMap map = OsmReader.LoadXml(xml);
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+
+		MapLayout layout = MapLayout.Build(map, projection);
+
+		Assert.Equal(2, map.Routes.Count);
+		PlacedRoute route = Assert.Single(layout.Routes);
+		Assert.Equal(2, route.Segments.Count); // way 10 once and way 11 once, not three ribbons
+	}
+
+	[Fact]
 	public void MapLayout_LayerSelectionFiltersFeatures()
 	{
 		(_, MapLayout all) = Build();

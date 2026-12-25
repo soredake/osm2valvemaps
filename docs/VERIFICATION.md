@@ -146,10 +146,13 @@ the bed only duplicated the road.
 4. **Three zebra stripes instead of five** (−264): still reads as a crossing.
 5. **Hidden brushes dropped** (−486 planes, −77 brushes): a brush that sits
 completely inside another solid brush is never drawn, so the exporter reads its
-own output back and removes it. This catches exact duplicates (several
-`tram_stop` nodes at one point, a route drawn twice over one road) and objects
+own output back and removes it. This catches exact duplicates in the source
+(several `tram_stop` nodes at one point, a duplicated building part) and objects
 that landed inside the ground or sky shell. Containment is tested against the
-brush volume built from its planes, not against its face points.
+brush volume built from its planes, not against its face points. Route ribbons
+no longer reach this pass: `MapLayout` now draws one ribbon per street way, so a
+way shared by two route relations is drawn once and 64 brushes remain for this
+step.
 
 A list of what is left shows the floor: building walls, roofs and bottom faces
 are real geometry, one plane per wall and one per brush for the bottom.

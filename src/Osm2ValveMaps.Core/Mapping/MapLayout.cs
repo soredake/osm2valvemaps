@@ -876,12 +876,19 @@ public sealed class MapLayout
 			foreach (OsmRoad road in map.Roads)
 				roadsById[road.Id] = road;
 
+			// OSM maps each direction of a line as its own relation, so one street way is often a
+			// member of two or more routes. Every exporter draws a route ribbon with the same
+			// width, height and material, so a way that a previous route already covered would
+			// only produce a second, identical ribbon on top of it.
+			var drawnRouteWays = new HashSet<long>();
 			foreach (OsmRoute route in map.Routes)
 			{
 				var segments = new List<Vec3[]>();
 				foreach (long wayId in route.MemberWayIds)
 				{
 					if (!roadsById.TryGetValue(wayId, out OsmRoad? memberRoad))
+						continue;
+					if (!drawnRouteWays.Add(wayId))
 						continue;
 					Vec3[]? routeLine = ProjectLineClipped(memberRoad.NodeIds, "route segment", wayId);
 					if (routeLine is null)

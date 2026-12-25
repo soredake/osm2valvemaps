@@ -166,7 +166,7 @@ is off, even if `vegetation` is on.
 | `boundaries` | `boundary=*` ways and relations (`admin_level` parsed); `barrier` in `wall`, `fence`, `hedge`, `retaining_wall`, `city_wall`, `guard_rail`, `barrier=*gate*` nodes | Painted ground lines (boundaries) and low wall/fence ribbons; default heights by barrier type. |
 | `addresses` | `addr:street`, `addr:housenumber`, building `name` | Carried on buildings; no extra geometry. |
 | `indoor mapping` | `indoor=*` areas and passages, `tunnel=building_passage`, nodes with `entrance` | Floor slab at `level × 3.0 m`, passage floor plus two walls. |
-| `relations` | `type=route` (member roles empty/`forward`/`backward`; `route_master` skipped), `type=restriction` with a `via` node | Route ribbons over member roads, restriction sign at `via`. Each route edge is filtered by its own midpoint under tiling. |
+| `relations` | `type=route` (member roles empty/`forward`/`backward`; `route_master` skipped), `type=restriction` with a `via` node | Route ribbons over member roads, restriction sign at `via`. Each route edge is filtered by its own midpoint under tiling. A street way shared by two route relations (one per direction) is drawn once: the ribbon has the same width, height and material for every route. |
 | `nodes` | `highway=traffic_signals/crossing/give_way/stop`, `railway=crossing/level_crossing/tram_level_crossing/tram_crossing/switch` | Post/plate, zebra stripes, barrier arm, switch box. |
 
 Point features are collected from tagged nodes in `ClassifyPoint`. Only nodes
