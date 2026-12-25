@@ -1,0 +1,97 @@
+using Osm2ValveMaps.Core;
+
+namespace Osm2ValveMaps.Tests;
+
+/// <summary>
+/// Pins the Odessa export to known numbers. Every plane cut, shape change or new layer shows up
+/// here as a failing count, so the size of the output cannot drift without a reviewer noticing.
+/// The numbers match the tables in docs/VERIFICATION.md; update both together on purpose.
+/// </summary>
+public class OdesaExportTests
+{
+	private static readonly Dictionary<string, int> ExpectedFacesPerTexture = new(StringComparer.Ordinal)
+	{
+		["OUT_WALL1A"] = 5253,     // building walls, road sides, poles, signs
+		["OUT_GALV1"] = 1632,      // rails
+		["OUT_SHRB1"] = 1530,      // one crown cone per tree
+		["OUT_ROOF4"] = 1509,      // roofs, signal heads, wire
+		["TRRM_WOOD"] = 1480,      // tree trunks
+		["C1A0_LABFLRB"] = 1395,   // building bottoms, zebra stripes, indoor slabs
+		["OUT_GRAVEL"] = 441,      // ground patches
+		["OUT_WALL8"] = 258,       // barriers and fences
+		["OUT_PAVE2"] = 158,       // road surfaces
+		["OUT_PAVE1"] = 78,        // route ribbons, one per street way
+		["SKY"] = 30,              // six shell boxes
+		["OUT_GRND1"] = 1,         // grass patch
+	};
+
+	[Fact]
+	public void MapExport_KeepsTheKnownBrushAndPlaneCounts()
+	{
+		using var temp = new TempDirectory();
+		string mapPath = temp.File("odesa.map");
+		MapLayout layout = BuildOdesaLayout();
+
+		MapExporter.MapExportResult result = MapExporter.Export(
+			mapPath,
+			layout,
+			new MapOptions { Target = MapTarget.Sven });
+
+		Assert.Equal(2083, result.Brushes);
+		Assert.Equal(13765, result.PlaneDefinitions);
+		Assert.Equal(64, result.HiddenBrushesRemoved);
+		Assert.Equal(5, result.DiscardedDegenerateParts);
+		Assert.Equal(result.Brushes, MapExporter.CountSledgeSolids(mapPath));
+
+		Dictionary<string, int> faces = CountFacesPerTexture(mapPath);
+		Assert.Equal(ExpectedFacesPerTexture.Count, faces.Count);
+		foreach ((string texture, int expected) in ExpectedFacesPerTexture)
+			Assert.True(expected == faces.GetValueOrDefault(texture), $"{texture}: expected {expected} faces, found {faces.GetValueOrDefault(texture)}");
+
+		// The total must be the sum of the parts, so a new texture cannot slip in unseen.
+		Assert.Equal(ExpectedFacesPerTexture.Values.Sum(), result.PlaneDefinitions);
+	}
+
+	private static MapLayout BuildOdesaLayout()
+	{
+		string path = FindFixture();
+		OsmMap map = OsmReader.LoadXml(File.ReadAllText(path));
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		return MapLayout.Build(map, projection);
+	}
+
+	private static string FindFixture()
+	{
+		DirectoryInfo? directory = new(AppContext.BaseDirectory);
+		while (directory is not null)
+		{
+			string candidate = Path.Combine(directory.FullName, "testdata", "odesa.osm");
+			if (File.Exists(candidate))
+				return candidate;
+			directory = directory.Parent;
+		}
+
+		throw new FileNotFoundException("testdata/odesa.osm is missing; it ships with the tests");
+	}
+
+	/// <summary>Counts face lines per texture in a written .map.</summary>
+	private static Dictionary<string, int> CountFacesPerTexture(string path)
+	{
+		var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+		foreach (string line in File.ReadLines(path))
+		{
+			string text = line.Trim();
+			if (!text.StartsWith('('))
+				continue;
+			int close = text.LastIndexOf(')');
+			if (close < 0)
+				continue;
+			string[] parts = text[(close + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+			if (parts.Length == 0)
+				continue;
+			counts[parts[0]] = counts.GetValueOrDefault(parts[0]) + 1;
+		}
+
+		return counts;
+	}
+}

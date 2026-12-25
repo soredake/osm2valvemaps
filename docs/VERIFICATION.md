@@ -132,6 +132,12 @@ file, so every number can be checked with `grep -c`:
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
 | **Total** | | **21,859** | **13,765** | **−8,094** |
 
+`tests/Osm2ValveMaps.Tests/OdesaExportTests.cs` pins every number above. It
+exports `testdata/odesa.osm` with the `sven` profile and fails if the brush
+count, the plane count, the dropped-brush count or any per-texture face count
+moves. A change to a cut, a texture or a layer therefore shows up in
+`dotnet test`, and the table and the test are updated together or not at all.
+
 Brushes fell from 3,224 to 2,083 (−1,141), that is −37.0% of the planes. The
 cuts, largest first:
 
