@@ -233,6 +233,13 @@ public static class MapExporter
 
 		sw.Dispose();
 		(int hiddenBrushes, int hiddenFaces, IReadOnlyList<MapBrush> removed, IReadOnlyDictionary<string, int> textures) = RemoveHiddenBrushes(path);
+		spawn = SpawnSafety.RelocateIfBlocked(
+			path,
+			shell,
+			profile.SpawnClass,
+			profile.Name == "cs16" ? "func_buyzone" : null,
+			spawn,
+			spawnHeight);
 		MapStats stats = BuildStats(sections, removed, textures);
 		return new MapExportResult(
 			brushCount - hiddenBrushes,
