@@ -171,6 +171,45 @@ public sealed class CompilationServiceTests
 	}
 
 	[Fact]
+	public void Compile_PassesGameDirectoryToEverySourceCompilerStage()
+	{
+		// VVIS and VRAD look up gameinfo.txt relative to -game; without it they run from
+		// the staging directory and fail with "Unable to find gameinfo.txt".
+		using var temp = new TempDirectory();
+		string mapPath = CreateMap(temp);
+		string gameDirectory = temp.File("hl2");
+		Directory.CreateDirectory(gameDirectory);
+		CompilationPlan plan = new(
+			MapTarget.Hl2,
+			ExportFormat.Map,
+			mapPath,
+			temp.File("maps/city.bsp"),
+			[
+				new CompileTool(CompileStage.Vbsp, "VBSP", "vbsp.exe"),
+				new CompileTool(CompileStage.Vvis, "VVIS", "vvis.exe"),
+				new CompileTool(CompileStage.Vrad, "VRAD", "vrad.exe")
+			],
+			[],
+			[],
+			gameDirectory,
+			"Source SDK",
+			RunVisibility: true,
+			RunLighting: true,
+			Threads: 3);
+		var runner = new CapturingProcessRunner("none.exe");
+
+		new CompilationService(runner).Compile(plan);
+
+		foreach (string executable in new[] { "vbsp.exe", "vvis.exe", "vrad.exe" })
+		{
+			IReadOnlyList<string> arguments = runner.Calls.Single(call => call.Executable == executable).Arguments;
+			int index = arguments.ToList().IndexOf("-game");
+			Assert.True(index >= 0, $"{executable} was not passed -game.");
+			Assert.Equal(gameDirectory, arguments[index + 1]);
+		}
+	}
+
+	[Fact]
 	public void Compile_FastVisAndRadAddFastOnlyToTheirStages()
 	{
 		// Verification runs pass --fast-vis/--fast-rad: full VIS took over 15 minutes on one

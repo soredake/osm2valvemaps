@@ -988,7 +988,8 @@ public static class OsmReader
 		// Railways / tram tracks.
 		if (railwayValue is not null && TrackRailwayTypes.Contains(railwayValue) && nodeIds.Length >= 2)
 		{
-			double? gauge = gaugeMeters ?? (string.Equals(railwayValue, "tram", StringComparison.OrdinalIgnoreCase) ? (double?)1.524 : null);
+			// Reference: RF/CIS tram gauge 1.520 m when the way carries no gauge tag.
+			double? gauge = gaugeMeters ?? (string.Equals(railwayValue, "tram", StringComparison.OrdinalIgnoreCase) ? (double?)1.520 : null);
 			layers.Railways.Add(new OsmRailway(id, nodeIds, railwayValue, name, gauge, electrified));
 		}
 

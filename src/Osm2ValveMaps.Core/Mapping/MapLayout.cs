@@ -841,7 +841,8 @@ public sealed class MapLayout
 				Vec3[]? line = ProjectLineClipped(railway.NodeIds, "railway", railway.Id);
 				if (line is null)
 					continue;
-				double gauge = railway.GaugeMeters ?? (string.Equals(railway.RailwayType, "tram", StringComparison.OrdinalIgnoreCase) ? 1.524 : 1.435);
+				// Reference: RF/CIS tram gauge 1.520 m, European standard gauge 1.435 m.
+				double gauge = railway.GaugeMeters ?? (string.Equals(railway.RailwayType, "tram", StringComparison.OrdinalIgnoreCase) ? 1.520 : 1.435);
 				placedRailways.Add(new PlacedRailway(railway, line, Math.Clamp(gauge, 0.6, 3.0)));
 			}
 		}

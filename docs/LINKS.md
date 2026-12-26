@@ -86,6 +86,25 @@ measured limits.
   [Hammer units](https://developer.valvesoftware.com/wiki/Hammer_units) — basic
   VDC concepts.
 
+## BSP and map libraries
+
+- [srctools](https://github.com/TeamSpen210/srctools) — Python tools for
+  Source VMF, BSP, FGD, and other formats.
+- [sourcepp](https://github.com/craftablescience/sourcepp),
+  [project site](https://sourcepp.org/) — Source BSP v17–27 and other formats;
+  also provides a WAD v3 library and C#/Python wrappers for selected libraries.
+- [goldutil](https://github.com/L-P/goldutil),
+  [CLI documentation](https://l-p.github.io/goldutil/) — GoldSrc utilities;
+  its [BSP parser](https://github.com/L-P/goldutil/blob/master/goldsrc/bsp/bsp.go)
+  explicitly describes itself as incomplete and stores clipnodes as raw data.
+- [bsp_tool](https://github.com/snake-biscuits/bsp_tool) — Python BSP analysis;
+  its [GoldSrc branch](https://github.com/snake-biscuits/bsp_tool/blob/master/bsp_tool/branches/valve/goldsrc.py)
+  defines BSP30 clipnodes. Review its GPL-3.0 license before integration.
+- [LibBSP](https://github.com/wfowler1/LibBSP) — C# library for BSP structures
+  across several Quake-derived engines; verify target-specific support before use.
+- [gsparser](https://github.com/robmikh/gsparser) — Rust parsers for GoldSrc
+  formats, including BSP, MDL, and WAD3.
+
 ## Format details
 
 - [TWHL VERC: MAP File Format Specification](https://twhl.info/wiki/page/VERC%3A_MAP_File_Format_Specification) — textual brush/entity grammar and plane/texture mapping fields.

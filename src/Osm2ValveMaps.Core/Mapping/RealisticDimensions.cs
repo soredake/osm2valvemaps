@@ -4,12 +4,15 @@ namespace Osm2ValveMaps.Core;
 /// Real-world sizes (in metres) used when OSM data does not carry an explicit measurement
 /// for a feature. Everything in the layout/export pipeline is metres first and scaled to
 /// Hammer units by <see cref="MapOptions.UnitsPerMeter"/> afterwards, so every value here is
-/// a physical size as built in real life, not an engine-unit guess.
+/// a physical size as built in real life, not an engine-unit guess. Default conversion
+/// uses 39.37 hu/m (GoldSrc: 1 foot = 12 hu ≈ 2.5 cm per hammer unit); for Source
+/// world geometry use 52.49 hu/m (1 foot = 16 hu). GoldSrc geometry values from
+/// sections 2‑4 are ×0.75 of the Source values when converted through the 39.37 hu/m scale.
 /// </summary>
 public static class RealisticDimensions
 {
-	/// <summary>Default height of a tree whose OSM node has no <c>height</c> tag: a mature street/park tree.</summary>
-	public const double DefaultTreeHeightMeters = 10.0;
+	/// <summary>Default height of a tree whose OSM node has no <c>height</c> tag: a mature deciduous street/park tree (reference: 12 m).</summary>
+	public const double DefaultTreeHeightMeters = 12.0;
 
 	/// <summary>Lower bound used for a resolved tree height (saplings).</summary>
 	public const double MinTreeHeightMeters = 1.0;
@@ -37,10 +40,10 @@ public static class RealisticDimensions
 	/// </summary>
 	public static double DefaultRoadWidthMeters(string highwayType) => highwayType switch
 	{
-		"motorway" => 15.0,        // 2×2 lanes × 3.75 m
+		"motorway" => 16.0,        // 4 lanes + divider (reference: 16 m)
 		"trunk" => 11.5,           // 2×2 lanes × 3.5 m, narrower median/shoulder allowance
 		"primary" => 9.5,          // 2 lanes × 3.5 m + shoulders
-		"secondary" => 7.5,        // 2 lanes × 3.5 m + kerbs
+		"secondary" => 7.0,        // 2 lanes × 3.5 m (reference: 7 m)
 		"tertiary" => 7.0,         // 2 lanes × 3.25 m + kerbs
 		"motorway_link" or "trunk_link" => 5.0,
 		"primary_link" or "secondary_link" or "tertiary_link" => 4.0,
@@ -58,7 +61,7 @@ public static class RealisticDimensions
 	};
 
 	/// <summary>Width of one sidewalk strip beside an urban road, in metres.</summary>
-	public const double SidewalkWidthMeters = 1.5;
+	public const double SidewalkWidthMeters = 2.0;
 
 	/// <summary>Top of the carriageway above ground level, in metres.</summary>
 	public const double RoadSurfaceHeightMeters = 0.1;
@@ -95,19 +98,19 @@ public static class RealisticDimensions
 
 	/// <summary>
 	/// Trunk radius in metres for a tree of the given height. Scales with height
-	/// (roughly 6 cm of trunk diameter per metre of height) between a 12 cm sapling
-	/// trunk and a 90 cm veteran trunk, instead of one fixed thickness for every tree.
+	/// (reference: 0.4 m trunk diameter for a typical 12 m deciduous tree, i.e. ~3.4 cm
+	/// diameter per metre) between a 10 cm sapling trunk and a 90 cm veteran trunk.
 	/// </summary>
 	public static double TreeTrunkRadiusMeters(double heightMeters) =>
-		Math.Clamp(heightMeters * 0.032, 0.06, 0.45);
+		Math.Clamp(heightMeters * 0.017, 0.05, 0.45);
 
 	/// <summary>
 	/// Crown radius in metres at the widest canopy tier for a tree of the given height:
-	/// a mature crown is roughly half the tree's height across, so the radius is about
-	/// 27% of height (a 10 m tree carries a ~5.4 m crown), clamped to a physical range.
+	/// reference gives 6 m crown diameter for a typical 12 m tree, so the radius is 25%
+	/// of height (a 12 m tree carries a 3 m / 6 m crown), clamped to a physical range.
 	/// </summary>
 	public static double TreeCanopyRadiusMeters(double heightMeters) =>
-		Math.Clamp(heightMeters * 0.27, 0.7, 6.5);
+		Math.Clamp(heightMeters * 0.25, 0.7, 6.5);
 
 	/// <summary>Height of the bare trunk as a fraction of the tree's height.</summary>
 	public const double TreeTrunkHeightFraction = 0.45;

@@ -324,9 +324,9 @@ public class CliTests
 				.Select(value => double.Parse(value, CultureInfo.InvariantCulture)).ToArray())
 			.ToList();
 		Assert.Equal(24, vertices.Count);
-		Assert.Equal(150.0, vertices.Max(vertex => vertex[1]), 6); // roof height: 10 m * 30 * 0.5
-		Assert.Equal(60.0, vertices.Min(vertex => vertex[1]), 6); // min_height: 4 m * 30 * 0.5
-		double expectedHalfExtent = 0.00005 * (6371000.0 * Math.PI / 180.0) * 0.5 * 30.0;
+		Assert.Equal(196.85, vertices.Max(vertex => vertex[1]), 6); // roof height: 10 m * 39.37 * 0.5
+		Assert.Equal(78.74, vertices.Min(vertex => vertex[1]), 6); // min_height: 4 m * 39.37 * 0.5
+		double expectedHalfExtent = 0.00005 * (6371000.0 * Math.PI / 180.0) * 0.5 * MapOptions.BaseUnitsPerMeter;
 		Assert.Equal(expectedHalfExtent, vertices.Max(vertex => vertex[0]), 4);
 		Assert.Equal(-expectedHalfExtent, vertices.Min(vertex => vertex[2]), 4);
 	}

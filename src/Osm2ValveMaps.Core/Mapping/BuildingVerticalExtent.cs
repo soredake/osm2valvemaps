@@ -9,7 +9,7 @@ public readonly record struct BuildingVerticalExtent(double BottomMeters, double
 		return (buildingKind ?? string.Empty).Trim().ToLowerInvariant() switch
 		{
 			"apartments" or "residential" => 15.0,
-			"house" or "detached" or "semidetached_house" or "terrace" => 6.0,
+			"house" or "detached" or "semidetached_house" or "terrace" => 7.0, // Reference: private house to ridge 7 m.
 			"garage" or "garages" => 3.0,
 			"industrial" or "warehouse" => 8.0,
 			"retail" or "commercial" or "supermarket" => 6.0,

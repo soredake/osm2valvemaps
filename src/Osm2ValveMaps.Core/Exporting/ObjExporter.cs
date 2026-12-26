@@ -180,8 +180,9 @@ public static class ObjExporter
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
 			WriteRibbonObj(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, "rail_mat", "rail_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-			WriteRibbonObj(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-			WriteRibbonObj(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			// Reference: rail Р65 height 0.18 m above ballast top (0.06 m).
+			WriteRibbonObj(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			WriteRibbonObj(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 		}
 
 		foreach (PlacedBarrier barrier in layout.Barriers)
@@ -220,8 +221,9 @@ public static class ObjExporter
 
 	private static void ExportSignPostObj(StreamWriter sw, Vec3 position, double unitsPerMeter, ref long vertexCount, ref int faceCount)
 	{
-		WriteBoxObj(sw, position, 0, 0.12, 0.12, 2.4, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-		WriteBoxObj(sw, position, 1.9, 0.75, 0.08, 0.75, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+		// Reference: sign pole 3.5 m, sign bottom edge 2.2 m above road, type II plate 0.7 m.
+		WriteBoxObj(sw, position, 0, 0.12, 0.12, 3.5, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+		WriteBoxObj(sw, position, 2.2, 0.7, 0.08, 0.7, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 	}
 
 	private static void ExportPointPropObj(StreamWriter sw, OsmPointFeature point, Vec3 pos, double unitsPerMeter, ref long vertexCount, ref int faceCount)
@@ -235,8 +237,8 @@ public static class ObjExporter
 				break;
 			case OsmPointKind.Crossing:
 				for (int i = -2; i <= 2; i++)
-					// Zebra stripes span a typical two-lane carriageway.
-					WriteBoxObj(sw, new Vec3(pos.X + i * 0.9, 0, pos.Z), 0.12, 0.5, 5.0, 0.04, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+					// Reference: zebra crossing width 4 m.
+					WriteBoxObj(sw, new Vec3(pos.X + i * 0.9, 0, pos.Z), 0.12, 0.5, 4.0, 0.04, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.GiveWay:
 			case OsmPointKind.StopSign:

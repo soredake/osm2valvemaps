@@ -256,7 +256,7 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 /// <summary>Options controlling projection, export scale and target-specific behaviour.</summary>
 public sealed class MapOptions
 {
-	public const double BaseUnitsPerMeter = 30.0;
+	public const double BaseUnitsPerMeter = 39.37; // 1 foot = 12 hu (GoldSrc scale: 39.37 hu/m = 2.54 cm/hu ≈ 2.5 cm/hu); for Source world geometry use 52.49 hu/m (1 foot = 16 hu). GoldSrc geometry values from sections 2‑4 are ×0.75 of the Source values.
 
 	public double Scale { get; set; } = 1.0;
 	public double RotationDegrees { get; set; } = 0.0;

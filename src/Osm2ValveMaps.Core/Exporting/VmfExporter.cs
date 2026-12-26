@@ -539,8 +539,9 @@ public static class VmfExporter
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
 			WriteRibbonSolid(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-			WriteRibbonSolid(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
-			WriteRibbonSolid(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
+			// Reference: rail Р65 height 0.18 m above ballast top (0.06 m).
+			WriteRibbonSolid(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
 		}
 
 		foreach (PlacedBarrier barrier in layout.Barriers)
@@ -583,8 +584,9 @@ public static class VmfExporter
 		ref long nextId,
 		ref int solidCount)
 	{
-		WriteLocalBoxSolid(sw, position, 0, 0.12, 0.12, 2.4, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-		WriteLocalBoxSolid(sw, position, 1.9, 0.75, 0.08, 0.75, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+		// Reference: sign pole 3.5 m, sign bottom edge 2.2 m above road, type II plate 0.7 m.
+		WriteLocalBoxSolid(sw, position, 0, 0.12, 0.12, 3.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+		WriteLocalBoxSolid(sw, position, 2.2, 0.7, 0.08, 0.7, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 	}
 
 	private static void ExportPointPropSolid(
@@ -607,8 +609,8 @@ public static class VmfExporter
 				for (int i = -2; i <= 2; i++)
 				{
 					var stripe = new Vec3(pos.X + i * 0.9, 0, pos.Z);
-					// Zebra stripes span a typical two-lane carriageway.
-					WriteLocalBoxSolid(sw, stripe, 0.12, 0.5, 5.0, 0.04, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
+					// Reference: zebra crossing width 4 m.
+					WriteLocalBoxSolid(sw, stripe, 0.12, 0.5, 4.0, 0.04, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
 				}
 				break;
 			case OsmPointKind.GiveWay:

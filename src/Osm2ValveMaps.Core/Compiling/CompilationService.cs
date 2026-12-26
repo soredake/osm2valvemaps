@@ -316,6 +316,11 @@ public sealed class CompilationService : ICompilationService
 				break;
 			case CompileStage.Vis:
 			case CompileStage.Vvis:
+				if (plan.Family == EngineFamily.Source)
+				{
+					arguments.Add("-game");
+					arguments.Add(plan.GameDirectory ?? "");
+				}
 				if (plan.FastVis)
 				{
 					arguments.Add("-fast");
@@ -329,6 +334,11 @@ public sealed class CompilationService : ICompilationService
 				break;
 			case CompileStage.Rad:
 			case CompileStage.Vrad:
+				if (plan.Family == EngineFamily.Source)
+				{
+					arguments.Add("-game");
+					arguments.Add(plan.GameDirectory ?? "");
+				}
 				if (plan.FastRad)
 				{
 					arguments.Add("-fast");

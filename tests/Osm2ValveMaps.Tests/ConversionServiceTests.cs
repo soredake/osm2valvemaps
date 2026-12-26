@@ -28,15 +28,15 @@ public class ConversionServiceTests
 		PreviewBuilding building = Assert.Single(first.Preview.Buildings);
 		Assert.Single(building.Parts);
 		Assert.Equal(4, building.Parts[0].Count);
-		Assert.Equal(120, building.BottomUnits, 6);
-		Assert.Equal(300, building.TopUnits, 6);
-		Assert.Equal(30, first.Preview.UnitsPerMeter);
+		Assert.Equal(4 * MapOptions.BaseUnitsPerMeter, building.BottomUnits, 6);
+		Assert.Equal(10 * MapOptions.BaseUnitsPerMeter, building.TopUnits, 6);
+		Assert.Equal(MapOptions.BaseUnitsPerMeter, first.Preview.UnitsPerMeter);
 		Assert.Equal(16384, first.Preview.WorldLimit);
 
 		double maxX = building.Parts[0].Max(point => point.X);
 		double maxY = building.Parts[0].Max(point => point.Y);
-		Assert.Equal(60, second.Preview.UnitsPerMeter);
-		Assert.Equal(600, second.Preview.Buildings[0].TopUnits, 6);
+		Assert.Equal(2 * MapOptions.BaseUnitsPerMeter, second.Preview.UnitsPerMeter);
+		Assert.Equal(20 * MapOptions.BaseUnitsPerMeter, second.Preview.Buildings[0].TopUnits, 6);
 		Assert.Equal(maxX * 2, second.Preview.Buildings[0].Parts[0].Max(point => point.X), 6);
 		Assert.Equal(maxY * 2, second.Preview.Buildings[0].Parts[0].Max(point => point.Y), 6);
 	}
@@ -85,7 +85,7 @@ public class ConversionServiceTests
 		Assert.Equal(IssueSeverity.Error, issue.Severity);
 		Assert.Equal("world.limit", issue.Code);
 		Assert.Equal("scale", issue.Field);
-		Assert.Equal(13.013, issue.SuggestedScale!.Value, 6);
+		Assert.Equal(9.916, issue.SuggestedScale!.Value, 6);
 		Assert.True(analysis.HasErrors);
 		// The preview still shows the unconstrained shell so the UI can draw the map while the limit is unresolved.
 		Assert.NotNull(analysis.Preview);
@@ -106,7 +106,7 @@ public class ConversionServiceTests
 
 		ConversionIssue issue = Assert.Single(analysis.Issues);
 		Assert.Equal("world.limit", issue.Code);
-		Assert.Equal(53.973, issue.SuggestedScale!.Value, 6);
+		Assert.Equal(41.127, issue.SuggestedScale!.Value, 6);
 		Assert.Equal(16384, analysis.Preview.WorldLimit);
 		Assert.True(analysis.Preview.Shell.HasBuildings);
 		Assert.True(analysis.Preview.Shell.OuterMaxX > 16384);

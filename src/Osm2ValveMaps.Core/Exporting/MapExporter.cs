@@ -1177,8 +1177,9 @@ public static class MapExporter
 			double halfGauge = railway.GaugeMeters * 0.5;
 			if (HasTrackBed(railway.Source.RailwayType))
 				WriteRibbon(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
-			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
-			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.16, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			// Reference: rail Р65 height 0.18 m above ballast top (0.06 m).
+			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
 
 		sections.Add(new ExportSection("railways", sb, brushCount - sb, planeDefinitions - sp, 0));
@@ -1264,8 +1265,9 @@ public static class MapExporter
 		ref int planeDefinitions,
 		double yawRadians = 0)
 	{
-		WriteLocalBox(sw, position, 0, 0.12, 0.12, 2.4, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, yawRadians);
-		WriteLocalBox(sw, position, 1.9, 0.75, 0.08, 0.75, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, yawRadians);
+		// Reference: sign pole 3.5 m, sign bottom edge 2.2 m above road, type II plate 0.7 m.
+		WriteLocalBox(sw, position, 0, 0.12, 0.12, 3.5, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, yawRadians);
+		WriteLocalBox(sw, position, 2.2, 0.7, 0.08, 0.7, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, yawRadians);
 	}
 
 	/// <summary>
@@ -1367,8 +1369,8 @@ public static class MapExporter
 				for (int i = -1; i <= 1; i++)
 				{
 					Vec3 stripe = RotateLocalOffset(pos, i * 1.5, 0, acrossYaw);
-					// Zebra stripes span a typical two-lane carriageway.
-					WriteLocalBox(sw, stripe, 0.12, 0.5, 5.0, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+					// Reference: zebra crossing width 4 m.
+					WriteLocalBox(sw, stripe, 0.12, 0.5, 4.0, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
 				}
 				break;
 			case OsmPointKind.GiveWay:
