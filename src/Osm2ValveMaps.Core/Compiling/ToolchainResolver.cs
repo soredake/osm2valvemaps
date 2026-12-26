@@ -300,11 +300,10 @@ internal static class ToolchainResolver
 
 	private static string[] SvenToolNames(string prefix)
 	{
-		if (!Avx2Supported)
-			return [$"{prefix}-X64", prefix];
-
-		// Prefer the 64-bit AVX2 build, then the 32-bit AVX2 build, then the regular builds.
-		return [$"{prefix}-X64-AVX2", $"{prefix}-AVX2", $"{prefix}-X64", prefix];
+		// Some Sven Co-op SDK AVX2 compiler builds (notably SC-VIS_x64_AVX2.exe) fail at
+		// startup with "There was a problem compiling the map", while the regular 64-bit
+		// builds work. Prefer the regular variants for reliability.
+		return [$"{prefix}-X64", prefix];
 	}
 
 	private static List<string> BuildToolSearchDirectories(

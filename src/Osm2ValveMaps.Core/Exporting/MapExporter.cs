@@ -101,8 +101,10 @@ public static class MapExporter
 
 					for (int j = 0; j < part.Count; j++)
 					{
-						Vec3 a = part.At(j);
-						Vec3 b = part.At(j + 1);
+						// Local footprints are stored with Z north while Hammer uses +Y north;
+						// reverse the horizontal traversal to keep the wall planes outward-consistent.
+						Vec3 a = part.At(j + 1);
+						Vec3 b = part.At(j);
 						Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
 						Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
 						Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
@@ -112,10 +114,10 @@ public static class MapExporter
 
 					// Top and bottom planes use fixed triangles on the horizontal planes z = h2 / h1.
 					WriteFace(sw,
-						new Vec3(0, 0, h2), new Vec3(50, 0, h2), new Vec3(50, 50, h2),
-						palette.Roof, new Vec3(1, 0, 0), new Vec3(0, 1, 0));
+						new Vec3(0, 50, h2), new Vec3(50, 50, h2), new Vec3(50, 0, h2),
+						palette.Roof, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
 					WriteFace(sw,
-						new Vec3(0, 50, h1), new Vec3(50, 50, h1), new Vec3(50, 0, h1),
+						new Vec3(0, 50, h1), new Vec3(0, 0, h1), new Vec3(50, 0, h1),
 						palette.Ceiling, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
 
 					sw.Write("}\n");
@@ -744,6 +746,11 @@ public static class MapExporter
 		if (polygon.Count < 3)
 			return;
 
+		// Local footprints are CCW in X/Z, but the exported Hammer Y axis points north.
+		// Reverse the traversal so every prism face keeps the same outward orientation
+		// the axis-aligned box writer uses.
+		polygon = polygon.Reversed();
+
 		// Top face - single plane using first three vertices
 		Vec3 top0 = ExportHelpers.ToMapCoordinates(polygon.At(0), topHeight, unitsPerMeter);
 		Vec3 top1 = ExportHelpers.ToMapCoordinates(polygon.At(1), topHeight, unitsPerMeter);
@@ -903,6 +910,10 @@ public static class MapExporter
 		if (sides < 3 || topPolygon.Count != sides)
 			return;
 
+		// Same handedness adjustment as WriteConvexPrismFaces: reverse both rings so the
+		// frustum top, bottom and side planes point outward in Hammer coordinates.
+		bottomPolygon = bottomPolygon.Reversed();
+		topPolygon = topPolygon.Reversed();
 		Vec3 top0 = ExportHelpers.ToMapCoordinates(topPolygon.At(0), topHeight, unitsPerMeter);
 		Vec3 top1 = ExportHelpers.ToMapCoordinates(topPolygon.At(1), topHeight, unitsPerMeter);
 		Vec3 top2 = ExportHelpers.ToMapCoordinates(topPolygon.At(2), topHeight, unitsPerMeter);

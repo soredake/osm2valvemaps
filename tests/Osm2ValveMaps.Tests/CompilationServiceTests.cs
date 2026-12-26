@@ -298,7 +298,7 @@ public sealed class CompilationServiceTests
 	}
 
 	[Fact]
-	public void Plan_PrefersSvenAvx2CompilerVariantsWhenSupported()
+	public void Plan_PrefersRegularSvenCompilerVariantsOverAvx2()
 	{
 		using var temp = new TempDirectory();
 		string mapPath = CreateMap(temp);
@@ -316,13 +316,13 @@ public sealed class CompilationServiceTests
 			new CompileOptions { ToolsDirectory = toolsDirectory });
 
 		Assert.True(result.Succeeded, string.Join("\n", result.Issues.Select(issue => issue.Message)));
-		string suffix = Avx2.IsSupported ? "_x64_AVX2.exe" : "_x64.exe";
 		Assert.Collection(
 			result.Plan!.Tools,
-			tool => Assert.EndsWith("SC-CSG" + suffix, tool.ExecutablePath),
-			tool => Assert.EndsWith("SC-BSP" + suffix, tool.ExecutablePath),
-			tool => Assert.EndsWith("SC-VIS" + suffix, tool.ExecutablePath),
-			tool => Assert.EndsWith("SC-RAD" + suffix, tool.ExecutablePath));
+			tool => Assert.EndsWith("SC-CSG_x64.exe", tool.ExecutablePath),
+			tool => Assert.EndsWith("SC-BSP_x64.exe", tool.ExecutablePath),
+			tool => Assert.EndsWith("SC-VIS_x64.exe", tool.ExecutablePath),
+			tool => Assert.EndsWith("SC-RAD_x64.exe", tool.ExecutablePath));
+		Assert.DoesNotContain(result.Plan.Tools, tool => tool.ExecutablePath.Contains("AVX2", StringComparison.OrdinalIgnoreCase));
 	}
 
 	[Fact]
