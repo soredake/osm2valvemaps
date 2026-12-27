@@ -137,15 +137,15 @@ dotnet run --project src/Osm2ValveMaps.BspInfo -- map.bsp --json
 dotnet run --project src/Osm2ValveMaps.BspInfo -- map.bsp --no-map --width 120
 ```
 
-The default report prints:
+The default report prints an approximate metric conversion at 30 HU/m; BSP files do not store the export profile or `--scale`, so the report cannot recover the exact Source or GoldSrc HU/m used. Use the converter preview/stats for profile-aware metric values.
 
-1. File size, version, world size in units and metres at 30 u/m, bounds.
+1. File size, version, world size in units and estimated metres at 30 u/m, bounds.
 2. The 15-lump directory with offsets and lengths.
 3. Geometry counts: models, world faces, world surface area and horizontal
    footprint area in m², planes, vertices, nodes, leaves, faces, clipnodes,
    texinfo, textures, marksurfaces, edges, surfedges, lighting/visibility bytes.
 4. Limit table with percent and status.
-5. Textures used by world faces: name, pixel size, size in metres at 30 u/m,
+5. Textures used by world faces: name, pixel size, estimated size in metres at 30 u/m,
    face count, total surface area m², horizontal footprint m², and the vertical
    range (Z min..max) of the faces using that texture.
 6. Entities: count by classname and positions (all key/values with `--entities`).
@@ -155,10 +155,10 @@ The default report prints:
    tree/wood, `|` fence, `!` trigger/sign/light, `*` other, space sky).
 
 World area is computed with Newell's method per face polygon: `|N|` is the
-surface area, `|N.z|` is the horizontal projection area. Height and sizes let
-you check realism against OSM source dimensions: a 4.27 m wall texture spans
-128 px at 30 u/m; a 10 m tree is 300 units tall; a 6.5 m residential road is
-195 units wide. `Classify` maps texture names to the ASCII classes and is
+surface area, `|N.z|` is the horizontal projection area. The report's metric
+estimates assume 30 HU/m because the BSP does not preserve export scale. At that
+conventional estimate a 4.27 m wall texture spans 128 px; a 10 m tree is 300
+units tall; a 6.5 m residential road is 195 units wide. `Classify` maps texture names to the ASCII classes and is
 covered by tests.
 
 JSON output (`--json`) includes all scalar counts, bounds, entity class counts,

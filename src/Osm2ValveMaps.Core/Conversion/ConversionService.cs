@@ -43,8 +43,10 @@ public sealed class ConversionService : IConversionService
 		var issues = new List<ConversionIssue>();
 		bool optionsValid = ValidateOptions(options, issues, addIssues: true);
 
+		var previewOptions = options.Clone();
+		previewOptions.Scale = double.IsFinite(options.Scale) && options.Scale > 0 ? options.Scale : 1.0;
 		if (!optionsValid)
-			return new ConversionAnalysis(options, ConversionPreview.Empty(options.TargetProfile), issues, map.Map.Warnings, 0, new MapLayout(Array.Empty<PlacedBuilding>(), Array.Empty<PlacedRoad>(), Array.Empty<PlacedVegetation>(), Array.Empty<string>(), 0, 0, 0));
+			return new ConversionAnalysis(options, ConversionPreview.Empty(options.TargetProfile, previewOptions.UnitsPerMeter), issues, map.Map.Warnings, 0, new MapLayout(Array.Empty<PlacedBuilding>(), Array.Empty<PlacedRoad>(), Array.Empty<PlacedVegetation>(), Array.Empty<string>(), 0, 0, 0));
 
 		progress?.Report(new ConversionProgress(ConversionPhase.Partitioning, "Projecting and partitioning buildings..."));
 		MapLayout layout = GetLayout(map, options, ct);
@@ -460,14 +462,62 @@ public sealed class ConversionService : IConversionService
 			var previewPos = new PreviewPoint(pos.X * unitsPerMeter, pos.Z * unitsPerMeter);
 			IReadOnlyList<PreviewPoint>? footprint = null;
 			if (veg.Footprint is Polygon poly)
-			{
-				var points = new List<PreviewPoint>(poly.Count);
-				foreach (Vec3 vertex in poly.Vertices)
-					points.Add(new PreviewPoint(vertex.X * unitsPerMeter, vertex.Z * unitsPerMeter));
-				footprint = points;
-			}
-			vegetation.Add(new PreviewVegetation(previewPos, footprint));
+				footprint = ToPreviewPoints(poly, unitsPerMeter);
+			vegetation.Add(new PreviewVegetation(previewPos, footprint, veg.Type));
 		}
+
+		var waterBodies = new List<PreviewWaterBody>(layout.WaterBodies.Count);
+		foreach (PlacedWaterBody water in layout.WaterBodies)
+		{
+			IReadOnlyList<PreviewPoint>? footprint = water.Footprint is not null ? ToPreviewPoints(water.Footprint, unitsPerMeter) : null;
+			IReadOnlyList<PreviewPoint>? centerline = water.Centerline is not null ? ToPreviewPoints(water.Centerline, unitsPerMeter) : null;
+			waterBodies.Add(new PreviewWaterBody(footprint, centerline, water.Width * unitsPerMeter, water.Source.IsLinear));
+		}
+
+		var landuse = new List<PreviewLanduse>(layout.Landuse.Count);
+		foreach (PlacedLanduse area in layout.Landuse)
+			landuse.Add(new PreviewLanduse(ToPreviewPoints(area.Footprint, unitsPerMeter), area.Source.Landuse));
+
+		var railways = new List<PreviewRailway>(layout.Railways.Count);
+		foreach (PlacedRailway railway in layout.Railways)
+			railways.Add(new PreviewRailway(ToPreviewPoints(railway.Centerline, unitsPerMeter), railway.GaugeMeters * unitsPerMeter));
+
+		var barriers = new List<PreviewBarrier>(layout.Barriers.Count);
+		foreach (PlacedBarrier barrier in layout.Barriers)
+			barriers.Add(new PreviewBarrier(ToPreviewPoints(barrier.Centerline, unitsPerMeter), barrier.HeightMeters * unitsPerMeter));
+
+		var pointFeatures = new List<PreviewPointFeature>(layout.Points.Count);
+		foreach (PlacedPoint point in layout.Points)
+			pointFeatures.Add(new PreviewPointFeature(ToPreviewPoint(point.Position, unitsPerMeter), point.Source.Kind, point.Source.Layer));
+
+		var powerLines = new List<PreviewPowerLine>(layout.PowerLines.Count);
+		foreach (PlacedPowerLine line in layout.PowerLines)
+			powerLines.Add(new PreviewPowerLine(ToPreviewPoints(line.Centerline, unitsPerMeter), line.HeightMeters * unitsPerMeter));
+
+		var boundaries = new List<PreviewBoundary>(layout.Boundaries.Count);
+		foreach (PlacedBoundary boundary in layout.Boundaries)
+			boundaries.Add(new PreviewBoundary(ToPreviewPoints(boundary.Centerline, unitsPerMeter)));
+
+		var routes = new List<PreviewRoute>(layout.Routes.Count);
+		foreach (PlacedRoute route in layout.Routes)
+		{
+			var segments = new List<IReadOnlyList<PreviewPoint>>(route.Segments.Count);
+			foreach (Vec3[] segment in route.Segments)
+				segments.Add(ToPreviewPoints(segment, unitsPerMeter));
+			routes.Add(new PreviewRoute(segments, route.Source.RouteType));
+		}
+
+		var restrictions = new List<PreviewRestriction>(layout.Restrictions.Count);
+		foreach (PlacedRestriction restriction in layout.Restrictions)
+			restrictions.Add(new PreviewRestriction(ToPreviewPoint(restriction.Position, unitsPerMeter)));
+
+		var indoorPassages = new List<PreviewIndoorPassage>(layout.IndoorPassages.Count);
+		foreach (PlacedIndoorPassage passage in layout.IndoorPassages)
+			indoorPassages.Add(new PreviewIndoorPassage(ToPreviewPoints(passage.Centerline, unitsPerMeter), passage.WidthMeters * unitsPerMeter));
+
+		var indoorAreas = new List<PreviewIndoorArea>(layout.IndoorAreas.Count);
+		foreach (PlacedIndoorArea area in layout.IndoorAreas)
+			indoorAreas.Add(new PreviewIndoorArea(ToPreviewPoints(area.Footprint, unitsPerMeter), area.LevelMeters * unitsPerMeter));
 
 		Vec3 spawn = shell.SpawnPlanPosition;
 		Vec3 light = shell.LightOrigin;
@@ -486,7 +536,43 @@ public sealed class ConversionService : IConversionService
 			light.X,
 			light.Y);
 
-		return new ConversionPreview(buildings, roads, vegetation, previewShell, profile.WorldLimit, unitsPerMeter);
+		return new ConversionPreview(
+			buildings,
+			roads,
+			vegetation,
+			previewShell,
+			profile.WorldLimit,
+			unitsPerMeter,
+			waterBodies,
+			landuse,
+			railways,
+			barriers,
+			pointFeatures,
+			powerLines,
+			boundaries,
+			routes,
+			restrictions,
+			indoorPassages,
+			indoorAreas);
+	}
+
+	private static PreviewPoint ToPreviewPoint(Vec3 vertex, double unitsPerMeter) =>
+		new(vertex.X * unitsPerMeter, vertex.Z * unitsPerMeter);
+
+	private static IReadOnlyList<PreviewPoint> ToPreviewPoints(Polygon polygon, double unitsPerMeter)
+	{
+		var points = new List<PreviewPoint>(polygon.Count);
+		foreach (Vec3 vertex in polygon.Vertices)
+			points.Add(ToPreviewPoint(vertex, unitsPerMeter));
+		return points;
+	}
+
+	private static IReadOnlyList<PreviewPoint> ToPreviewPoints(Vec3[] vertices, double unitsPerMeter)
+	{
+		var points = new List<PreviewPoint>(vertices.Length);
+		foreach (Vec3 vertex in vertices)
+			points.Add(ToPreviewPoint(vertex, unitsPerMeter));
+		return points;
 	}
 
 	private static string? TryGetFullPath(string? path, List<ConversionIssue> issues)

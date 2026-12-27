@@ -73,8 +73,9 @@ file bounds):
 - `z = (lat - centerLat) * (R * π/180)`, north positive.
 - `R = 6,371,000 m`; optional `--rotation` rotates X/Z counter-clockwise
   (east toward north) as an XZ rotation.
-- Layout coordinates are metres. Exporters multiply by `MapOptions.UnitsPerMeter`
-  (default 30 units per metre).
+- Layout coordinates are metres. Exporters multiply by `MapOptions.UnitsPerMeter`:
+  52.49 HU/m for Source profiles and 39.3675 HU/m for GoldSrc profiles at the
+  default `--scale 1.0`; `--scale` is an additional multiplier.
 
 `Unproject` inverts the transform and is used to cut scattered-tree forests at
 tile boundaries.
@@ -143,9 +144,10 @@ its middle node and exported as one ribbon of box segments.
 | `landuse=meadow` | `Meadow` | `grass` |
 | `natural=scrub`, `natural=heath` | `Scrub`/`Heath` | `vegetation` |
 
-A polygon needs at least three distinct nodes. Tree height defaults to 10 m
-(`RealisticDimensions.DefaultTreeHeightMeters`), clamped to 1–40 m; trunk radius
-and canopy radius are derived from height. Wooded areas (`Tree` scatter is
+A polygon needs at least three distinct nodes. Tree height defaults to 12 m
+(`RealisticDimensions.DefaultTreeHeightMeters`), clamped to 1–40 m. Trunk radius
+scales at 1.7% of height and is clamped to 0.05–0.45 m; canopy radius scales at
+25% of height and is clamped to 0.7–6.5 m. Wooded areas (`Tree` scatter is
 enabled and type is `Forest`/`Wood`) also receive a deterministic grid of trees
 spaced 7.5 m, jittered by a hash, and capped at 200 per polygon. When a tile
 region is exported, only trees inside that region are kept so forests do not

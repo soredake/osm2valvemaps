@@ -4,10 +4,8 @@ namespace Osm2ValveMaps.Core;
 /// Real-world sizes (in metres) used when OSM data does not carry an explicit measurement
 /// for a feature. Everything in the layout/export pipeline is metres first and scaled to
 /// Hammer units by <see cref="MapOptions.UnitsPerMeter"/> afterwards, so every value here is
-/// a physical size as built in real life, not an engine-unit guess. Default conversion
-/// uses 39.37 hu/m (GoldSrc: 1 foot = 12 hu ≈ 2.5 cm per hammer unit); for Source
-/// world geometry use 52.49 hu/m (1 foot = 16 hu). GoldSrc geometry values from
-/// sections 2‑4 are ×0.75 of the Source values when converted through the 39.37 hu/m scale.
+/// a physical size as built in real life, not an engine-unit guess. Source world geometry
+/// uses 52.49 HU/m (1 foot = 16 hu); GoldSrc profiles apply the reference's ×0.75 factor.
 /// </summary>
 public static class RealisticDimensions
 {

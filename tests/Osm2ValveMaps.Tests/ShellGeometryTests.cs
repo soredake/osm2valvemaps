@@ -30,16 +30,16 @@ public class ShellGeometryTests
 
 		ShellGeometry shell = ShellGeometry.Compute(layout, options, options.TargetProfile, ".map (hl1)");
 
-		// 10 m building at 30 units/m: exported X/Y span 0..300, height 300.
+		// 10 m building at the GoldSrc profile default (39.3675 HU/m).
 		Assert.True(shell.HasBuildings);
 		Assert.Equal(new Vec3(-192, -192, -64), shell.OuterMin);
-		Assert.Equal(new Vec3(492, 492, 492), shell.OuterMax);
+		Assert.Equal(new Vec3(585.675, 585.675, 585.675), shell.OuterMax);
 		Assert.Equal(new Vec3(-128, -128, 0), shell.InnerMin);
-		Assert.Equal(new Vec3(428, 428, 428), shell.InnerMax);
+		Assert.Equal(new Vec3(521.675, 521.675, 521.675), shell.InnerMax);
 		// Spawn sits just outside the building extents and inside the wall.
 		Assert.Equal(-64, shell.SpawnPlanPosition.X);
-		Assert.Equal(150, shell.SpawnPlanPosition.Y);
-		Assert.Equal(364, shell.LightOrigin.Z);
+		Assert.Equal(5 * options.UnitsPerMeter, shell.SpawnPlanPosition.Y, 6);
+		Assert.Equal(10 * options.UnitsPerMeter + 64, shell.LightOrigin.Z, 6);
 		Assert.Equal(6, shell.Boxes.Count);
 	}
 
@@ -106,7 +106,7 @@ public class ShellGeometryTests
 		MapLimitException error = Assert.Throws<MapLimitException>(
 			() => ShellGeometry.Compute(layout, options, TargetProfile.Hl1, ".map (hl1)"));
 
-		Assert.Contains("try --scale 0.65", error.Message);
+		Assert.Contains("try --scale 0.495", error.Message);
 	}
 
 	[Fact]

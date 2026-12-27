@@ -27,6 +27,8 @@ public class CliTests
 			Assert.Equal(0, exitCode);
 			Assert.Equal(string.Empty, stderr);
 			Assert.Contains("Usage: osm2valvemaps <input.osm|input.osm.pbf> [options]", stdout);
+			Assert.Contains("  --scale <factor>     extra scale multiplier applied after the profile HU/m (default 1.0)", stdout);
+			Assert.Contains("Source: 52.49 HU/m; GoldSrc: 39.37 HU/m", stdout);
 			foreach (string expected in new[] { "--profile", "hl1", "cs16", "sven", "xash", "hl2", "--scale", "--rotation", "--wad", "--threads", "--verbose" })
 				Assert.Contains(expected, stdout);
 		}
@@ -324,8 +326,8 @@ public class CliTests
 				.Select(value => double.Parse(value, CultureInfo.InvariantCulture)).ToArray())
 			.ToList();
 		Assert.Equal(24, vertices.Count);
-		Assert.Equal(196.85, vertices.Max(vertex => vertex[1]), 6); // roof height: 10 m * 39.37 * 0.5
-		Assert.Equal(78.74, vertices.Min(vertex => vertex[1]), 6); // min_height: 4 m * 39.37 * 0.5
+		Assert.Equal(10 * MapOptions.BaseUnitsPerMeter * 0.5, vertices.Max(vertex => vertex[1]), 6); // 10 m × Source HU/m × user scale
+		Assert.Equal(4 * MapOptions.BaseUnitsPerMeter * 0.5, vertices.Min(vertex => vertex[1]), 6); // 4 m × Source HU/m × user scale
 		double expectedHalfExtent = 0.00005 * (6371000.0 * Math.PI / 180.0) * 0.5 * MapOptions.BaseUnitsPerMeter;
 		Assert.Equal(expectedHalfExtent, vertices.Max(vertex => vertex[0]), 4);
 		Assert.Equal(-expectedHalfExtent, vertices.Min(vertex => vertex[2]), 4);

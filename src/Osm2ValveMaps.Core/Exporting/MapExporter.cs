@@ -167,7 +167,7 @@ public static class MapExporter
 		sw.Write("}\n");
 
 		Vec3 spawn = shell.SpawnPlanPosition;
-	double spawnHeight = profile.Family == EngineFamily.Source ? SourcePlayerSpawnHeight : GoldSrcPlayerSpawnHeight;
+		double spawnHeight = profile.Family == EngineFamily.Source ? SourcePlayerSpawnHeight : GoldSrcPlayerSpawnHeight;
 	sw.Write("\n{\n");
 		sw.Write($"\"classname\" \"{profile.SpawnClass}\"\n");
 		sw.Write($"\"origin\" \"{new Vec3(spawn.X, spawn.Y, spawnHeight)}\"\n");

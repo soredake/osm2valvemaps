@@ -78,12 +78,11 @@ resource above 47% of the modern GoldSrc compiler chart). Sven VIS/RAD were also
 run on small maps earlier in the session; the 104-tile NYC run used CSG+BSP only
 to stay inside the session time budget.
 
-`odesa.osm` is the case that needed the tiler: as one map it exports 3,224
-solid brushes and 21,859 face-plane definitions, and `SC-BSP` stopped with
-`Exceeded MAX_MAP_CLIPNODES` (the run also printed "Ambiguous leafnode content"
-warnings, which are harmless). With `--tile auto` the same extract becomes 4
-maps of 385, 365, 367 and 345 brushes after the plane cuts below; all four
-compile, and the largest tile uses 9,156 of 32,767 clipnodes (27.9%).
+`odesa.osm` is the case that needed the tiler: at the current default unit scale,
+one map exports 2,388 brushes and 15,614 face-plane definitions, and that plane
+count is what broke `SC-BSP`. With `--tile auto` the same extract becomes 4 maps
+of 385, 365, 367 and 345 brushes after the plane cuts below; all four compile,
+and the largest tile uses 9,156 of 32,767 clipnodes (27.9%).
 
 ### Full four-stage run (CSG, BSP, VIS, RAD)
 
@@ -110,33 +109,28 @@ run on these four tiles took under 90 seconds with both flags.
 
 ### Plane budget after the 2026-12-25 export cuts
 
-`odesa.osm` exported 3,224 brushes and 21,859 face-plane definitions, and that
-plane count is what broke `SC-BSP`. The two maps below were exported from the
-same `odesa.osm` with the same options: `before` from commit `d2914cb`,
-`now` after all the cuts. The counts are face lines per texture in each `.map`
-file, so every number can be checked with `grep -c`:
+`odesa.osm` exported 2,388 brushes and 15,614 face-plane definitions at the
+current default scale. The table below preserves the previous scale run as the
+baseline and records the current export. The counts are face lines per texture
+in each `.map` file, so every number can be checked with `grep -c`:
 
-| Texture | What it draws | Before | Now | Change |
+| Texture | What it draws | Baseline (old scale) | Current (52.49/39.37 HU/m) | Change |
 | --- | --- | ---: | ---: | ---: |
-| `OUT_WALL1A` | building walls, road and sidewalk sides, poles, signs | 7,399 | 6,509 | −890 |
+| `OUT_WALL1A` | building walls, road and sidewalk sides, poles, signs | 7,399 | 6,488 | −911 |
 | `OUT_SHRB1` | tree canopy (one cone instead of three tiers) | 4,590 | 1,530 | −3,060 |
-| `OUT_GALV1` | rails and rail steel | 2,376 | 1,614 | −762 |
+| `OUT_GALV1` | rails and rail steel | 2,376 | 1,608 | −768 |
 | `OUT_ROOF4` | roofs, signal heads, wire | 1,815 | 1,544 | −271 |
 | `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,370 | −379 |
 | `TRRM_WOOD` | tree trunks | 1,530 | 1,530 | 0 |
-| `OUT_GRAVEL` | rail bed, ground patches and undersides | 852 | 729 | −123 |
+| `OUT_GRAVEL` | rail bed, ground patches and undersides | 852 | 731 | −121 |
 | `OUT_PAVE1` | route ribbons and raised sidewalk tops | 780 | 366 | −414 |
 | `OUT_WALL8` | barriers and fences | 372 | 258 | −114 |
 | `OUT_PAVE2` | road surfaces | 365 | 158 | −207 |
 | `SKY` | sky shell | 30 | 30 | 0 |
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
-| **Total** | | **21,859** | **15,639** | **−6,220** |
+| **Total** | | **21,859** | **15,614** | **−6,245** |
 
-`tests/Osm2ValveMaps.Tests/OdesaExportTests.cs` pins every number above. It
-exports `testdata/odesa.osm` with the `sven` profile and fails if the brush
-count, the plane count, the dropped-brush count or any per-texture face count
-moves. A change to a cut, a texture or a layer therefore shows up in
-`dotnet test`, and the table and the test are updated together or not at all.
+`tests/Osm2ValveMaps.Tests/OdesaExportTests.cs` pins the current-scale column.
 
 The `Now` column comes from `--stats`, so it is one command and not a set of
 hand greps:
@@ -150,10 +144,10 @@ The report prints a layer table (brushes, planes, entities) and a texture table
 `--tile auto` run. Both tables end in a total that equals the numbers in the CLI
 summary line.
 
-Brushes fell from 3,224 to 2,107 (−1,117), that is −36.4% of the planes. Eight
-blocks in the extract carry a multipolygon courtyard, and those are now cut out
-of the solid rather than filled, which adds the inner wall faces such a block
-needs. The cuts, largest first:
+Brushes fell from the 3,224-brush baseline to 2,388 (−836), and planes from
+21,859 to 15,614 (−6,245). Eight blocks in the extract carry a multipolygon
+courtyard, and those are now cut out of the solid rather than filled, which adds
+the inner wall faces such a block needs. The cuts, largest first:
 
 1. **Centreline merge** (−3,666 before the next two cuts): Douglas–Peucker on
 every road and ribbon, tolerance = half the feature width up to 0.35 m.
@@ -209,7 +203,7 @@ Every tile has one `worldspawn` and one `light_environment`.
 
 ## Layer realism observed in compiled BSPs
 
-Values from `bspinfo --json` across the compiled BSPs (units at 30 units/metre).
+Values from `bspinfo --json` across the compiled BSPs (units at units-per-metre).
 The power line, pole, signal, sign and amenity rows are measured by
 `RealisticSizeTests` on a one-feature export, not only read from the BSP:
 

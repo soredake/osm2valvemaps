@@ -81,25 +81,25 @@ public class ExporterTests
 			double centerX = indices.Average(index => vertices[index].X);
 			double centerZ = indices.Average(index => vertices[index].Z);
 
-			if (centerX == 150.0 && centerZ == 150.0)
+			if (Math.Abs(normal.Y) > 1e-9)
 			{
 				// Horizontal face: +Y roof at height 300, or -Y underside at min_height 120.
 				if (normal.Y > 0)
 				{
 					Assert.Equal("roof_mat", faceMaterial);
-					Assert.All(indices, index => Assert.Equal(300.0, vertices[index].Y, 6));
+					Assert.All(indices, index => Assert.Equal(10 * options.UnitsPerMeter, vertices[index].Y, 6));
 				}
 				else
 				{
 					Assert.Equal("roof_mat", faceMaterial);
-					Assert.All(indices, index => Assert.Equal(120.0, vertices[index].Y, 6));
+					Assert.All(indices, index => Assert.Equal(4 * options.UnitsPerMeter, vertices[index].Y, 6));
 				}
 			}
 			else
 			{
 				Assert.Equal("wall_mat", faceMaterial);
 				// Walls point away from the building centre at (150, 150).
-				Assert.True(normal.X * (centerX - 150.0) + normal.Z * (centerZ - 150.0) > 0, "Wall normal should face outward.");
+				Assert.True(normal.X * (centerX - 5 * options.UnitsPerMeter) + normal.Z * (centerZ - 5 * options.UnitsPerMeter) > 0, "Wall normal should face outward.");
 			}
 		}
 
@@ -127,7 +127,7 @@ public class ExporterTests
 		ObjExporter.Export(temp.File("scaled.obj"), layout, options);
 
 		string obj = File.ReadAllText(temp.File("scaled.obj"));
-		Assert.Contains("v 600 600 0\n", obj); // roof vertex: 10 m * 30 * 2
+		Assert.Contains("v 0 1049.8 0\n", obj); // 10 m × Source HU/m × user multiplier
 		Assert.Contains("v 0 0 0\n", obj); // bottom vertex at the origin
 	}
 
@@ -165,10 +165,9 @@ public class ExporterTests
 			Assert.True(Math.Abs(point.Y) <= 4096);
 			Assert.True(Math.Abs(point.Z) <= 4096);
 		});
-		// Wall heights are scaled once: building spans 0..300, shell peaks near 392.
-		Assert.Contains(points, point => Math.Abs(point.Z - 300) < 1e-6);
-		Assert.Contains(points, point => Math.Abs(point.Z - 120) < 1e-6);
-		Assert.DoesNotContain(points, point => point.Z > 500);
+		Assert.Contains(points, point => Math.Abs(point.Z - 10 * MapOptions.GoldSrcUnitsPerMeter) < 1e-6);
+		Assert.Contains(points, point => Math.Abs(point.Z - 4 * MapOptions.GoldSrcUnitsPerMeter) < 1e-6);
+		Assert.DoesNotContain(points, point => point.Z > 10 * MapOptions.GoldSrcUnitsPerMeter + 192 + 1e-6);
 		Assert.Equal(36.0, GetSpawnOriginZ(map));
 	}
 
@@ -343,9 +342,9 @@ public class ExporterTests
 			Assert.True(Math.Abs(point.Y) <= 16384);
 			Assert.True(Math.Abs(point.Z) <= 16384);
 		});
-		Assert.Contains(points, point => Math.Abs(point.Z - 300) < 1e-6);
-		Assert.Contains(points, point => Math.Abs(point.Z - 120) < 1e-6);
-		Assert.DoesNotContain(points, point => point.Z > 500);
+		Assert.Contains(points, point => Math.Abs(point.Z - 10 * options.UnitsPerMeter) < 1e-6);
+		Assert.Contains(points, point => Math.Abs(point.Z - 4 * options.UnitsPerMeter) < 1e-6);
+		Assert.DoesNotContain(points, point => point.Z > 10 * options.UnitsPerMeter + 192 + 1e-6);
 		Assert.Equal(1.0, GetSpawnOriginZ(vmf));
 	}
 
