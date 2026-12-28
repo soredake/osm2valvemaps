@@ -14,7 +14,7 @@ Also, `height=*` conventionally describes total building height above ground to 
 
 The OSM reader already parses `height`, `min_height`, and `building:levels` for building ways, with a fallback height based on a project default per-level height. `OsmBuilding` retains height, min-height, levels, and building-part status. Both MAP and OBJ exporters use height/min-height for extrusion, while the current GUI preview is a top-down 2D custom drawing that colors footprints by height bucket. The conversion preview read model already carries building footprints and heights, so these data can support a future 3D preview without changing the OSM model first.
 
-Current gap: roof tags such as `roof:shape`, `roof:height`, `roof:levels`, and `roof:direction` are not presently represented in the building model or used to create roof geometry. Relations/building parts and invalid or incomplete height metadata also require careful precedence rules before extending geometry.
+`roof:shape` and `roof:height` are now represented on the building model and drive a pyramidal roof cap in MAP, VMF and OBJ. `roof:levels`, `roof:direction`, `roof:orientation`, `roof:angle` and `building:min_level` are not represented yet, and the roof cap is one pyramid per convex footprint part, not a ridge or hip roof.
 
 ## Terrain is separate
 

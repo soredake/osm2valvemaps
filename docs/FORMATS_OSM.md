@@ -103,7 +103,8 @@ Buildings are not a layer toggle. Classification comes from tags on ways:
 | `min_height` | Bottom of the extrusion in metres. If `min_height >= height`, it is reset to 0 with a warning. |
 | `building:levels` | Leading number of the tag (accepts `13`, `13.5`, `13C`) × 3.0 m. A `height` tag wins over levels. With neither tag the height is 3.0 m (`OsmReader.DefaultLevelHeight`, `BuildingVerticalExtent`). |
 | `addr:street`, `addr:housenumber`, `name` | Carried on the building for addresses and previews. |
-| `roof:shape`, `roof:height` | Stored on the building. Any non-flat shape (`flat`, `no`, `none` are flat) exports a pyramidal roof cap over each convex footprint part, rising by `roof:height` metres or 25% of the part's short span (clamped 0.8–6 m) when the height is absent. |
+| `roof:shape`, `roof:height` | Stored on the building. Any non-flat shape (`flat`, `no`, `none`, `0` are flat) exports a pyramidal roof cap over each convex footprint part, rising by `roof:height` metres or 25% of the part's short span (clamped 0.8–6 m) when the height is absent. Ridge, hip, gambrel and other shapes are all approximated by the same pyramid; `roof:levels`, `roof:direction`, `roof:orientation` and `roof:angle` are not read. |
+| `building:min_level`, `roof:levels` | Parsed only when the extract also carries an explicit height; not used to reshape geometry. |
 | `building:levels` vs `height` | `height` is primary; `levels` is used only when `height` is absent. |
 
 Processing in `OsmReader.Parse`:
@@ -201,9 +202,12 @@ filtered by individual value).
   other relation types still skip `inner` geometry (a warning is emitted).
 - Relations other than `building`, `multipolygon`, `route`, `restriction`, and
   `boundary` are ignored (`site`, `military`, etc.).
-- Node/way `ele` and road `embankment`/`cutting` offsets are parsed; full
-  terrain elevation, 3D building details and textures are not imported. Roof
-  shapes are approximated with pyramid caps per convex part.
+- Node/way `ele` is parsed and kept per node, and road `embankment`/`cutting`
+  raise or lower the road ribbon by a metre. `ele` is not yet used as a ground
+  surface: there is no DEM sampling or terrain mesh, and every footprint sits
+  on the flat zero plane. Roof shapes are approximated with one pyramid per
+  convex part; ridge and hip forms, `roof:levels`, `roof:direction` and
+  `roof:orientation` are not reconstructed. Textures are not imported.
 - An extract may contain objects outside the `<bounds>` element (API map calls
   return complete ways that cross the box). Only `--bounds` filters the layout;
   the file's own `<bounds>` is the projection centre when `--bounds` is absent.
