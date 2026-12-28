@@ -191,24 +191,42 @@ public static class OsmReader
 		}
 	}
 
+	private sealed record RawPrimitive(XElement Element, string? Action);
+
 	private static OsmMap Parse(XDocument document)
 	{
 		XElement root = document.Root ?? throw new OsmFormatException("The XML document has no root element.");
-		if (root.Name.LocalName != "osm")
+		if (root.Name.LocalName is not ("osm" or "osmChange"))
 			throw new OsmFormatException($"Expected an <osm> root element, found <{root.Name.LocalName}>.");
 
+		bool isOsmChange = root.Name.LocalName == "osmChange";
 		string version = root.Attribute("version")?.Value ?? string.Empty;
 		var warnings = new List<string>();
+		var rootAttributes = ReadXmlAttributes(root);
+
+		var rawNodes = new List<RawPrimitive>();
+		var rawWays = new List<RawPrimitive>();
+		var rawRelations = new List<RawPrimitive>();
+		CollectPrimitives(root, isOsmChange, rawNodes, rawWays, rawRelations);
+
+		// History dumps repeat IDs with increasing versions; keep the latest state of each primitive.
+		var selectedNodes = SelectCurrentVersions(rawNodes, "node", warnings);
+		var selectedWays = SelectCurrentVersions(rawWays, "way", warnings);
+		var selectedRelations = SelectCurrentVersions(rawRelations, "relation", warnings);
+
 		var nodes = new Dictionary<long, OsmNode>();
+		var nodeVegetation = new List<OsmVegetation>();
+		var pointFeatures = new List<OsmPointFeature>();
 		int invalidNodes = 0;
 
-		foreach (XElement element in root.Elements())
+		foreach (RawPrimitive raw in selectedNodes)
 		{
-			if (element.Name.LocalName != "node")
+			XElement element = raw.Element;
+			if (!TryParseLong(element.Attribute("id")?.Value, out long id))
 				continue;
 
-			if (!TryParseLong(element.Attribute("id")?.Value, out long id)
-				|| !TryParseDouble(element.Attribute("lat")?.Value, out double lat)
+			var tags = ReadXmlTags(element);
+			if (!TryParseDouble(element.Attribute("lat")?.Value, out double lat)
 				|| !TryParseDouble(element.Attribute("lon")?.Value, out double lon)
 				|| !double.IsFinite(lat) || !double.IsFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180)
 			{
@@ -216,34 +234,14 @@ public static class OsmReader
 				continue;
 			}
 
-			nodes[id] = new OsmNode(id, lat, lon);
-		}
-
-		var nodeVegetation = new List<OsmVegetation>();
-		var pointFeatures = new List<OsmPointFeature>();
-		foreach (XElement element in root.Elements())
-		{
-			if (element.Name.LocalName != "node")
-				continue;
-
-			if (!TryParseLong(element.Attribute("id")?.Value, out long id))
-				continue;
-
-			var tags = new List<(string Key, string Value)>();
-			foreach (XElement child in element.Elements())
+			double? elevation = AddNodeTags(id, tags, true, nodeVegetation, pointFeatures);
+			nodes[id] = new OsmNode(id, lat, lon)
 			{
-				if (child.Name.LocalName != "tag")
-					continue;
-
-				string key = child.Attribute("k")?.Value ?? string.Empty;
-				string value = child.Attribute("v")?.Value ?? string.Empty;
-				if (key.Length > 0)
-					tags.Add((key, value));
-			}
-
-			double? elevation = AddNodeTags(id, tags, nodes.ContainsKey(id), nodeVegetation, pointFeatures);
-			if (elevation is not null && nodes.TryGetValue(id, out OsmNode? node))
-				nodes[id] = node with { ElevationMeters = elevation };
+				ElevationMeters = elevation,
+				Tags = ToTagDictionary(tags),
+				Metadata = ReadXmlMetadata(element),
+				Attributes = ReadXmlAttributes(element)
+			};
 		}
 
 		if (invalidNodes > 0)
@@ -257,23 +255,229 @@ public static class OsmReader
 			InvalidNodes = invalidNodes,
 			NodeVegetation = nodeVegetation,
 			PointFeatures = pointFeatures,
-			Warnings = warnings
+			Warnings = warnings,
+			RootAttributes = rootAttributes
 		};
 
+		foreach (RawPrimitive raw in selectedWays)
+			ParseWay(raw.Element, parsed);
+
+		foreach (RawPrimitive raw in selectedRelations)
+			ParseRelation(raw.Element, parsed);
+
+		return Resolve(parsed);
+	}
+
+	/// <summary>
+	/// Collects top-level primitives and, for osmChange documents, the primitives wrapped in
+	/// &lt;create&gt;/&lt;modify&gt;/&lt;delete&gt; blocks. Other top-level elements (bounds, note,
+	/// meta, remark, changeset) are ignored here.
+	/// </summary>
+	private static void CollectPrimitives(
+		XElement root,
+		bool isOsmChange,
+		List<RawPrimitive> nodes,
+		List<RawPrimitive> ways,
+		List<RawPrimitive> relations)
+	{
 		foreach (XElement element in root.Elements())
 		{
 			switch (element.Name.LocalName)
 			{
+				case "node":
+					nodes.Add(new RawPrimitive(element, null));
+					break;
 				case "way":
-					ParseWay(element, parsed);
+					ways.Add(new RawPrimitive(element, null));
 					break;
 				case "relation":
-					ParseRelation(element, parsed);
+					relations.Add(new RawPrimitive(element, null));
+					break;
+				case "create":
+				case "modify":
+				case "delete":
+					if (!isOsmChange)
+						break;
+					CollectChangeBlock(element, element.Name.LocalName, nodes, ways, relations);
 					break;
 			}
 		}
+	}
 
-		return Resolve(parsed);
+	private static void CollectChangeBlock(
+		XElement block,
+		string action,
+		List<RawPrimitive> nodes,
+		List<RawPrimitive> ways,
+		List<RawPrimitive> relations)
+	{
+		foreach (XElement child in block.Elements())
+		{
+			switch (child.Name.LocalName)
+			{
+				case "node":
+					nodes.Add(new RawPrimitive(child, action));
+					break;
+				case "way":
+					ways.Add(new RawPrimitive(child, action));
+					break;
+				case "relation":
+					relations.Add(new RawPrimitive(child, action));
+					break;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Collapses repeated IDs to one primitive: the highest version wins (later document order on
+	/// ties), and invisible/deleted versions are dropped. Reports what was collapsed in warnings.
+	/// </summary>
+	private static List<RawPrimitive> SelectCurrentVersions(List<RawPrimitive> raw, string kind, List<string> warnings)
+	{
+		var byId = new Dictionary<long, (RawPrimitive Raw, int Version, bool Visible, int Order)>();
+		int order = 0;
+		int malformed = 0;
+		int duplicateSameVersion = 0;
+		int historyVersioned = 0;
+		int deleted = 0;
+
+		foreach (RawPrimitive rawPrimitive in raw)
+		{
+			order++;
+			XElement element = rawPrimitive.Element;
+			if (!TryParseLong(element.Attribute("id")?.Value, out long id))
+			{
+				malformed++;
+				continue;
+			}
+
+			bool deleteAction = string.Equals(rawPrimitive.Action, "delete", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(element.Attribute("action")?.Value, "delete", StringComparison.OrdinalIgnoreCase);
+			bool visible = !deleteAction
+				&& !string.Equals(element.Attribute("visible")?.Value?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+			int version = int.TryParse(element.Attribute("version")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedVersion)
+				? parsedVersion
+				: 0;
+
+			if (!byId.TryGetValue(id, out var current))
+			{
+				byId[id] = (rawPrimitive, version, visible, order);
+				continue;
+			}
+
+			bool replace = version > current.Version || (version == current.Version && order > current.Order);
+			if (replace)
+			{
+				if (current.Version > 0 && version > 0 && current.Version != version)
+					historyVersioned++;
+				else
+					duplicateSameVersion++;
+				byId[id] = (rawPrimitive, version, visible, order);
+			}
+			else if (version > 0 && current.Version > 0 && version != current.Version)
+			{
+				historyVersioned++;
+			}
+			else
+			{
+				duplicateSameVersion++;
+			}
+		}
+
+		var alive = new List<(int Order, RawPrimitive Raw)>();
+		foreach (var entry in byId.Values)
+		{
+			if (entry.Visible)
+				alive.Add((entry.Order, entry.Raw));
+			else
+				deleted++;
+		}
+		alive.Sort((a, b) => a.Order.CompareTo(b.Order));
+
+		if (malformed > 0)
+			warnings.Add($"Ignored {malformed} <{kind}> element(s) without a numeric id.");
+		if (duplicateSameVersion > 0)
+			warnings.Add($"Ignored {duplicateSameVersion} duplicate <{kind}> element(s) with the same id.");
+		if (historyVersioned > 0)
+			warnings.Add($"Selected the latest version of {historyVersioned} history-style <{kind}> element(s).");
+		if (deleted > 0)
+			warnings.Add($"Skipped {deleted} deleted <{kind}> element(s).");
+
+		return alive.Select(a => a.Raw).ToList();
+	}
+
+	private static IReadOnlyDictionary<string, string> ReadXmlAttributes(XElement element)
+	{
+		if (!element.HasAttributes)
+			return OsmElementEmpty.Attributes;
+		var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach (XAttribute attribute in element.Attributes())
+			attributes[attribute.Name.LocalName] = attribute.Value;
+		return attributes;
+	}
+
+	private static List<(string Key, string Value)> ReadXmlTags(XElement element)
+	{
+		var tags = new List<(string Key, string Value)>();
+		foreach (XElement child in element.Elements())
+		{
+			if (child.Name.LocalName != "tag")
+				continue;
+			string key = child.Attribute("k")?.Value ?? string.Empty;
+			string value = child.Attribute("v")?.Value ?? string.Empty;
+			if (key.Length > 0)
+				tags.Add((key, value));
+		}
+		return tags;
+	}
+
+	internal static IReadOnlyDictionary<string, string> ToTagDictionary(IEnumerable<(string Key, string Value)> tags)
+	{
+		var map = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach ((string key, string value) in tags)
+		{
+			if (key.Length > 0)
+				map[key] = value;
+		}
+		return map.Count == 0 ? OsmElementEmpty.Tags : map;
+	}
+
+	private static OsmElementMetadata ReadXmlMetadata(XElement element)
+	{
+		int? version = int.TryParse(element.Attribute("version")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedVersion)
+			? parsedVersion
+			: null;
+		DateTimeOffset? timestamp = DateTimeOffset.TryParse(
+			element.Attribute("timestamp")?.Value,
+			CultureInfo.InvariantCulture,
+			DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+			out DateTimeOffset parsedTimestamp)
+			? parsedTimestamp
+			: null;
+		long? changeset = TryParseLong(element.Attribute("changeset")?.Value, out long parsedChangeset) ? parsedChangeset : null;
+		long? uid = TryParseLong(element.Attribute("uid")?.Value, out long parsedUid) ? parsedUid : null;
+		string? user = element.Attribute("user")?.Value;
+		bool? visible = element.Attribute("visible")?.Value?.Trim().ToLowerInvariant() switch
+		{
+			"true" => true,
+			"false" => false,
+			_ => null
+		};
+		bool isDeleted = string.Equals(element.Attribute("action")?.Value, "delete", StringComparison.OrdinalIgnoreCase);
+
+		if (version is null && timestamp is null && changeset is null && uid is null && user is null && visible is null && !isDeleted)
+			return OsmElementMetadata.Empty;
+
+		return new OsmElementMetadata
+		{
+			Version = version,
+			Timestamp = timestamp,
+			Changeset = changeset,
+			User = user,
+			Uid = uid,
+			Visible = visible,
+			IsDeleted = isDeleted
+		};
 	}
 
 	private static void ParseRelation(XElement element, ParsedOsm parsed)
@@ -281,90 +485,46 @@ public static class OsmReader
 		if (!TryParseLong(element.Attribute("id")?.Value, out long id))
 			return;
 
-		var tags = new List<(string Key, string Value)>();
-		var members = new List<(long Ref, string Role, bool IsNode)>();
-		string? type = null;
-
+		var tags = ReadXmlTags(element);
+		var members = new List<OsmRelationMember>();
 		foreach (XElement child in element.Elements())
 		{
-			switch (child.Name.LocalName)
+			if (child.Name.LocalName != "member")
+				continue;
+			string memberType = child.Attribute("type")?.Value ?? string.Empty;
+			string role = child.Attribute("role")?.Value ?? string.Empty;
+			if (!TryParseLong(child.Attribute("ref")?.Value, out long refId))
+				continue;
+			OsmElementType? type = memberType switch
 			{
-				case "tag":
-					string key = child.Attribute("k")?.Value ?? string.Empty;
-					string value = child.Attribute("v")?.Value ?? string.Empty;
-					if (key.Length == 0)
-						break;
-					tags.Add((key, value));
-					if (key == "type")
-						type = value;
-					break;
-				case "member":
-					string memberType = child.Attribute("type")?.Value ?? string.Empty;
-					string role = child.Attribute("role")?.Value ?? string.Empty;
-					if (!TryParseLong(child.Attribute("ref")?.Value, out long refId))
-						break;
-					if (memberType == "way")
-						members.Add((refId, role, false));
-					else if (memberType == "node")
-						members.Add((refId, role, true));
-					break;
+				"node" => OsmElementType.Node,
+				"way" => OsmElementType.Way,
+				"relation" => OsmElementType.Relation,
+				_ => null
+			};
+			if (type is null)
+			{
+				parsed.Warnings.Add($"Ignored relation member {refId} with unknown type '{memberType}' on relation {id}.");
+				continue;
 			}
+			members.Add(new OsmRelationMember(type.Value, refId, role));
 		}
 
-		AddRelation(id, type, tags, members, parsed);
+		AddRelation(new OsmRelation(id, ToTagDictionary(tags), members)
+		{
+			Metadata = ReadXmlMetadata(element),
+			Attributes = ReadXmlAttributes(element)
+		}, parsed);
 	}
 
 	/// <summary>
-	/// Interprets a relation from neutral primitives. Both format readers call this, so
-	/// building/route/restriction/boundary semantics are defined once.
+	/// Stores a parsed relation verbatim. Relation semantics are interpreted during
+	/// <see cref="Resolve"/> once every way and relation is known, so members may be nested,
+	/// forward-referenced or out of order.
 	/// </summary>
-	internal static void AddRelation(
-		long id,
-		string? type,
-		IReadOnlyList<(string Key, string Value)> relationTags,
-		IReadOnlyList<(long Ref, string Role, bool IsNode)> members,
-		ParsedOsm parsed)
+	internal static void AddRelation(OsmRelation relation, ParsedOsm parsed)
 	{
-		var tags = new Dictionary<string, string>(StringComparer.Ordinal);
-		foreach ((string key, string value) in relationTags)
-		{
-			if (key.Length > 0)
-				tags[key] = value;
-		}
-
-		if (string.Equals(type, "building", StringComparison.OrdinalIgnoreCase))
-		{
-			long? outlineId = null;
-			var partIds = new List<long>();
-			foreach ((long Ref, string Role, bool IsNode) member in members)
-			{
-				if (member.IsNode)
-					continue;
-				if (member.Role == "outline")
-					outlineId = member.Ref;
-				else if (member.Role == "part")
-					partIds.Add(member.Ref);
-			}
-			parsed.BuildingRelations.Add(new BuildingRelation(outlineId, partIds));
-			return;
-		}
-
-		var memberWays = new List<(long Ref, string Role)>();
-		long? viaNode = null;
-		foreach ((long Ref, string Role, bool IsNode) member in members)
-		{
-			if (member.IsNode)
-			{
-				if (member.Role == "via")
-					viaNode = member.Ref;
-			}
-			else
-			{
-				memberWays.Add((member.Ref, member.Role));
-			}
-		}
-
-		AddLayerRelation(id, type, tags, memberWays, viaNode, parsed);
+		parsed.Relations.Add(relation);
 	}
 
 	private static GeoBounds? TryReadXmlBounds(XElement root)
@@ -466,6 +626,8 @@ public static class OsmReader
 		public List<string> Warnings { get; init; } = new();
 		/// <summary>Current PBF block string table; XML readers leave it empty.</summary>
 		public List<string> StringTable { get; init; } = new();
+		public List<OsmRelation> Relations { get; init; } = new();
+		public IReadOnlyDictionary<string, string> RootAttributes { get; init; } = OsmElementEmpty.Attributes;
 	}
 
 	internal static OsmMap Finish(ParsedOsm parsed) => Resolve(parsed);
@@ -473,9 +635,10 @@ public static class OsmReader
 	private static OsmMap Resolve(ParsedOsm parsed)
 	{
 		string version = parsed.Version;
-		var warnings = parsed.Warnings;
+		List<string> warnings = parsed.Warnings;
 		Dictionary<long, OsmNode> nodes = parsed.Nodes;
 		int invalidNodes = parsed.InvalidNodes;
+		ProcessRelations(parsed);
 
 		bool boundsDerived = false;
 		GeoBounds bounds;
@@ -511,6 +674,15 @@ public static class OsmReader
 		List<OsmPointFeature> pointFeatures = parsed.PointFeatures;
 		_ = invalidNodes;
 
+		int waysWithMissingNodes = 0;
+		foreach (WayInfo way in ways)
+		{
+			if (way.NodeIds.Any(nodeId => !nodes.ContainsKey(nodeId)))
+				waysWithMissingNodes++;
+		}
+		if (waysWithMissingNodes > 0)
+			warnings.Add($"{waysWithMissingNodes} way(s) reference nodes that are missing from the document.");
+
 		// Resolve building relations: when a building outline has at least one valid part,
 		// the parts define the volumes and the outline itself must not be extruded.
 		var relationPartIds = new HashSet<long>();
@@ -545,16 +717,25 @@ public static class OsmReader
 		foreach (MultipolygonBuilding multipolygon in multipolygonBuildings)
 		{
 			var innerRings = new List<long[]>();
-			foreach (long innerId in multipolygon.InnerWayIds)
+			foreach (long[] inner in JoinWayRings(multipolygon.InnerWayIds, waysById))
 			{
-				if (waysById.TryGetValue(innerId, out WayInfo? innerRing))
-					innerRings.Add(innerRing.NodeIds.ToArray());
+				long[] opened = OpenRing(inner);
+				if (opened.Length >= 3 && opened.All(nodes.ContainsKey))
+					innerRings.Add(opened);
 			}
 
+			var outerWays = new List<(long Id, WayInfo Way)>();
 			foreach (long outerId in multipolygon.OuterWayIds)
 			{
 				if (!waysById.TryGetValue(outerId, out WayInfo? outer))
 					continue;
+				outerWays.Add((outerId, outer));
+			}
+
+			// Only assign an inner ring to the outer ring that actually contains it.
+			var unassignedInner = new List<long[]>(innerRings);
+			foreach ((long outerId, WayInfo outer) in outerWays)
+			{
 				outer.IsBuilding = true;
 				outer.Height ??= multipolygon.Height;
 				outer.MinHeight ??= multipolygon.MinHeight;
@@ -571,15 +752,24 @@ public static class OsmReader
 					outer.RoofHeight = roofLevels * (buildingLevels > roofLevels ? 0 : 1);
 				relationPartIds.Add(outerId);
 
-				if (innerRings.Count > 0)
+				var assigned = new List<long[]>();
+				foreach (long[] innerRing in unassignedInner)
+				{
+					if (RingContainsRing(outer.NodeIds, innerRing, nodes))
+						assigned.Add(innerRing);
+				}
+				if (assigned.Count > 0)
 				{
 					if (!innerRingsByOuter.TryGetValue(outerId, out List<long[]>? list))
 						innerRingsByOuter[outerId] = list = new List<long[]>();
-					list.AddRange(innerRings);
+					list.AddRange(assigned);
+					unassignedInner.RemoveAll(assigned.Contains);
 				}
 			}
 			foreach (long innerId in multipolygon.InnerWayIds)
 				multipolygonInnerIds.Add(innerId);
+			if (unassignedInner.Count > 0)
+				layers.RelationWarnings.Add($"Multipolygon building relation has {unassignedInner.Count} inner ring(s) not contained by any outer way; skipped.");
 		}
 		if (multipolygonInnerIds.Count > 0)
 			layers.RelationWarnings.Add($"Cut {multipolygonInnerIds.Count} multipolygon inner ring(s) out of their buildings as courtyards.");
@@ -680,36 +870,53 @@ public static class OsmReader
 			layers.Restrictions,
 			layers.IndoorPassages,
 			layers.IndoorAreas,
-			layers.RelationWarnings);
+			layers.RelationWarnings,
+			ways.Select(ToOsmWay).ToList(),
+			parsed.Relations,
+			parsed.RootAttributes);
+	}
+
+	private static OsmWay ToOsmWay(WayInfo way)
+	{
+		return new OsmWay(way.Id, way.NodeIds, way.Tags)
+		{
+			Metadata = way.Metadata,
+			Attributes = way.Attributes
+		};
 	}
 
 	private static void ParseWay(XElement element, ParsedOsm parsed)
 	{
 		if (!TryParseLong(element.Attribute("id")?.Value, out long id))
-		{
-			parsed.Warnings.Add("Ignored a <way> without a numeric id.");
 			return;
-		}
 
 		var nodeIds = new List<long>();
-		var tags = new List<(string Key, string Value)>();
+		int malformedRefs = 0;
 		foreach (XElement child in element.Elements())
 		{
-			switch (child.Name.LocalName)
-			{
-				case "nd":
-					if (TryParseLong(child.Attribute("ref")?.Value, out long refId))
-						nodeIds.Add(refId);
-					else
-						nodeIds.Add(0); // forces the way to be rejected as incomplete
-					break;
-				case "tag":
-					tags.Add((child.Attribute("k")?.Value ?? string.Empty, child.Attribute("v")?.Value ?? string.Empty));
-					break;
-			}
+			if (child.Name.LocalName != "nd")
+				continue;
+			if (TryParseLong(child.Attribute("ref")?.Value, out long refId))
+				nodeIds.Add(refId);
+			else
+				malformedRefs++;
 		}
+		if (malformedRefs > 0)
+			parsed.Warnings.Add($"Way {id} has {malformedRefs} malformed node reference(s).");
 
-		AddWay(id, tags, nodeIds.ToArray(), parsed.Ways, parsed.WaysById, parsed.Warnings, parsed.Roads, parsed.WayVegetation, parsed.Layers);
+		List<(string Key, string Value)> tags = ReadXmlTags(element);
+		AddWay(
+			id,
+			tags,
+			nodeIds.ToArray(),
+			parsed.Ways,
+			parsed.WaysById,
+			parsed.Warnings,
+			parsed.Roads,
+			parsed.WayVegetation,
+			parsed.Layers,
+			ReadXmlMetadata(element),
+			ReadXmlAttributes(element));
 	}
 
 	/// <summary>
@@ -725,7 +932,9 @@ public static class OsmReader
 		List<string> warnings,
 		List<OsmRoad> roads,
 		List<OsmVegetation> vegetation,
-		LayerCollections layers)
+		LayerCollections layers,
+		OsmElementMetadata? metadata = null,
+		IReadOnlyDictionary<string, string>? attributes = null)
 	{
 		_ = warnings;
 		bool isBuilding = false;
@@ -1082,7 +1291,10 @@ public static class OsmReader
 			MinLevel = buildingMinLevel,
 			IsEmbankment = isEmbankment,
 			FeatureHeight = featureHeight,
-			ElevationMeters = elevationMeters
+			ElevationMeters = elevationMeters,
+			Tags = ToTagDictionary(tags),
+			Metadata = metadata ?? OsmElementMetadata.Empty,
+			Attributes = attributes ?? OsmElementEmpty.Attributes
 		};
 		ways.Add(way);
 		waysById[id] = way;
@@ -1524,31 +1736,93 @@ public static class OsmReader
 	}
 
 	/// <summary>
-	/// Parses non-building relations: multipolygon buildings, public-transport routes,
-	/// turn restrictions and boundary relations. Other relation types (associatedStreet,
-	/// stop areas, route masters) are built from their member ways/nodes directly.
+	/// Interprets every parsed relation once all ways and nodes are known. Relations may
+	/// reference other relations, so nested members are resolved recursively with cycle
+	/// protection. Unknown or non-geometric relation types are still retained verbatim on
+	/// <see cref="OsmMap.Relations"/>.
 	/// </summary>
-	private static void AddLayerRelation(
-		long id,
-		string? type,
-		Dictionary<string, string> tags,
-		List<(long Ref, string Role)> memberWays,
-		long? viaNode,
+	private static void ProcessRelations(ParsedOsm parsed)
+	{
+		if (parsed.Relations.Count == 0)
+			return;
+
+		var byId = new Dictionary<long, OsmRelation>();
+		int duplicateIds = 0;
+		foreach (OsmRelation relation in parsed.Relations)
+		{
+			if (!byId.ContainsKey(relation.Id))
+				byId[relation.Id] = relation;
+			else
+				duplicateIds++;
+		}
+		if (duplicateIds > 0)
+			parsed.Warnings.Add($"Kept the first of {duplicateIds} duplicate relation id(s).");
+
+		var processed = new HashSet<long>();
+		foreach (OsmRelation relation in byId.Values)
+			ProcessRelation(relation, byId, processed, new HashSet<long>(), parsed);
+	}
+
+	private static void ProcessRelation(
+		OsmRelation relation,
+		IReadOnlyDictionary<long, OsmRelation> relationsById,
+		HashSet<long> processed,
+		HashSet<long> visiting,
 		ParsedOsm parsed)
 	{
-		List<MultipolygonBuilding> multipolygonBuildings = parsed.MultipolygonBuildings;
+		if (processed.Contains(relation.Id))
+			return;
+		if (!visiting.Add(relation.Id))
+		{
+			parsed.Layers.RelationWarnings.Add($"Relation {relation.Id} contains a cyclic member reference; skipped.");
+			return;
+		}
+
+		// Make nested relations ready first (their own geometry, if any, is created once).
+		foreach (OsmRelationMember member in relation.Members)
+		{
+			if (member.Type == OsmElementType.Relation
+				&& relationsById.TryGetValue(member.Ref, out OsmRelation? child))
+			{
+				ProcessRelation(child, relationsById, processed, visiting, parsed);
+			}
+		}
+
+		Dictionary<string, string> tags = new(relation.Tags, StringComparer.Ordinal);
+		string type = relation.Type ?? string.Empty;
 		LayerCollections layers = parsed.Layers;
 		string GetTag(string key) => tags.TryGetValue(key, out string? value) ? value : string.Empty;
 
 		switch (type)
 		{
+			case "building":
+			{
+				long? outlineId = null;
+				var partIds = new List<long>();
+				foreach (OsmRelationMember member in relation.Members)
+				{
+					if (member.Type != OsmElementType.Way)
+						continue;
+					if (member.Role == "outline")
+						outlineId = member.Ref;
+					else if (member.Role == "part")
+						partIds.Add(member.Ref);
+				}
+				parsed.BuildingRelations.Add(new BuildingRelation(outlineId, partIds));
+				break;
+			}
 			case "multipolygon":
 			{
-				var outer = memberWays.Where(m => m.Role == "outer").Select(m => m.Ref).ToList();
-				var inner = memberWays.Where(m => m.Role == "inner").Select(m => m.Ref).ToList();
+				var outer = new List<long>();
+				var inner = new List<long>();
+				CollectMultipolygonMemberWays(relation, "outer", relationsById, outer, new HashSet<long> { relation.Id });
+				CollectMultipolygonMemberWays(relation, "inner", relationsById, inner, new HashSet<long> { relation.Id });
+				if (outer.Count == 0 && inner.Count == 0)
+					break;
+
 				if (tags.ContainsKey("building") && !IsNo(GetTag("building")))
 				{
-					multipolygonBuildings.Add(new MultipolygonBuilding(
+					parsed.MultipolygonBuildings.Add(new MultipolygonBuilding(
 						outer,
 						inner,
 						MeasurementParser.ParseLength(GetTag(DefaultHeightTag)),
@@ -1565,29 +1839,31 @@ public static class OsmReader
 						GetTag("roof:orientation") is { Length: > 0 } roofOrientation ? roofOrientation.Trim().ToLowerInvariant() : null,
 						MeasurementParser.ParseLevels(GetTag("roof:levels")),
 						MeasurementParser.ParseLevels(GetTag("building:min_level"))));
+					break;
 				}
-				else
+
+				string waterType = GetTag(WaterTag);
+				if (waterType.Length == 0 && string.Equals(GetTag(NaturalTag), "water", StringComparison.OrdinalIgnoreCase))
+					waterType = "water";
+				string waterway = GetTag(WaterwayTag);
+				if (waterType.Length == 0 && waterway.EndsWith("_bank", StringComparison.OrdinalIgnoreCase))
+					waterType = waterway;
+				if (waterType.Length > 0 && outer.Count > 0)
 				{
-					string waterType = GetTag(WaterTag);
-					if (waterType.Length == 0 && string.Equals(GetTag(NaturalTag), "water", StringComparison.OrdinalIgnoreCase))
-						waterType = "water";
-					string waterway = GetTag(WaterwayTag);
-					if (waterType.Length == 0 && waterway.EndsWith("_bank", StringComparison.OrdinalIgnoreCase))
-						waterType = waterway;
-					if (waterType.Length > 0 && outer.Count > 0)
-					{
-						parsed.MultipolygonWaters.Add(new MultipolygonWater(
-							id,
-							outer,
-							inner,
-							waterType,
-							GetTag(NameTag) is { Length: > 0 } waterName ? waterName : null));
-					}
-					else if (inner.Count > 0)
-					{
-						layers.RelationWarnings.Add($"Multipolygon relation {id} has inner rings; holes are not cut out yet (outer member ways are still imported).");
-					}
+					parsed.MultipolygonWaters.Add(new MultipolygonWater(
+						relation.Id,
+						outer,
+						inner,
+						waterType,
+						GetTag(NameTag) is { Length: > 0 } waterName ? waterName : null));
+					break;
 				}
+
+				if (AddMultipolygonArea(relation, outer, inner, tags, parsed))
+					break;
+
+				if (inner.Count > 0)
+					layers.RelationWarnings.Add($"Multipolygon relation {relation.Id} has inner rings; holes are not cut out yet (outer member ways are still imported).");
 				break;
 			}
 			case "route":
@@ -1595,28 +1871,33 @@ public static class OsmReader
 				string routeType = GetTag("route");
 				if (routeType.Length == 0)
 					routeType = "route";
-				if (string.Equals(routeType, "route_master", StringComparison.OrdinalIgnoreCase))
-					break;
-				var wayIds = memberWays
-					.Where(m => m.Role.Length == 0 || m.Role is "forward" or "backward")
-					.Select(m => m.Ref)
-					.ToArray();
-				if (wayIds.Length > 0)
+				var wayIds = new List<long>();
+				CollectRouteMemberWays(relation, relationsById, wayIds, new HashSet<long> { relation.Id });
+				if (wayIds.Count > 0)
 				{
 					layers.Routes.Add(new OsmRoute(
-						id,
+						relation.Id,
 						GetTag("ref") is { Length: > 0 } routeRef ? routeRef : null,
 						GetTag(NameTag) is { Length: > 0 } routeName ? routeName : null,
 						routeType,
-						wayIds));
+						wayIds.ToArray()));
 				}
 				break;
 			}
 			case "restriction":
 			{
 				string restriction = GetTag("restriction");
+				long? viaNode = null;
+				foreach (OsmRelationMember member in relation.Members)
+				{
+					if (member.Type == OsmElementType.Node && member.Role == "via")
+					{
+						viaNode = member.Ref;
+						break;
+					}
+				}
 				if (viaNode is long via && restriction.Length > 0)
-					layers.Restrictions.Add(new OsmRestriction(id, via, restriction));
+					layers.Restrictions.Add(new OsmRestriction(relation.Id, via, restriction));
 				break;
 			}
 			case "boundary":
@@ -1628,12 +1909,233 @@ public static class OsmReader
 					? parsedLevel
 					: null;
 				string? boundaryName = GetTag(NameTag) is { Length: > 0 } relBoundaryName ? relBoundaryName : null;
-				var wayIds = memberWays.Select(m => m.Ref).ToArray();
-				if (wayIds.Length > 0)
-					layers.PendingBoundaryRelations.Add((id, wayIds, boundaryType, boundaryName, adminLevel));
+				var wayIds = new List<long>();
+				CollectRelationMemberWays(relation, relationsById, wayIds, new HashSet<long> { relation.Id });
+				if (wayIds.Count > 0)
+					layers.PendingBoundaryRelations.Add((relation.Id, wayIds.ToArray(), boundaryType, boundaryName, adminLevel));
 				break;
 			}
 		}
+
+		visiting.Remove(relation.Id);
+		processed.Add(relation.Id);
+	}
+
+	private static void CollectMultipolygonMemberWays(
+		OsmRelation relation,
+		string role,
+		IReadOnlyDictionary<long, OsmRelation> relationsById,
+		List<long> target,
+		HashSet<long> visitedRelations)
+	{
+		foreach (OsmRelationMember member in relation.Members)
+		{
+			bool roleMatches = member.Role == role || (role == "outer" && member.Role.Length == 0);
+			if (member.Type == OsmElementType.Way)
+			{
+				if (roleMatches)
+					target.Add(member.Ref);
+			}
+			else if (member.Type == OsmElementType.Relation)
+			{
+				// A nested relation may inherit the parent's role when its member role is empty.
+				if ((roleMatches || member.Role.Length == 0)
+					&& relationsById.TryGetValue(member.Ref, out OsmRelation? child)
+					&& visitedRelations.Add(child.Id))
+				{
+					CollectMultipolygonMemberWays(child, role, relationsById, target, visitedRelations);
+				}
+			}
+		}
+	}
+
+	private static void CollectRelationMemberWays(
+		OsmRelation relation,
+		IReadOnlyDictionary<long, OsmRelation> relationsById,
+		List<long> target,
+		HashSet<long> visitedRelations)
+	{
+		foreach (OsmRelationMember member in relation.Members)
+		{
+			if (member.Type == OsmElementType.Way)
+			{
+				target.Add(member.Ref);
+			}
+			else if (member.Type == OsmElementType.Relation
+				&& relationsById.TryGetValue(member.Ref, out OsmRelation? child)
+				&& visitedRelations.Add(child.Id))
+			{
+				CollectRelationMemberWays(child, relationsById, target, visitedRelations);
+			}
+		}
+	}
+
+	private static void CollectRouteMemberWays(
+		OsmRelation relation,
+		IReadOnlyDictionary<long, OsmRelation> relationsById,
+		List<long> target,
+		HashSet<long> visitedRelations)
+	{
+		foreach (OsmRelationMember member in relation.Members)
+		{
+			if (member.Type == OsmElementType.Way)
+			{
+				if (member.Role.Length == 0 || member.Role is "forward" or "backward")
+					target.Add(member.Ref);
+			}
+			else if (member.Type == OsmElementType.Relation
+				&& relationsById.TryGetValue(member.Ref, out OsmRelation? child)
+				&& visitedRelations.Add(child.Id))
+			{
+				CollectRouteMemberWays(child, relationsById, target, visitedRelations);
+			}
+		}
+	}
+
+	/// <summary>
+	/// Imports a non-building, non-water multipolygon as vegetation or landuse areas,
+	/// including inner rings as holes. Returns false when the tags match no area layer.
+	/// </summary>
+	private static bool AddMultipolygonArea(
+		OsmRelation relation,
+		List<long> outerWayIds,
+		List<long> innerWayIds,
+		Dictionary<string, string> tags,
+		ParsedOsm parsed)
+	{
+		string GetTag(string key) => tags.TryGetValue(key, out string? value) ? value : string.Empty;
+
+		var outerRings = new List<long[]>();
+		foreach (long[] ring in JoinWayRings(outerWayIds, parsed.WaysById))
+		{
+			long[] opened = OpenRing(ring);
+			if (opened.Length >= 3 && opened.All(parsed.Nodes.ContainsKey))
+				outerRings.Add(opened);
+		}
+		if (outerRings.Count == 0)
+			return false;
+
+		var innerRings = new List<long[]>();
+		foreach (long[] ring in JoinWayRings(innerWayIds, parsed.WaysById))
+		{
+			long[] opened = OpenRing(ring);
+			if (opened.Length >= 3 && opened.All(parsed.Nodes.ContainsKey))
+				innerRings.Add(opened);
+		}
+
+		string name = GetTag(NameTag);
+		string? species = GetTag(SpeciesTag) is { Length: > 0 } s ? s : null;
+
+		// Vegetation (wood/forest/grass/scree/...).
+		VegetationType? vegType = null;
+		string sourceTag = string.Empty;
+		string natural = GetTag(NaturalTag);
+		if (natural.Length > 0)
+		{
+			vegType = ParseNaturalVegetation(natural);
+			if (vegType.HasValue)
+				sourceTag = $"{NaturalTag}={natural}";
+		}
+		if (!vegType.HasValue && tags.ContainsKey(LanduseTag))
+		{
+			string landuse = GetTag(LanduseTag);
+			vegType = ParseLanduseVegetation(landuse);
+			if (vegType.HasValue)
+				sourceTag = $"{LanduseTag}={landuse}";
+			else if (landuse.Length > 0)
+			{
+				AddLanduseRelationRings(relation.Id, outerRings, innerRings, landuse, name, parsed.Nodes, parsed.Layers.LandusePolygons);
+				return true;
+			}
+		}
+		if (vegType.HasValue)
+		{
+			double? vegHeight = MeasurementParser.ParseLength(GetTag(DefaultHeightTag));
+			for (int i = 0; i < outerRings.Count; i++)
+			{
+				long areaId = i == 0 ? relation.Id : unchecked(relation.Id * 1000L + i);
+				var veg = new OsmVegetation(areaId, outerRings[i], vegType.Value, species, vegHeight, sourceTag)
+				{
+					InnerNodeIds = ContainedInnerRings(outerRings[i], innerRings, parsed.Nodes)
+				};
+				parsed.WayVegetation.Add(veg);
+			}
+			return true;
+		}
+
+		// Other natural or leisure areas.
+		if (natural.Length > 0 && !string.Equals(natural, "water", StringComparison.OrdinalIgnoreCase))
+		{
+			AddLanduseRelationRings(relation.Id, outerRings, innerRings, natural, name, parsed.Nodes, parsed.Layers.LandusePolygons);
+			return true;
+		}
+		string leisure = GetTag("leisure");
+		if (leisure.Length > 0)
+		{
+			AddLanduseRelationRings(relation.Id, outerRings, innerRings, leisure, name, parsed.Nodes, parsed.Layers.LandusePolygons);
+			return true;
+		}
+
+		return false;
+	}
+
+	private static bool RingContainsRing(long[] outerRing, long[] innerRing, IReadOnlyDictionary<long, OsmNode> nodes)
+	{
+		if (innerRing.Length == 0 || !nodes.TryGetValue(innerRing[0], out OsmNode? point))
+			return false;
+		return PointInRing(outerRing, point.Lat, point.Lon, nodes);
+	}
+
+	private static bool PointInRing(long[] ring, double lat, double lon, IReadOnlyDictionary<long, OsmNode> nodes)
+	{
+		bool inside = false;
+		int count = ring.Length;
+		for (int i = 0, j = count - 1; i < count; j = i++)
+		{
+			if (!nodes.TryGetValue(ring[i], out OsmNode? a) || !nodes.TryGetValue(ring[j], out OsmNode? b))
+				return false;
+			if ((a.Lon > lon) != (b.Lon > lon))
+			{
+				double crossLat = (b.Lat - a.Lat) * (lon - a.Lon) / (b.Lon - a.Lon) + a.Lat;
+				if (lat < crossLat)
+					inside = !inside;
+			}
+		}
+		return inside;
+	}
+
+	private static void AddLanduseRelationRings(
+		long relationId,
+		List<long[]> outerRings,
+		List<long[]> innerRings,
+		string landuse,
+		string name,
+		IReadOnlyDictionary<long, OsmNode> nodes,
+		List<OsmLandusePolygon> polygons)
+	{
+		for (int i = 0; i < outerRings.Count; i++)
+		{
+			long areaId = i == 0 ? relationId : unchecked(relationId * 1000L + i);
+			polygons.Add(new OsmLandusePolygon(areaId, outerRings[i], landuse, name)
+			{
+				InnerNodeIds = ContainedInnerRings(outerRings[i], innerRings, nodes)
+			});
+		}
+	}
+
+	/// <summary>Returns only the inner rings geometrically contained by the given outer ring.</summary>
+	private static List<long[]> ContainedInnerRings(
+		long[] outerRing,
+		List<long[]> innerRings,
+		IReadOnlyDictionary<long, OsmNode> nodes)
+	{
+		var contained = new List<long[]>();
+		foreach (long[] innerRing in innerRings)
+		{
+			if (RingContainsRing(outerRing, innerRing, nodes))
+				contained.Add(innerRing);
+		}
+		return contained;
 	}
 
 	private static bool TryParseBounds(XElement bounds, out GeoBounds result)
@@ -1704,6 +2206,9 @@ public static class OsmReader
 		public bool? IsEmbankment { get; set; }
 		public double? FeatureHeight { get; set; }
 		public double? ElevationMeters { get; set; }
+		public IReadOnlyDictionary<string, string> Tags { get; init; } = OsmElementEmpty.Tags;
+		public OsmElementMetadata Metadata { get; init; } = OsmElementMetadata.Empty;
+		public IReadOnlyDictionary<string, string> Attributes { get; init; } = OsmElementEmpty.Attributes;
 	}
 
 	/// <summary>Collections populated while parsing layered way/relation features.</summary>

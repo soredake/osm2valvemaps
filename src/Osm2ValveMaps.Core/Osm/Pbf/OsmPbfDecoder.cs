@@ -75,11 +75,17 @@ internal static class OsmPbfDecoder
 				parsed.Warnings,
 				parsed.Roads,
 				parsed.WayVegetation,
-				parsed.Layers);
+				parsed.Layers,
+				way.Metadata,
+				way.Attributes);
 		}
 
 		foreach (PendingRelation relation in pendingRelations)
-			OsmReader.AddRelation(relation.Id, relation.Type, relation.Tags, relation.Members, parsed);
+			OsmReader.AddRelation(new OsmRelation(relation.Id, OsmReader.ToTagDictionary(relation.Tags), relation.Members)
+			{
+				Metadata = relation.Metadata,
+				Attributes = relation.Attributes
+			}, parsed);
 
 		return OsmReader.Finish(parsed);
 	}
@@ -280,6 +286,7 @@ internal static class OsmPbfDecoder
 		long rawLon = 0;
 		var keys = new List<uint>();
 		var vals = new List<uint>();
+		OsmElementMetadata metadata = OsmElementMetadata.Empty;
 
 		var reader = new ProtoReader(payload);
 		while (reader.TryReadTag(out int field, out WireType wireType))
@@ -295,6 +302,9 @@ internal static class OsmPbfDecoder
 				case 3 when wireType == WireType.LengthDelimited:
 					ReadPackedUInt32(reader.ReadBytes(), vals);
 					break;
+				case 4 when wireType == WireType.LengthDelimited:
+					metadata = ReadInfo(reader.ReadBytes(), parsed);
+					break;
 				case 8 when wireType == WireType.Varint:
 					rawLat = reader.ReadSInt64();
 					break;
@@ -307,7 +317,7 @@ internal static class OsmPbfDecoder
 			}
 		}
 
-		AddNode(parsed, id, rawLat, rawLon, settings, ResolveTags(parsed, keys, vals));
+		AddNode(parsed, id, rawLat, rawLon, settings, ResolveTags(parsed, keys, vals), metadata);
 	}
 
 	private static void DecodeDenseNodes(ReadOnlySpan<byte> payload, OsmReader.ParsedOsm parsed, BlockSettings settings)
@@ -316,6 +326,7 @@ internal static class OsmPbfDecoder
 		var lats = new List<long>();
 		var lons = new List<long>();
 		var keysVals = new List<int>();
+		DenseInfoColumns denseInfo = DenseInfoColumns.Empty;
 
 		var reader = new ProtoReader(payload);
 		while (reader.TryReadTag(out int field, out WireType wireType))
@@ -324,6 +335,9 @@ internal static class OsmPbfDecoder
 			{
 				case 1 when wireType == WireType.LengthDelimited:
 					ReadPackedSInt64(reader.ReadBytes(), ids);
+					break;
+				case 5 when wireType == WireType.LengthDelimited:
+					denseInfo = ReadDenseInfo(reader.ReadBytes());
 					break;
 				case 8 when wireType == WireType.LengthDelimited:
 					ReadPackedSInt64(reader.ReadBytes(), lats);
@@ -367,7 +381,7 @@ internal static class OsmPbfDecoder
 				}
 			}
 
-			AddNode(parsed, idAcc, latAcc, lonAcc, settings, ResolveTags(parsed, keys, vals));
+			AddNode(parsed, idAcc, latAcc, lonAcc, settings, ResolveTags(parsed, keys, vals), denseInfo.Build(parsed, i));
 		}
 	}
 
@@ -377,6 +391,7 @@ internal static class OsmPbfDecoder
 		var refs = new List<long>();
 		var keys = new List<uint>();
 		var vals = new List<uint>();
+		OsmElementMetadata metadata = OsmElementMetadata.Empty;
 
 		var reader = new ProtoReader(payload);
 		while (reader.TryReadTag(out int field, out WireType wireType))
@@ -391,6 +406,9 @@ internal static class OsmPbfDecoder
 					break;
 				case 3 when wireType == WireType.LengthDelimited:
 					ReadPackedUInt32(reader.ReadBytes(), vals);
+					break;
+				case 4 when wireType == WireType.LengthDelimited:
+					metadata = ReadInfo(reader.ReadBytes(), parsed);
 					break;
 				case 8 when wireType == WireType.LengthDelimited:
 					ReadPackedSInt64(reader.ReadBytes(), refs);
@@ -410,7 +428,7 @@ internal static class OsmPbfDecoder
 			nodeIds[i] = acc;
 		}
 
-		return new PendingWay(id, nodeIds, ResolveTags(parsed, keys, vals));
+		return new PendingWay(id, nodeIds, ResolveTags(parsed, keys, vals), metadata, OsmElementEmpty.Attributes);
 	}
 
 	private static PendingRelation DecodeRelation(ReadOnlySpan<byte> payload, OsmReader.ParsedOsm parsed)
@@ -421,6 +439,7 @@ internal static class OsmPbfDecoder
 		var roles = new List<int>();
 		var memIds = new List<long>();
 		var types = new List<int>();
+		OsmElementMetadata metadata = OsmElementMetadata.Empty;
 
 		var reader = new ProtoReader(payload);
 		while (reader.TryReadTag(out int field, out WireType wireType))
@@ -435,6 +454,9 @@ internal static class OsmPbfDecoder
 					break;
 				case 3 when wireType == WireType.LengthDelimited:
 					ReadPackedUInt32(reader.ReadBytes(), vals);
+					break;
+				case 4 when wireType == WireType.LengthDelimited:
+					metadata = ReadInfo(reader.ReadBytes(), parsed);
 					break;
 				case 8 when wireType == WireType.LengthDelimited:
 					ReadPackedInt32(reader.ReadBytes(), roles);
@@ -451,7 +473,7 @@ internal static class OsmPbfDecoder
 			}
 		}
 
-		var members = new List<(long Ref, string Role, bool IsNode)>(memIds.Count);
+		var members = new List<OsmRelationMember>(memIds.Count);
 		long memberAcc = 0;
 		for (int i = 0; i < memIds.Count; i++)
 		{
@@ -461,22 +483,20 @@ internal static class OsmPbfDecoder
 			string role = roleIndex > 0 && roleIndex < parsed.StringTable.Count
 				? parsed.StringTable[roleIndex]
 				: string.Empty;
-			// MemberType: NODE = 0, WAY = 1, RELATION = 2. Only node/way members map to this model.
-			members.Add((memberAcc, role, memberType == 0));
-		}
-
-		List<(string Key, string Value)> tags = ResolveTags(parsed, keys, vals);
-		string? type = null;
-		foreach ((string key, string value) in tags)
-		{
-			if (key == "type")
+			// MemberType: NODE = 0, WAY = 1, RELATION = 2.
+			OsmElementType type = memberType switch
 			{
-				type = value;
-				break;
-			}
+				0 => OsmElementType.Node,
+				1 => OsmElementType.Way,
+				2 => OsmElementType.Relation,
+				_ => OsmElementType.Node
+			};
+			if (memberType is < 0 or > 2)
+				continue;
+			members.Add(new OsmRelationMember(type, memberAcc, role));
 		}
 
-		return new PendingRelation(id, type, tags, members);
+		return new PendingRelation(id, ResolveTags(parsed, keys, vals), members, metadata, OsmElementEmpty.Attributes);
 	}
 
 	private static List<(string Key, string Value)> ResolveTags(OsmReader.ParsedOsm parsed, List<uint> keys, List<uint> vals)
@@ -500,7 +520,8 @@ internal static class OsmPbfDecoder
 		long rawLat,
 		long rawLon,
 		BlockSettings settings,
-		List<(string Key, string Value)> tags)
+		List<(string Key, string Value)> tags,
+		OsmElementMetadata? metadata = null)
 	{
 		(double lat, double lon) = FromPbfOffset(rawLat, rawLon, settings);
 		if (!double.IsFinite(lat) || !double.IsFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180)
@@ -510,7 +531,159 @@ internal static class OsmPbfDecoder
 		}
 
 		double? elevation = OsmReader.AddNodeTags(id, tags, true, parsed.NodeVegetation, parsed.PointFeatures);
-		parsed.Nodes[id] = new OsmNode(id, lat, lon) { ElevationMeters = elevation };
+		parsed.Nodes[id] = new OsmNode(id, lat, lon)
+		{
+			ElevationMeters = elevation,
+			Tags = OsmReader.ToTagDictionary(tags),
+			Metadata = metadata ?? OsmElementMetadata.Empty
+		};
+	}
+
+	/// <summary>Reads the shared Info message used by Node, Way and Relation (field 4).</summary>
+	private static OsmElementMetadata ReadInfo(ReadOnlySpan<byte> payload, OsmReader.ParsedOsm parsed)
+	{
+		int? version = null;
+		DateTimeOffset? timestamp = null;
+		long? changeset = null;
+		long? uid = null;
+		string? user = null;
+		bool? visible = null;
+
+		var reader = new ProtoReader(payload);
+		while (reader.TryReadTag(out int field, out WireType wireType))
+		{
+			switch (field)
+			{
+				case 1 when wireType == WireType.Varint:
+					version = (int)reader.ReadVarint64();
+					break;
+				case 2 when wireType == WireType.Varint:
+					timestamp = FromUnixSeconds(reader.ReadVarint64());
+					break;
+				case 3 when wireType == WireType.Varint:
+					changeset = reader.ReadVarint64();
+					break;
+				case 4 when wireType == WireType.Varint:
+					uid = (int)reader.ReadVarint64();
+					break;
+				case 5 when wireType == WireType.Varint:
+					uint userSid = reader.ReadVarintU32();
+					user = userSid < (uint)parsed.StringTable.Count
+						? parsed.StringTable[(int)userSid]
+						: null;
+					break;
+				case 6 when wireType == WireType.Varint:
+					visible = reader.ReadVarint64() != 0;
+					break;
+				default:
+					reader.Skip(wireType);
+					break;
+			}
+		}
+
+		return BuildMetadata(version, timestamp, changeset, uid, user, visible);
+	}
+
+	private static OsmElementMetadata BuildMetadata(
+		int? version,
+		DateTimeOffset? timestamp,
+		long? changeset,
+		long? uid,
+		string? user,
+		bool? visible)
+	{
+		if (version is null && timestamp is null && changeset is null && uid is null && user is null && visible is null)
+			return OsmElementMetadata.Empty;
+		return new OsmElementMetadata
+		{
+			Version = version,
+			Timestamp = timestamp,
+			Changeset = changeset,
+			User = user,
+			Uid = uid,
+			Visible = visible,
+			IsDeleted = visible == false
+		};
+	}
+
+	private static DateTimeOffset? FromUnixSeconds(long seconds)
+	{
+		try
+		{
+			return DateTimeOffset.FromUnixTimeSeconds(seconds);
+		}
+		catch (ArgumentOutOfRangeException)
+		{
+			return null;
+		}
+	}
+
+	/// <summary>Reads DenseInfo (field 5 of DenseNodes): delta-coded parallel columns.</summary>
+	private static DenseInfoColumns ReadDenseInfo(ReadOnlySpan<byte> payload)
+	{
+		var versions = new List<int>();
+		var timestamps = new List<long>();
+		var changesets = new List<long>();
+		var uids = new List<int>();
+		var users = new List<int>();
+		var visible = new List<int>();
+
+		var reader = new ProtoReader(payload);
+		while (reader.TryReadTag(out int field, out WireType wireType))
+		{
+			switch (field)
+			{
+				case 1 when wireType == WireType.LengthDelimited:
+					ReadPackedInt32(reader.ReadBytes(), versions);
+					break;
+				case 2 when wireType == WireType.LengthDelimited:
+					ReadPackedSInt64(reader.ReadBytes(), timestamps);
+					break;
+				case 3 when wireType == WireType.LengthDelimited:
+					ReadPackedSInt64(reader.ReadBytes(), changesets);
+					break;
+				case 4 when wireType == WireType.LengthDelimited:
+					ReadPackedInt32(reader.ReadBytes(), uids);
+					break;
+				case 5 when wireType == WireType.LengthDelimited:
+					ReadPackedInt32(reader.ReadBytes(), users);
+					break;
+				case 6 when wireType == WireType.LengthDelimited:
+					ReadPackedInt32(reader.ReadBytes(), visible);
+					break;
+				default:
+					reader.Skip(wireType);
+					break;
+			}
+		}
+
+		// Delta decode in place.
+		long tsAcc = 0;
+		for (int i = 0; i < timestamps.Count; i++)
+		{
+			tsAcc += timestamps[i];
+			timestamps[i] = tsAcc;
+		}
+		long csAcc = 0;
+		for (int i = 0; i < changesets.Count; i++)
+		{
+			csAcc += changesets[i];
+			changesets[i] = csAcc;
+		}
+		int uidAcc = 0;
+		for (int i = 0; i < uids.Count; i++)
+		{
+			uidAcc += uids[i];
+			uids[i] = uidAcc;
+		}
+		int userAcc = 0;
+		for (int i = 0; i < users.Count; i++)
+		{
+			userAcc += users[i];
+			users[i] = userAcc;
+		}
+
+		return new DenseInfoColumns(versions, timestamps, changesets, uids, users, visible);
 	}
 
 	private static (double Lat, double Lon) FromPbfOffset(long rawLat, long rawLon, BlockSettings settings)
@@ -546,11 +719,45 @@ internal static class OsmPbfDecoder
 		public static BlockSettings Default { get; } = new(100, 0, 0);
 	}
 
-	private readonly record struct PendingWay(long Id, long[] NodeIds, List<(string Key, string Value)> Tags);
+	private readonly record struct DenseInfoColumns(
+		List<int> Versions,
+		List<long> Timestamps,
+		List<long> Changesets,
+		List<int> Uids,
+		List<int> Users,
+		List<int> Visible)
+	{
+		public static DenseInfoColumns Empty { get; } = new(new(), new(), new(), new(), new(), new());
+
+		public OsmElementMetadata Build(OsmReader.ParsedOsm parsed, int index)
+		{
+			int? version = index < Versions.Count ? Versions[index] : null;
+			DateTimeOffset? timestamp = index < Timestamps.Count ? FromUnixSeconds(Timestamps[index]) : null;
+			long? changeset = index < Changesets.Count ? Changesets[index] : null;
+			long? uid = index < Uids.Count ? Uids[index] : null;
+			string? user = null;
+			if (index < Users.Count)
+			{
+				int userSid = Users[index];
+				if (userSid >= 0 && userSid < parsed.StringTable.Count)
+					user = parsed.StringTable[userSid];
+			}
+			bool? visible = index < Visible.Count ? Visible[index] != 0 : null;
+			return BuildMetadata(version, timestamp, changeset, uid, user, visible);
+		}
+	}
+
+	private readonly record struct PendingWay(
+		long Id,
+		long[] NodeIds,
+		List<(string Key, string Value)> Tags,
+		OsmElementMetadata Metadata,
+		IReadOnlyDictionary<string, string> Attributes);
 
 	private readonly record struct PendingRelation(
 		long Id,
-		string? Type,
 		List<(string Key, string Value)> Tags,
-		List<(long Ref, string Role, bool IsNode)> Members);
+		List<OsmRelationMember> Members,
+		OsmElementMetadata Metadata,
+		IReadOnlyDictionary<string, string> Attributes);
 }

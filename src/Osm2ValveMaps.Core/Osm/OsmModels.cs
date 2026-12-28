@@ -1,9 +1,117 @@
 namespace Osm2ValveMaps.Core;
 
+/// <summary>OSM primitive kinds. Node and way IDs share one numeric pool with relations only by coincidence; references are typed.</summary>
+public enum OsmElementType
+{
+	Node,
+	Way,
+	Relation
+}
+
+/// <summary>
+/// Editing provenance attached to an OSM primitive. Every field is optional because plain
+/// extracts often omit metadata, while API and history files carry it.
+/// </summary>
+public sealed record OsmElementMetadata
+{
+	public static OsmElementMetadata Empty { get; } = new();
+
+	/// <summary>Version attribute (monotonically increasing per primitive).</summary>
+	public int? Version { get; init; }
+
+	/// <summary>Timestamp attribute.</summary>
+	public DateTimeOffset? Timestamp { get; init; }
+
+	/// <summary>Changeset attribute.</summary>
+	public long? Changeset { get; init; }
+
+	/// <summary>User attribute (display name).</summary>
+	public string? User { get; init; }
+
+	/// <summary>Numeric user id (uid attribute).</summary>
+	public long? Uid { get; init; }
+
+	/// <summary>Visibility flag; false marks a deleted history version.</summary>
+	public bool? Visible { get; init; }
+
+	/// <summary>True when an osmChange action marks this element as deleted.</summary>
+	public bool IsDeleted { get; init; }
+}
+
+/// <summary>Empty maps shared by elements without tags or attributes.</summary>
+internal static class OsmElementEmpty
+{
+	public static readonly IReadOnlyDictionary<string, string> Tags = new Dictionary<string, string>(StringComparer.Ordinal);
+	public static readonly IReadOnlyDictionary<string, string> Attributes = new Dictionary<string, string>(StringComparer.Ordinal);
+}
+
+/// <summary>A typed relation member reference in document order.</summary>
+public sealed record OsmRelationMember(OsmElementType Type, long Ref, string Role)
+{
+	/// <summary>OSM XML member type spelling: "node", "way" or "relation".</summary>
+	public string TypeName => Type switch
+	{
+		OsmElementType.Node => "node",
+		OsmElementType.Way => "way",
+		OsmElementType.Relation => "relation",
+		_ => Type.ToString().ToLowerInvariant()
+	};
+}
+
 public sealed record OsmNode(long Id, double Lat, double Lon)
 {
 	/// <summary>Ground elevation from ele=, in metres above sea level.</summary>
 	public double? ElevationMeters { get; init; }
+
+	/// <summary>All tags on the node (k/v pairs), including tags not interpreted by the converter.</summary>
+	public IReadOnlyDictionary<string, string> Tags { get; init; } = OsmElementEmpty.Tags;
+
+	/// <summary>Element provenance attributes (version, timestamp, changeset, user, uid, visible).</summary>
+	public OsmElementMetadata Metadata { get; init; } = OsmElementMetadata.Empty;
+
+	/// <summary>Every XML attribute present on the &lt;node&gt; element.</summary>
+	public IReadOnlyDictionary<string, string> Attributes { get; init; } = OsmElementEmpty.Attributes;
+}
+
+/// <summary>A complete OSM way: ordered node references, all tags and element metadata.</summary>
+public sealed class OsmWay
+{
+	public OsmWay(long id, long[] nodeIds, IReadOnlyDictionary<string, string>? tags = null)
+	{
+		Id = id;
+		NodeIds = nodeIds;
+		Tags = tags ?? OsmElementEmpty.Tags;
+	}
+
+	public long Id { get; }
+	public long[] NodeIds { get; }
+	public IReadOnlyDictionary<string, string> Tags { get; }
+	public OsmElementMetadata Metadata { get; init; } = OsmElementMetadata.Empty;
+	public IReadOnlyDictionary<string, string> Attributes { get; init; } = OsmElementEmpty.Attributes;
+
+	/// <summary>True when the way starts and ends at the same node.</summary>
+	public bool IsClosed => NodeIds.Length >= 2 && NodeIds[0] == NodeIds[^1];
+}
+
+/// <summary>A complete OSM relation: all tags, typed members (node, way, relation) and metadata.</summary>
+public sealed class OsmRelation
+{
+	public OsmRelation(long id, IReadOnlyDictionary<string, string>? tags = null, IReadOnlyList<OsmRelationMember>? members = null)
+	{
+		Id = id;
+		Tags = tags ?? OsmElementEmpty.Tags;
+		Members = members ?? Array.Empty<OsmRelationMember>();
+	}
+
+	public long Id { get; }
+
+	/// <summary>Value of the type=* tag, if present.</summary>
+	public string? Type => Tags.TryGetValue("type", out string? value) ? value : null;
+
+	public IReadOnlyDictionary<string, string> Tags { get; }
+	public IReadOnlyList<OsmRelationMember> Members { get; }
+	public OsmElementMetadata Metadata { get; init; } = OsmElementMetadata.Empty;
+	public IReadOnlyDictionary<string, string> Attributes { get; init; } = OsmElementEmpty.Attributes;
 }
 
 public readonly record struct GeoBounds(double MinLat, double MaxLat, double MinLon, double MaxLon)
@@ -266,6 +374,9 @@ public sealed class OsmVegetation
 
 	/// <summary>Original OSM tag that created this feature (e.g., "natural=tree", "landuse=forest").</summary>
 	public string SourceTag { get; }
+
+	/// <summary>Inner rings (holes) for a multipolygon vegetation area, as open node-id rings.</summary>
+	public IReadOnlyList<long[]> InnerNodeIds { get; init; } = Array.Empty<long[]>();
 }
 
 public enum VegetationType
@@ -517,6 +628,9 @@ public sealed class OsmLandusePolygon
 	public long[] NodeIds { get; }
 	public string Landuse { get; }
 	public string? Name { get; }
+
+	/// <summary>Inner rings (holes) for a multipolygon area, as open node-id rings.</summary>
+	public IReadOnlyList<long[]> InnerNodeIds { get; init; } = Array.Empty<long[]>();
 }
 
 /// <summary>A railway/tram centreline rendered as a track bed with two steel rails.</summary>
@@ -688,7 +802,10 @@ public sealed class OsmMap
 		IReadOnlyList<OsmRestriction>? restrictions = null,
 		IReadOnlyList<OsmIndoorPassage>? indoorPassages = null,
 		IReadOnlyList<OsmIndoorArea>? indoorAreas = null,
-		IReadOnlyList<string>? relationWarnings = null)
+		IReadOnlyList<string>? relationWarnings = null,
+		IReadOnlyList<OsmWay>? ways = null,
+		IReadOnlyList<OsmRelation>? relations = null,
+		IReadOnlyDictionary<string, string>? attributes = null)
 	{
 		Version = version;
 		Bounds = bounds;
@@ -713,6 +830,9 @@ public sealed class OsmMap
 		IndoorPassages = indoorPassages ?? Array.Empty<OsmIndoorPassage>();
 		IndoorAreas = indoorAreas ?? Array.Empty<OsmIndoorArea>();
 		RelationWarnings = relationWarnings ?? Array.Empty<string>();
+		Ways = ways ?? Array.Empty<OsmWay>();
+		Relations = relations ?? Array.Empty<OsmRelation>();
+		Attributes = attributes ?? OsmElementEmpty.Attributes;
 	}
 
 	public string Version { get; }
@@ -740,6 +860,15 @@ public sealed class OsmMap
 
 	/// <summary>Relations that were recognised but not fully rendered (e.g. multipolygon holes, boundary relations).</summary>
 	public IReadOnlyList<string> RelationWarnings { get; }
+
+	/// <summary>Every way in input order with its complete tags, node references and metadata.</summary>
+	public IReadOnlyList<OsmWay> Ways { get; }
+
+	/// <summary>Every relation in input order with its complete tags, typed members and metadata.</summary>
+	public IReadOnlyList<OsmRelation> Relations { get; }
+
+	/// <summary>All attributes present on the root &lt;osm&gt;/&lt;osmChange&gt; element (version, generator, ...).</summary>
+	public IReadOnlyDictionary<string, string> Attributes { get; }
 }
 
 /// <summary>Raised when the input is not valid OSM XML or has no usable coordinates.</summary>

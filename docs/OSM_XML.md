@@ -22,7 +22,7 @@ See the OSM wiki pages for [Node](https://wiki.openstreetmap.org/wiki/Node), [Wa
 
 Simple areas are often represented by a closed way. Complex areas—multiple outer rings, holes, or boundaries split across ways—use a `type=multipolygon` relation. Its member ways use `outer` and `inner` roles; member ways may be open individually and must be joined by shared end nodes into rings. There may be multiple outer components and multiple inner rings. Relation members are not guaranteed to appear in ring order, so assembling rings requires endpoint matching and validation, then associating inner rings with the correct outer component. Tags are commonly on the relation; member ways may also carry tags. See [Multipolygons](https://wiki.openstreetmap.org/wiki/Relation:multipolygon) and its [ring-building algorithm](https://wiki.openstreetmap.org/wiki/Relation:multipolygon/Algorithm).
 
-Current converter support is narrower: `OsmReader` recognizes selected building outline/part relations (`type=building`, roles `outline`/`part`), but does not assemble general multipolygons or preserve holes. Vegetation and roads are currently recognized from tagged nodes/ways, not arbitrary relation geometry. Consequently forest, water, landuse, and building areas encoded as multipolygon relations may be missed or degraded; this is a format/coverage limitation, distinct from a compiler dropping exported geometry.
+Converter support: every `<node>`, `<way>` and `<relation>` is retained verbatim on `OsmMap` (`Nodes`, `Ways`, `Relations`) with all tags, element attributes and editing metadata, so any relation type or tag can be read without data loss. Geometry is derived for simple closed ways, multipolygon buildings/water/vegetation/landuse (with outer/inner rings joined and holes cut out, including nested child relations), `type=building` outline/part relations, `type=route` (including nested route relations), `type=restriction` via nodes and `type=boundary` (including nested boundary relations). Unknown or non-geometric relation types stay available on `OsmMap.Relations` but produce no geometry.
 
 ## Extracts, history, and related formats
 
@@ -38,19 +38,17 @@ o5m are distinct and unsupported. PBF history extracts (required feature
 [OSM file formats](https://wiki.openstreetmap.org/wiki/OSM_file_formats) and
 [OSM XML](https://wiki.openstreetmap.org/wiki/OSM_XML).
 
-## Parser behavior and improvement priorities
+## Parser behavior
 
-The current `OsmReader` securely prohibits DTDs/external entities, validates coordinate ranges, parses the full XML into an `XDocument`, stores nodes by ID, then parses ways and selected building relations. This naturally handles ordinary nodes-before-ways files but costs memory proportional to the full document plus model collections. It currently:
+`OsmReader` securely prohibits DTDs/external entities, validates coordinate ranges, parses the complete XML tree into an `XDocument`, then resolves primitives in phases (nodes, ways, relations). It:
 
-1. Derives bounds from all valid nodes when `<bounds>` is absent or invalid. This is useful fallback behavior, but can overstate/understate intended crop extent and should be clearly warned/documented.
-2. Silently overwrites duplicate node/way IDs in dictionaries/lists rather than distinguishing duplicate current objects from history variants or malformed input.
-3. Stores way node references and fails some feature construction when references are missing. It should issue per-feature diagnostics consistently for roads/vegetation as well as buildings, and avoid treating a malformed `<nd>` as node ID `0` without a precise warning.
-4. Supports only a project-specific subset of relation semantics; general multipolygon assembly, nested relation resolution, and holes are not implemented.
-5. Requires the complete XML tree in memory. A future large-extract mode could use `XmlReader` streaming with temporary/indexed storage or a two-pass strategy, but must preserve dependency resolution and produce the same diagnostics/results.
-6. Does not explicitly validate root version or recognize history/editing variants. It should either reject unsupported variants with actionable errors or detect them and warn; do not silently treat multiple versions of the same ID as a normal extract.
-7. Parses PBF input as well as XML (see [`FORMATS_OSM.md`](FORMATS_OSM.md#10-osmpbf-input)) but still does not read o5m or transparently decompress `.osm.gz`. PBF history extracts are refused by required-feature name instead of being imported silently.
-
-A practical implementation sequence is: first add fixtures/tests for out-of-order definitions, missing way refs, duplicate IDs/history-style input, relation member ordering, multipolygon outer/inner rings and holes, and absent/invalid bounds; next improve diagnostics and unsupported-format messaging; only then consider streaming or external format support. Keep geometry/feature support explicit so users can tell “not tagged/supported” from “reference missing” and “unsupported relation geometry.”
+1. Derives bounds from all valid nodes when `<bounds>` is absent or invalid, with a warning.
+2. Selects one current state per ID: highest `version` wins (later document order on ties); `visible="false"` and `<delete>` versions are skipped; duplicate IDs, history-style multiple versions, deleted elements, malformed IDs and malformed `<nd>` references are reported in `Warnings`.
+3. Accepts both `<osm>` and `osmChange` documents (`<create>`, `<modify>`, `<delete>` wrappers, with the wrapper action applied to its primitives).
+4. Retains all root, node, way and relation XML attributes (including custom ones), all tags, and metadata (`version`, `timestamp`, `changeset`, `user`, `uid`, `visible`). `OsmMap.Attributes` holds the root attributes.
+5. Resolves ways before relations and relations recursively with cycle protection, so nested relation members and out-of-order definitions work. Missing way node references are reported per building way and aggregated for all other ways.
+6. Requires the complete XML tree in memory; streaming large extracts is not implemented.
+7. Reads `.osm.pbf` including Info/DenseInfo metadata (see [`FORMATS_OSM.md`](FORMATS_OSM.md#10-osmpbf-input)); PBF history extracts are refused by required-feature name. o5m and transparent `.osm.gz` decompression are not supported.
 
 ## Source guide
 
