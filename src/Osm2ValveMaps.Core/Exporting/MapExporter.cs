@@ -383,7 +383,8 @@ public static class MapExporter
 			for (int i = brush.FirstLine; i <= brush.LastLine; i++)
 				skip[i] = true;
 
-		File.WriteAllLines(path, lines.Where((_, index) => !skip[index]));
+		// Keep the exporter's LF newline style and BOM-less UTF-8 encoding.
+		File.WriteAllText(path, string.Join('\n', lines.Where((_, index) => !skip[index])) + "\n", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
 		return (hidden.Count, hidden.Sum(brush => brush.FaceCount), hidden, textures);
 	}
@@ -732,14 +733,13 @@ public static class MapExporter
 		brushCount++;
 		planeDefinitions += 5;
 		// Two sloped planes, one per base edge.
-		WriteFace(sw, b0, rA, rB, material, Axis(b0, b1), new Vec3(0, 0, -1));
-		WriteFace(sw, b2, rB, rA, material, Axis(b2, b3), new Vec3(0, 0, -1));
+		WriteFace(sw, b0, rB, rA, material, Axis(b0, b1), new Vec3(0, 0, -1));
+		WriteFace(sw, b2, rA, rB, material, Axis(b2, b3), new Vec3(0, 0, -1));
 		// Gable ends: triangles from a base edge to the ridge point above it.
 		WriteFace(sw, b1, b0, rA, material, Axis(b1, b0), new Vec3(0, 0, -1));
 		WriteFace(sw, b3, b2, rB, material, Axis(b3, b2), new Vec3(0, 0, -1));
-		// Bottom quad (the headroom under the ridge) and the two gable walls close the brush.
+		// One bottom plane closes the brush; the four corners come from the side planes.
 		WriteFace(sw, b0, b1, b2, material, Axis(b0, b1), new Vec3(0, 0, -1));
-		WriteFace(sw, b0, b2, b3, material, Axis(b0, b3), new Vec3(0, 0, -1));
 		sw.Write("}\n");
 	}
 
@@ -778,16 +778,30 @@ public static class MapExporter
 		}
 
 		double floor = topMeters * unitsPerMeter;
+		var baseVertices = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			baseVertices[i] = new Vec3(raised[i].X, raised[i].Y, floor);
+		int faces = 0;
 		sw.Write("\n{\n");
 		brushCount++;
-		planeDefinitions += part.Count + 1;
 		for (int j = 0; j < part.Count; j++)
 		{
-			Vec3 next = raised[(j + 1) % part.Count];
-			Vec3 baseNext = new(next.X, next.Y, floor);
-			WriteFace(sw, raised[j], next, baseNext, material, Axis(raised[j], next), new Vec3(0, 0, -1));
+			int next = (j + 1) % part.Count;
+			// The edge at the lowest side collapses onto the bottom plane, so it needs no wall.
+			if (raised[j].Z <= floor + 1e-6 && raised[next].Z <= floor + 1e-6)
+				continue;
+			// Later vertex first so the three points stay clockwise from outside.
+			Vec3 top = raised[j].Z > floor + 1e-6 ? raised[j] : raised[next];
+			WriteFace(sw, baseVertices[next], baseVertices[j], top, material, Axis(baseVertices[next], baseVertices[j]), new Vec3(0, 0, -1));
+			faces++;
 		}
-		WriteFace(sw, new Vec3(0, 50, (raised[0].Z + floor) * 0.5), new Vec3(0, 0, (raised[0].Z + floor) * 0.5), new Vec3(50, 0, (raised[0].Z + floor) * 0.5), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		// One sloped top plane through the raised ring, also wound clockwise from above.
+		WriteFace(sw, raised[0], raised[part.Count - 1], raised[part.Count - 2], material, Axis(raised[0], raised[1]), new Vec3(0, 0, -1));
+		faces++;
+		// Bottom plane at the eave, closing the brush.
+		WriteFace(sw, new Vec3(0, 50, floor), new Vec3(0, 0, floor), new Vec3(50, 0, floor), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		faces++;
+		planeDefinitions += faces;
 		sw.Write("}\n");
 	}
 

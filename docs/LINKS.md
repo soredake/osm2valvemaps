@@ -263,7 +263,9 @@ measured limits.
 - [Hammer++ tools list](https://github.com/ficool2/HammerPlusPlus-Website/blob/main/tools.html)
   — compiler builds and limit-raising tools for Source 1.
 - [ericw-tools `qbsp/map.cc`](https://github.com/ericwa/ericw-tools/blob/master/qbsp/map.cc)
-  — reference MAP brush and plane winding parsing from a Quake-lineage compiler.
+  — reference MAP brush and plane winding parsing from a Quake-lineage compiler;
+  `ParseValve220TX` reads `[axis shift] [axis shift] rotation scaleX scaleY` and
+  only interprets trailing tokens as Quake2 surface/contents flags or `//TX`.
 - [wootguy/bspguy](https://github.com/wootguy/bspguy) — edit and inspect GoldSrc
   BSP maps directly without decompiling; also used for Sven Co-op map porting.
 - [J.A.C.K.](https://store.steampowered.com/app/496450/JACK/)
@@ -279,7 +281,7 @@ measured limits.
 - [PrimeXT](https://github.com/SNMetamorph/PrimeXT) — modernized Xash3D FWGS mod toolkit (engine/entity extensions), **not** a BSP compiler; not used in the toolchain.
 - [ohlt](https://github.com/oskarlh/ohlt) — fork of SDHLT/VHLT adding macOS and `-fallback-encoding`; same CSG/BSP/VIS/RAD CLI, alternative on non-Windows hosts.
 - [VHLT](https://github.com/FreeSlave/vhlt) — Vluzacn's ZHLT sources with a POSIX thread-count fix; build with `make`; reference for flag/limit behaviour rather than a binary toolchain.
-- [VHLT-V34](https://github.com/twhl-community/VHLT-V34) — TWHL community VHLT v3.4 sources and tools; reference for ZHLT-family behaviour.
+- [VHLT-V34](https://github.com/twhl-community/VHLT-V34) — TWHL community VHLT v3.4 sources and tools; reference for ZHLT-family behaviour. Its [`hlcsg/map.cpp`](https://github.com/twhl-community/VHLT-V34/blob/master/src/zhlt-vluzacn/hlcsg/map.cpp) is the authoritative parser for the Valve 220 face grammar, `mapversion`, and key-before-brush ordering.
 - [TWHL VERC MAP specification](https://twhl.info/wiki/page/VERC%3A_MAP_File_Format_Specification), [ZHLT common mapping problems](https://thederevtso.github.io/zhlt.info.mirror-unofficial/common-mapping-problems.html), and [ZHLT command reference](https://thederevtso.github.io/zhlt.info.mirror-unofficial/command-reference.html) — convex/no-coplanar brush rules, no mixed water/solid contents, `MAXPOINTS` cap, `-subdivide 240`, `-fast` VIS is draft-only, `-chart` prints limits; all reflected in exporter validation and docs.
 
 - [Half-Life Unified SDK Map Decompiler](https://github.com/twhl-community/HalfLife.UnifiedSdk.MapDecompiler)

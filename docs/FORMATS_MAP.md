@@ -48,24 +48,61 @@ then independent entity blocks. Sides and entities are separated by lines.
   three points `(x y z)` on the plane in clockwise order as seen from outside,
   followed by the texture name, the texture `[u-axis]` and `[v-axis]` with
   offset and scale, rotation, and U/V scale. The exporter writes the standard
-  Valve 220 form `[ux uy uz uoffset] [vx vy vz voffset] 0 1.0 1.0`.
+  Valve 220 form `[ux uy uz uoffset] [vx vy vz voffset] 0 1.0 1.0`. In Valve
+  220 the axes encode rotation, so the rotation token is informational (VHLT
+  ignores it and forces 0). GoldSrc Valve 220 has no lightmap-scale field; do
+  not add one. The old Worldcraft 2.1 form without brackets is only read when
+  `mapversion` is below 220.
 - The texture axes are an orthonormal basis inside each face plane. The exporter
   projects the requested U/V directions onto the plane, so sloped faces such as
   tapered tree trunks and crowns are parallel-projected without shear instead of
-  using a world-vertical V axis that lies outside the plane.
+  using a world-vertical V axis that lies outside the plane. The compiler
+  requires the `[ ... ]` brackets; a missing bracket fails with
+  `missing '['`/`missing ']' in texturedef.
 - Brushes must be convex. Non-convex footprints are split into convex parts by
   `ConvexPartitioner` (Bayazit) before writing. Building prisms write side
   faces from the footprint, plus roof and ceiling planes computed from fixed
   triangles on the horizontal planes (the plane normal and texture axes define
   the infinite plane, so the triangle position only sets the plane).
-- The converter writes coordinates rounded to 0.0001 units to remove float
-  noise while keeping 1/30 m precision. Parts that collapse after rounding are
+- The converter writes coordinates rounded to 6 decimal places (trailing zeros
+  trimmed, invariant decimal point; `Vec3.Format`), which removes float noise
+  while keeping sub-millimetre precision. Parts that collapse after rounding are
   omitted and counted as "degenerate part(s)" in the CLI summary.
 - A brush side with a sky texture is not a special entity; the engine uses the
   brush contents and the world `skyname` key. The sky shell uses the texture
   named by `--sky` (default `SKY`).
 - A .map is Z-up like Quake: X is east, Y is north and Z is height. Anything that
   reads the file back (`bspinfo`, `mappreview`) must use Z as height.
+
+### Valve 220 conformance checklist
+
+Verified against the TWHL VERC MAP specification, VHLT-V34 `hlcsg/map.cpp`,
+ericw-tools `qbsp/map.cc`, ericw-tools/Sledge writer output and the ZHLT common
+mapping problems guide. Status is what `MapExporter.cs` emits today.
+
+| Element | Requirement | Exporter status |
+| --- | --- | --- |
+| File framing | `//` comments to end of line; entities and brushes are `{ ... }` blocks; tokens are whitespace-delimited lines. | Writes `// Game:` / `// Format: Valve` header, blank line, then blocks (`MapExporter.Export`). Pass. |
+| Worldspawn | Must be the first entity. Required keys `classname` = `worldspawn` and, for Valve 220 syntax, `mapversion` = `220`. VHLT selects the face parser from `mapversion`, so it must appear before any brush; keys after brushes are rejected with `Error: ParseEntity: Keyvalue comes after brushes.` | First block, `wad`/`classname`/`mapversion`/`skyname` before any brush (`MapExporter.Export`). Pass. |
+| Worldspawn optional keys | `wad` (quoted WAD paths, `;`-separated), `skyname`, `sounds`, `MaxRange`; compiler keys such as `zhlt_*`. | Writes `wad` (may be empty) and `skyname`; omits `sounds`/`MaxRange`. Pass (optional). |
+| Entity syntax | `"key" "value"` pairs, one per line or whitespace-separated. No escape sequences are defined by the parsers; values are quoted tokens. | Fixed strings; material/option validation rejects whitespace, quotes and backslashes in texture names (`MapOptions.ValidateMaterialName`). Pass. |
+| Entity ordering | `worldspawn` first; point and brush entities independent afterwards. Brush entities use a unique `model` `*N` per brush entity. | `light_environment`, spawn, optional `func_buyzone` (`model *N`), campaign gate pairs. Pass. |
+| Brush entity origin | ZHLT reads an `origin` key on entities; an `ORIGIN`-textured brush is the editor-native pivot. Static axis-aligned brush entities do not need one. | `func_buyzone` writes an `origin` key plus a solid brush (`MapExporter.Export`); compiles as a brush model. |
+| Brush validity | Convex solid, at least four faces; every face has three distinct non-collinear points; faces wound clockwise seen from outside (outward normal). No coplanar/duplicate faces, no zero-area planes. | Convex partition (`ConvexPartitioner`); box/prism faces ordered outward; fixed roof triangles. Pass. |
+| Face contents | All faces of one brush must use the same contents class (solid, water, slime, sky, origin); mixing fails with `mixed face contents`. Water brushes use only water textures. | Palette enforces one material per brush role; sky shell uses `SKY` on all faces; water uses `!WATER1` on all faces. Pass. |
+| Coordinates | GoldSrc world units; Z up. Default limit ±4096 (`hl1`/`cs16`), profile-specific larger bounds otherwise. | Checked against profile bounds before writing; rounded to 6 decimals (`Vec3.Format`). Pass. |
+| Face line | `( x y z ) ( x y z ) ( x y z ) TEXTURE [ ux uy uz ushift ] [ vx vy vz vshift ] rotation uscale vscale`. | `WriteFace` writes exactly this form (`MapExporter.WriteFace`). Pass. |
+| Texture name | Single token, no whitespace, ≤15 characters for GoldSrc WAD3 names. | Enforced by `MaterialPalette.ValidateGoldSrcName` (`MapOptions.ValidateGoldSrcName`). Pass. |
+| Texture axes | U/V axes in the face plane; GoldSrc Valve 220 projects along the face normal (parallel projection). Brackets are mandatory (`missing '['` / `missing ']'` compiler errors). | Orthonormal in-plane basis via Gram-Schmidt (`MapExporter.TextureAxes`); axes written with shift 0. Pass. |
+| Trailing face numbers | `rotation uscale vscale`; rotation is ignored by VHLT for Valve 220 (axes encode rotation). There is no GoldSrc lightmap-scale field; extra Quake2 surface/contents tokens do not belong in GoldSrc maps. | Writes `0 1.0 1.0`; no extra fields. Pass. |
+| Precision | Decimals accepted by `atof`; avoid sub-float noise. | 6 decimals, trailing zeros trimmed, invariant decimal point (`Vec3.Format`). Pass. |
+| Face IDs / grouping | Valve 220 has no face IDs; visgroups/groups are editor metadata or compiler `zhlt_*` keys. | None written. Pass (not required). |
+
+Known compiler-side constraints not enforced by the exporter: avoid extreme
+texture scales (roughly >100 causes `Bad Surface Extents`), keep brushes inside
+`±4096` on default profiles (`brush outside world`), and stay under
+`MAX_MAP_PLANES`/`MAXPOINTS` by tiling. See "Known compilation errors and
+fixes" below.
 
 ### Looking at a map without the game: `mappreview`
 

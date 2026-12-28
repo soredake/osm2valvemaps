@@ -93,10 +93,13 @@ public static class MapBrushGeometry
 			if (!TryParseFace(lines[index], out Vec3 a, out Vec3 b, out Vec3 c, out string texture))
 				return null;
 
+			// Valve 220 plane points are clockwise as seen from outside the brush, so the
+			// outward normal is (c - a) x (b - a). Keeping this convention makes the half-space
+			// test correct without relying on the orientation fallback below.
 			var normal = new Vec3(
-				((b.Y - a.Y) * (c.Z - a.Z)) - ((b.Z - a.Z) * (c.Y - a.Y)),
-				((b.Z - a.Z) * (c.X - a.X)) - ((b.X - a.X) * (c.Z - a.Z)),
-				((b.X - a.X) * (c.Y - a.Y)) - ((b.Y - a.Y) * (c.X - a.X)));
+				((c.Y - a.Y) * (b.Z - a.Z)) - ((c.Z - a.Z) * (b.Y - a.Y)),
+				((c.Z - a.Z) * (b.X - a.X)) - ((c.X - a.X) * (b.Z - a.Z)),
+				((c.X - a.X) * (b.Y - a.Y)) - ((c.Y - a.Y) * (b.X - a.X)));
 			double length = Math.Sqrt((normal.X * normal.X) + (normal.Y * normal.Y) + (normal.Z * normal.Z));
 			if (length < 1e-9)
 				return null;
@@ -109,6 +112,7 @@ public static class MapBrushGeometry
 		List<Vec3> vertices = BrushVertices(planes);
 		if (vertices.Count < 4)
 		{
+			// Older files used the opposite winding; keep reading them by flipping the planes.
 			for (int i = 0; i < planes.Count; i++)
 			{
 				Vec3 normal = planes[i].Normal;
