@@ -1393,13 +1393,13 @@ public static class MapExporter
 			double hz = sizeZMeters * 0.5;
 			double cos = Math.Cos(yawRadians);
 			double sin = Math.Sin(yawRadians);
-			Vec3 Corner(double x, double z) => new(center.X + x * cos - z * sin, 0, center.Z + x * sin + z * cos);
+			Vec3 Corner(double x, double z) => new(center.X + x * cos - z * sin, center.Y + bottomMeters, center.Z + x * sin + z * cos);
 			Polygon corners = new Polygon(new[]
 			{
 				Corner(hx, hz), Corner(-hx, hz), Corner(-hx, -hz), Corner(hx, -hz)
 			}).EnsureCcw();
 			sw.Write("\n{\n");
-			WriteConvexPrismFaces(sw, corners, bottomMeters + heightMeters, bottomMeters, material, material, material, unitsPerMeter);
+			WriteConvexPrismFaces(sw, corners, center.Y + bottomMeters + heightMeters, center.Y + bottomMeters, material, material, material, unitsPerMeter);
 			sw.Write("}\n");
 			brushCount++;
 			planeDefinitions += 6;
@@ -1533,7 +1533,7 @@ public static class MapExporter
 		}
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
-			ExportSignPost(sw, restriction.Position, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			ExportSignPost(sw, restriction.Position with { Y = restriction.GroundHeightMeters }, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
 		sections.Add(new ExportSection("points", sb, brushCount - sb, planeDefinitions - sp, 0));
 	}

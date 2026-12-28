@@ -637,20 +637,22 @@ public static class VmfExporter
 			ExportPointPropSolid(sw, point.Source, point.Position, point.GroundHeightMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
-			ExportSignPostSolid(sw, restriction.Position, palette, unitsPerMeter, ref nextId, ref solidCount);
+			ExportSignPostSolid(sw, restriction.Position, restriction.GroundHeightMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
 	}
 
 	private static void ExportSignPostSolid(
 		StreamWriter sw,
 		Vec3 position,
+		double groundMeters,
 		MaterialPalette palette,
 		double unitsPerMeter,
 		ref long nextId,
 		ref int solidCount)
 	{
 		// Reference: sign pole 3.5 m, sign bottom edge 2.2 m above road, type II plate 0.7 m.
-		WriteLocalBoxSolid(sw, position, 0, 0.12, 0.12, 3.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-		WriteLocalBoxSolid(sw, position, 2.2, 0.7, 0.08, 0.7, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+		var pos = new Vec3(position.X, groundMeters, position.Z);
+		WriteLocalBoxSolid(sw, pos, 0, 0.12, 0.12, 3.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+		WriteLocalBoxSolid(sw, pos, 2.2, 0.7, 0.08, 0.7, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 	}
 
 	private static void ExportPointPropSolid(
@@ -682,7 +684,7 @@ public static class VmfExporter
 			case OsmPointKind.GiveWay:
 			case OsmPointKind.StopSign:
 			case OsmPointKind.RestrictionSign:
-				ExportSignPostSolid(sw, pos, palette, unitsPerMeter, ref nextId, ref solidCount);
+				ExportSignPostSolid(sw, pos, groundMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
 				break;
 			case OsmPointKind.BusStop:
 			case OsmPointKind.TramStop:

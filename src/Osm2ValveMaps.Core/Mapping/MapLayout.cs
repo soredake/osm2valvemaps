@@ -226,6 +226,9 @@ public sealed class PlacedRestriction
 
 	public OsmRestriction Source { get; }
 	public Vec3 Position { get; }
+
+	/// <summary>Ground level under the restriction sign in metres, from OSM <c>ele</c> samples.</summary>
+	public double GroundHeightMeters { get; init; }
 }
 
 /// <summary>Indoor passage centreline projected to local metres.</summary>
@@ -412,7 +415,7 @@ public sealed class MapLayout
 
 	public IReadOnlyList<PlacedBuilding> Buildings { get; }
 	public IReadOnlyList<PlacedRoad> Roads { get; }
-	public IReadOnlyList<PlacedVegetation> Vegetation { get; }
+	public IReadOnlyList<PlacedVegetation> Vegetation { get; private set; }
 	public IReadOnlyList<string> Warnings { get; }
 	public int SkippedBuildings { get; }
 	public int SkippedRoads { get; }
@@ -1089,7 +1092,11 @@ public sealed class MapLayout
 				}
 				if (regionBounds is GeoBounds region && !region.Contains(node.Lat, node.Lon))
 					continue;
-				placedRestrictions.Add(new PlacedRestriction(restriction, projection.Project(node)));
+				Vec3 restrictionPosition = projection.Project(node);
+				placedRestrictions.Add(new PlacedRestriction(restriction, restrictionPosition)
+				{
+					GroundHeightMeters = terrain.HeightAt(restrictionPosition.X, restrictionPosition.Z)
+				});
 			}
 		}
 
@@ -1113,7 +1120,7 @@ public sealed class MapLayout
 			}
 		}
 
-		return new MapLayout(
+		MapLayout layout = new MapLayout(
 			placedBuildings, placedRoads, placedVegetation, warnings,
 			skippedBuildings, skippedRoads, skippedVegetation,
 			placedWaterBodies, placedLanduse, placedRailways, placedBarriers,
@@ -1123,6 +1130,8 @@ public sealed class MapLayout
 		{
 			Terrain = terrain
 		};
+		layout.GroundTrees(terrain);
+		return layout;
 	}
 
 	/// <summary>
@@ -1199,6 +1208,22 @@ public sealed class MapLayout
 		}
 
 		return added;
+	}
+
+	/// <summary>Placed trees inside a wooded patch, each grounded on the sampled terrain.</summary>
+	private void GroundTrees(TerrainElevation terrain)
+	{
+		var grounded = new List<PlacedVegetation>(Vegetation.Count);
+		foreach (PlacedVegetation veg in Vegetation)
+		{
+			grounded.Add(veg.Type == VegetationType.Tree && veg.GroundHeightMeters == 0
+				? new PlacedVegetation(veg.Source, veg.Position, veg.Footprint, veg.Type)
+				{
+					GroundHeightMeters = terrain.HeightAt(veg.Position.X, veg.Position.Z)
+				}
+				: veg);
+		}
+		Vegetation = grounded;
 	}
 
 	/// <summary>Deterministic pseudo-random value in [-1, 1].</summary>

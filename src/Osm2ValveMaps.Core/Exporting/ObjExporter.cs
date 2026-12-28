@@ -247,68 +247,69 @@ public static class ObjExporter
 			WritePrismObj(sw, area.Footprint, area.LevelMeters - 0.1, area.LevelMeters + 0.06, "ceiling_mat", "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 
 		foreach (PlacedPoint point in layout.Points)
-			ExportPointPropObj(sw, point.Source, point.Position, unitsPerMeter, ref vertexCount, ref faceCount);
+			ExportPointPropObj(sw, point.Source, point.Position, point.GroundHeightMeters, unitsPerMeter, ref vertexCount, ref faceCount);
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
-			ExportSignPostObj(sw, restriction.Position, unitsPerMeter, ref vertexCount, ref faceCount);
+			ExportSignPostObj(sw, restriction.Position, restriction.GroundHeightMeters, unitsPerMeter, ref vertexCount, ref faceCount);
 
 		_ = topMark;
 	}
 
-	private static void ExportSignPostObj(StreamWriter sw, Vec3 position, double unitsPerMeter, ref long vertexCount, ref int faceCount)
+	private static void ExportSignPostObj(StreamWriter sw, Vec3 position, double groundMeters, double unitsPerMeter, ref long vertexCount, ref int faceCount)
 	{
 		// Reference: sign pole 3.5 m, sign bottom edge 2.2 m above road, type II plate 0.7 m.
-		WriteBoxObj(sw, position, 0, 0.12, 0.12, 3.5, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-		WriteBoxObj(sw, position, 2.2, 0.7, 0.08, 0.7, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+		WriteBoxObj(sw, position, groundMeters, 0.12, 0.12, 3.5, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+		WriteBoxObj(sw, position, groundMeters + 2.2, 0.7, 0.08, 0.7, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 	}
 
-	private static void ExportPointPropObj(StreamWriter sw, OsmPointFeature point, Vec3 pos, double unitsPerMeter, ref long vertexCount, ref int faceCount)
+	private static void ExportPointPropObj(StreamWriter sw, OsmPointFeature point, Vec3 pos, double ground, double unitsPerMeter, ref long vertexCount, ref int faceCount)
 	{
+		pos = new Vec3(pos.X, 0, pos.Z);
 		switch (point.Kind)
 		{
 			case OsmPointKind.TrafficSignals:
 				// 5 m mast with the signal head centred at driver eye height (~4.2 m).
-				WriteBoxObj(sw, pos, 0, 0.18, 0.18, 5.0, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, 3.65, 0.4, 0.3, 1.1, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground, 0.18, 0.18, 5.0, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + 3.65, 0.4, 0.3, 1.1, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.Crossing:
 				for (int i = -2; i <= 2; i++)
 					// Reference: zebra crossing width 4 m.
-					WriteBoxObj(sw, new Vec3(pos.X + i * 0.9, 0, pos.Z), 0.12, 0.5, 4.0, 0.04, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+					WriteBoxObj(sw, new Vec3(pos.X + i * 0.9, 0, pos.Z), ground + 0.12, 0.5, 4.0, 0.04, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.GiveWay:
 			case OsmPointKind.StopSign:
 			case OsmPointKind.RestrictionSign:
-				ExportSignPostObj(sw, pos, unitsPerMeter, ref vertexCount, ref faceCount);
+				ExportSignPostObj(sw, pos, ground, unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.BusStop:
 			case OsmPointKind.TramStop:
-				WriteBoxObj(sw, pos, 0, 4.0, 1.4, 0.18, "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, 2.5, 4.4, 1.8, 0.1, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, new Vec3(pos.X - 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, new Vec3(pos.X + 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground, 4.0, 1.4, 0.18, "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + 2.5, 4.4, 1.8, 0.1, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, new Vec3(pos.X - 1.8, 0, pos.Z), ground, 0.12, 0.12, 2.5, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, new Vec3(pos.X + 1.8, 0, pos.Z), ground, 0.12, 0.12, 2.5, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.RailwayCrossing:
-				WriteBoxObj(sw, pos, 0, 0.15, 0.15, 3.4, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, 2.9, 1.2, 0.08, 0.3, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground, 0.15, 0.15, 3.4, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + 2.9, 1.2, 0.08, 0.3, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				// Barrier arm at car-window height, reaching across the lane.
-				WriteBoxObj(sw, pos, 1.05, 3.2, 0.08, 0.3, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + 1.05, 3.2, 0.08, 0.3, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.RailwaySwitch:
-				WriteBoxObj(sw, pos, 0, 0.6, 0.6, 0.8, "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground, 0.6, 0.6, 0.8, "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.Gate:
-				WriteBoxObj(sw, pos, 0, 0.3, 0.3, 2.2, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground, 0.3, 0.3, 2.2, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.Pole:
-				WriteBoxObj(sw, pos, 0, 0.25, 0.25, 8, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, 7.1, 1.8, 0.15, 0.15, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground, 0.25, 0.25, 8, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + 7.1, 1.8, 0.15, 0.15, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.Entrance:
-				WriteBoxObj(sw, pos, 0.02, 1.4, 0.4, 0.08, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + 0.02, 1.4, 0.4, 0.08, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			default:
-				WriteBoxObj(sw, pos, 0, 0.4, 0.4, 1.0, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground, 0.4, 0.4, 1.0, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 		}
 	}
