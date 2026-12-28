@@ -1,6 +1,10 @@
 namespace Osm2ValveMaps.Core;
 
-public sealed record OsmNode(long Id, double Lat, double Lon);
+public sealed record OsmNode(long Id, double Lat, double Lon)
+{
+	/// <summary>Ground elevation from ele=, in metres above sea level.</summary>
+	public double? ElevationMeters { get; init; }
+}
 
 public readonly record struct GeoBounds(double MinLat, double MaxLat, double MinLon, double MaxLon)
 {
@@ -62,6 +66,12 @@ public sealed class OsmBuilding
 
 	/// <summary>Value of the addr:housenumber=* tag, when present.</summary>
 	public string? HouseNumber { get; init; }
+
+	/// <summary>Roof form from roof:shape= (flat, gabled, pyramidal, ...).</summary>
+	public string? RoofShape { get; init; }
+
+	/// <summary>Roof height in metres from roof:height=.</summary>
+	public double? RoofHeight { get; init; }
 }
 
 /// <summary>A road or highway centreline in WGS84 coordinates.</summary>
@@ -123,6 +133,15 @@ public sealed class OsmRoad
 
 	/// <summary>Raw tunnel=* value (e.g. "building_passage"), when present.</summary>
 	public string? TunnelValue { get; init; }
+
+	/// <summary>True for embankment=yes, false for cutting=yes, null when neither tag applies.</summary>
+	public bool? IsEmbankment { get; init; }
+
+	/// <summary>Height of an embankment or cutting in metres, from height=* or a default.</summary>
+	public double? FeatureHeight { get; init; }
+
+	/// <summary>Absolute elevation from ele=* in metres, when present on the road way.</summary>
+	public double? ElevationMeters { get; init; }
 
 	/// <summary>Raw sidewalk=* value ("both", "left", "right", "no", "separate", ...), when present.</summary>
 	public string? Sidewalk { get; init; }
@@ -416,8 +435,10 @@ public sealed class OsmWaterBody
 	public bool IsLinear { get; }
 	/// <summary>Surface width for linear waterways; ignored for polygons.</summary>
 	public double WidthMeters { get; }
-}
 
+	/// <summary>Inner rings (islands) for a multipolygon water body, as open node-id rings.</summary>
+	public IReadOnlyList<long[]> InnerNodeIds { get; init; } = Array.Empty<long[]>();
+}
 /// <summary>A landuse or leisure polygon rendered as a ground patch.</summary>
 public sealed class OsmLandusePolygon
 {

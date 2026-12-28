@@ -17,19 +17,23 @@ public sealed class PlacedBuilding
 	public double MinHeight => Source.MinHeight;
 }
 
-/// <summary>A road centreline projected to local map metres with computed width.</summary>
+/// <summary>A road centreline projected to local map metres with width and vertical offset.</summary>
 public sealed class PlacedRoad
 {
-	public PlacedRoad(OsmRoad source, Vec3[] centerline, double width)
+	public PlacedRoad(OsmRoad source, Vec3[] centerline, double width, double verticalOffsetMeters = 0, bool isTunnel = false)
 	{
 		Source = source;
 		Centerline = centerline;
 		Width = width;
+		VerticalOffsetMeters = verticalOffsetMeters;
+		IsTunnel = isTunnel;
 	}
 
 	public OsmRoad Source { get; }
 	public Vec3[] Centerline { get; }
 	public double Width { get; }
+	public double VerticalOffsetMeters { get; }
+	public bool IsTunnel { get; }
 }
 
 /// <summary>Vegetation feature projected to local map metres (point or polygon).</summary>
@@ -522,6 +526,7 @@ public sealed class MapLayout
 		IEnumerable<OsmRoad> roadsToProcess = roadsEnabled ? map.Roads : Array.Empty<OsmRoad>();
 		foreach (OsmRoad road in roadsToProcess)
 		{
+			bool isTunnel = road.IsTunnel;
 			Vec3[]? clipped = ProjectLineClipped(road.NodeIds, "road", road.Id);
 			if (clipped is null)
 			{
@@ -531,7 +536,19 @@ public sealed class MapLayout
 			}
 
 			double width = GetRoadWidth(road);
-			placedRoads.Add(new PlacedRoad(road, clipped, width));
+			double verticalOffset = road.Layer.HasValue
+				? road.Layer.Value * RealisticDimensions.RoadVerticalOffsetPerLayerMeters
+				: road.IsTunnel
+					? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadSurfaceHeightMeters
+					: road.IsBridge ? RealisticDimensions.RoadVerticalOffsetPerLayerMeters : 0.0;
+			if (road.IsEmbankment.HasValue)
+			{
+				double relief = road.FeatureHeight is > 0 and double explicitHeight
+					? explicitHeight
+					: RealisticDimensions.DefaultEmbankmentHeightMeters;
+				verticalOffset += road.IsEmbankment.Value ? relief : -relief;
+			}
+			placedRoads.Add(new PlacedRoad(road, clipped, width, verticalOffset, isTunnel));
 		}
 
 		// Process vegetation
@@ -815,7 +832,21 @@ public sealed class MapLayout
 						continue;
 					Polygon? footprint = ProjectPolygon(water.NodeIds, "water body", water.Id);
 					if (footprint is not null)
+					{
+						if (water.InnerNodeIds.Count > 0)
+						{
+							var holes = new List<Polygon>();
+							foreach (long[] inner in water.InnerNodeIds)
+							{
+								Polygon? hole = ProjectPolygon(inner, "water body island", water.Id);
+								if (hole is not null)
+									holes.Add(hole);
+							}
+							if (holes.Count > 0)
+								footprint = PolygonHoles.Cut(footprint, holes);
+						}
 						placedWaterBodies.Add(new PlacedWaterBody(water, footprint, null, 0));
+					}
 				}
 			}
 		}

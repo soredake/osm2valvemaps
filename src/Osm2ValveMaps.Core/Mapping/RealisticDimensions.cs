@@ -61,7 +61,14 @@ public static class RealisticDimensions
 	/// <summary>Width of one sidewalk strip beside an urban road, in metres.</summary>
 	public const double SidewalkWidthMeters = 2.0;
 
-	/// <summary>Top of the carriageway above ground level, in metres.</summary>
+	/// <summary>Vertical offset applied to each OSM <c>layer</c> step for roads and bridges.</summary>
+	/// <summary>Height applied to an embankment=yes or cutting=yes road when height=* is absent.</summary>
+	public const double DefaultEmbankmentHeightMeters = 1.0;
+
+	public const double RoadVerticalOffsetPerLayerMeters = 4.0;
+	public const double TunnelRoadSurfaceDepthMeters = -2.0;
+
+	/// <summary>Top of the carriageway above ground level before OSM layer/bridge adjustment, in metres.</summary>
 	public const double RoadSurfaceHeightMeters = 0.1;
 
 	/// <summary>Thickness of a road slab from surface to underside, in metres.</summary>

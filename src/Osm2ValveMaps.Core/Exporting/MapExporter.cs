@@ -121,6 +121,9 @@ public static class MapExporter
 						palette.Ceiling, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
 
 					sw.Write("}\n");
+
+					if (RoofGeometry.IsPitched(building.Source.RoofShape))
+						WriteRoofBrush(sw, part, topMeters, RoofGeometry.HeightMeters(building, part), palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				}
 			}
 		}
@@ -569,6 +572,42 @@ public static class MapExporter
 		return snappedUnits / unitsPerMeter;
 	}
 
+	/// <summary>Writes a pitched roof cap as a convex pyramid brush over one convex footprint part.</summary>
+	private static void WriteRoofBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		if (roofHeightMeters <= 0 || part.Count < 3)
+			return;
+		var points = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			points[i] = part.At(i);
+		Vec3 apexLocal = RoofGeometry.Apex(points);
+		Vec3 apex = ExportHelpers.ToMapCoordinates(apexLocal, topMeters + roofHeightMeters, unitsPerMeter);
+
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += part.Count + 1;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 a = part.At(j + 1);
+			Vec3 b = part.At(j);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteFace(sw, v1, v2, apex, material, uaxis, new Vec3(0, 0, -1));
+		}
+		double h = topMeters * unitsPerMeter;
+		WriteFace(sw, new Vec3(0, 50, h), new Vec3(0, 0, h), new Vec3(50, 0, h), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		sw.Write("}\n");
+	}
+
 	private static void WriteFace(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, string material, Vec3 uaxis, Vec3 vaxis)
 	{
 		(Vec3 u, Vec3 v) = TextureAxes(v1, v2, v3, uaxis, vaxis);
@@ -652,13 +691,20 @@ public static class MapExporter
 		if (layout.Roads.Count == 0)
 			return;
 
-		double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters;
-		double bottomHeight = RealisticDimensions.RoadBottomHeightMeters;
-		double sidewalkTop = RealisticDimensions.SidewalkSurfaceHeightMeters;
 		double sidewalkWidth = RealisticDimensions.SidewalkWidthMeters;
 
 		foreach (PlacedRoad road in layout.Roads)
 		{
+			double verticalOffset = road.IsTunnel
+				? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadSurfaceHeightMeters
+				: road.VerticalOffsetMeters;
+			double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters + verticalOffset;
+			double bottomHeight = road.IsTunnel
+				? roadHeight - RealisticDimensions.RoadThicknessMeters
+				: RealisticDimensions.RoadBottomHeightMeters + verticalOffset;
+			double sidewalkTop = road.IsTunnel
+				? roadHeight
+				: RealisticDimensions.SidewalkSurfaceHeightMeters + verticalOffset;
 			Vec3[] centerline = SimplifyCenterline(road.Centerline, CenterlineToleranceMeters(road.Width));
 			double halfWidth = road.Width * 0.5;
 			bool leftSidewalk = road.Source.HasSidewalkLeft;
@@ -679,6 +725,11 @@ public static class MapExporter
 				// Perpendicular vector (rotate 90 degrees CCW); positive offsets are the way's left side.
 				Vec3 perp = new Vec3(-dir.Z, 0, dir.X);
 
+				double segmentRoadHeight = road.IsTunnel ? RealisticDimensions.TunnelRoadSurfaceDepthMeters : roadHeight;
+				double segmentBottomHeight = road.IsTunnel
+					? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadThicknessMeters
+					: bottomHeight;
+				double segmentSidewalkTop = sidewalkTop;
 				// Four corners of the road segment in local map metres
 				Vec3 c1 = new(a.X + perp.X * halfWidth, 0, a.Z + perp.Z * halfWidth);
 				Vec3 c2 = new(a.X - perp.X * halfWidth, 0, a.Z - perp.Z * halfWidth);
@@ -690,14 +741,14 @@ public static class MapExporter
 					sw.Write("\n{\n");
 					brushCount++;
 					planeDefinitions += part.Count + 2;
-					WriteConvexPrismFaces(sw, part, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
+					WriteConvexPrismFaces(sw, part, segmentRoadHeight, segmentBottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
 					sw.Write("}\n");
 				}
 
 				// Raised kerb-side sidewalk strips flank the carriageway above the road surface.
-				if (leftSidewalk)
-					WriteSidewalkSegment(sw, a, b, perp, halfWidth, halfWidth + sidewalkWidth, sidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				if (rightSidewalk)
+				if (!road.IsTunnel && leftSidewalk)
+					WriteSidewalkSegment(sw, a, b, perp, halfWidth, halfWidth + sidewalkWidth, segmentSidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				if (!road.IsTunnel && rightSidewalk)
 					WriteSidewalkSegment(sw, a, b, perp, -halfWidth - sidewalkWidth, -halfWidth, sidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			}
 		}

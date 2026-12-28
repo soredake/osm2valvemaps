@@ -162,7 +162,52 @@ public static class VmfExporter
 			sw.Write("\t}\n");
 
 			sw.Write("}\n");
+
+			if (RoofGeometry.IsPitched(building.Source.RoofShape))
+				WriteRoofSolid(sw, part, topMeters, RoofGeometry.HeightMeters(building, part), palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 		}
+	}
+
+	/// <summary>Writes one pitched roof cap (pyramid) as a solid over a convex footprint part.</summary>
+	private static void WriteRoofSolid(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		if (roofHeightMeters <= 0 || part.Count < 3)
+			return;
+		var points = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			points[i] = part.At(i);
+		Vec3 apexLocal = RoofGeometry.Apex(points);
+		Vec3 apex = ExportHelpers.ToMapCoordinates(apexLocal, topMeters + roofHeightMeters, unitsPerMeter);
+
+		sw.Write("solid\n{\n");
+		sw.Write($"\t\"id\" \"{nextId++}\"\n");
+		solidCount++;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 a = part.At(j);
+			Vec3 b = part.At(j + 1);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteBuildingSide(sw, v1, v2, apex, uaxis, material);
+		}
+		double h = topMeters * unitsPerMeter;
+		sw.Write("\tside\n\t{\n");
+		sw.Write($"\t\t\"plane\" \"({new Vec3(0, 0, h)}) ({new Vec3(50, 0, h)}) ({new Vec3(50, 50, h)})\"\n");
+		sw.Write($"\t\t\"material\" \"{material}\"\n");
+		sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
+		sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
+		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
+		sw.Write("\t}\n");
+		sw.Write("}\n");
 	}
 
 	private static void WriteBuildingSide(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, Vec3 uaxis, string material)
@@ -238,13 +283,20 @@ public static class VmfExporter
 		if (layout.Roads.Count == 0)
 			return;
 
-		double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters;
-		double bottomHeight = RealisticDimensions.RoadBottomHeightMeters;
-		double sidewalkTop = RealisticDimensions.SidewalkSurfaceHeightMeters;
 		double sidewalkWidth = RealisticDimensions.SidewalkWidthMeters;
 
 		foreach (PlacedRoad road in layout.Roads)
 		{
+			double verticalOffset = road.IsTunnel
+				? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadSurfaceHeightMeters
+				: road.VerticalOffsetMeters;
+			double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters + verticalOffset;
+			double bottomHeight = road.IsTunnel
+				? roadHeight - RealisticDimensions.RoadThicknessMeters
+				: RealisticDimensions.RoadBottomHeightMeters + verticalOffset;
+			double sidewalkTop = road.IsTunnel
+				? roadHeight
+				: RealisticDimensions.SidewalkSurfaceHeightMeters + verticalOffset;
 			Vec3[] centerline = road.Centerline;
 			double halfWidth = road.Width * 0.5;
 
@@ -270,7 +322,7 @@ public static class VmfExporter
 
 				WritePrismSolid(sw, nextId++, corners, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
 
-				if (road.Source.HasSidewalkLeft)
+				if (!road.IsTunnel && road.Source.HasSidewalkLeft)
 				{
 					Polygon left = new Polygon(new[]
 					{
@@ -282,7 +334,7 @@ public static class VmfExporter
 					WritePrismSolid(sw, nextId++, left, sidewalkTop, bottomHeight, palette.Wall, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
 				}
 
-				if (road.Source.HasSidewalkRight)
+				if (!road.IsTunnel && road.Source.HasSidewalkRight)
 				{
 					Polygon right = new Polygon(new[]
 					{

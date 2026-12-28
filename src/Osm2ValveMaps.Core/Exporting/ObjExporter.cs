@@ -112,6 +112,34 @@ public static class ObjExporter
 				faceCount++;
 			}
 
+			if (RoofGeometry.IsPitched(building.Source.RoofShape))
+			{
+				sw.Write("usemtl roof_mat\ns off\n");
+				foreach (Polygon part in building.Parts)
+				{
+					double roofHeight = RoofGeometry.HeightMeters(building, part);
+					if (roofHeight <= 0 || part.Count < 3)
+						continue;
+					var points = new Vec3[part.Count];
+					for (int i = 0; i < part.Count; i++)
+						points[i] = part.At(i);
+					Vec3 apexLocal = RoofGeometry.Apex(points);
+					Vec3 apex = ExportHelpers.ToObjCoordinates(apexLocal, topMeters + roofHeight, unitsPerMeter);
+					for (int j = 0; j < part.Count; j++)
+					{
+						Vec3 a = part.At(j);
+						Vec3 b = part.At(j + 1);
+						long first = vertexCount + 1;
+						sw.Write($"v {ExportHelpers.ToObjCoordinates(a, topMeters, unitsPerMeter)}\n");
+						sw.Write($"v {apex}\n");
+						sw.Write($"v {ExportHelpers.ToObjCoordinates(b, topMeters, unitsPerMeter)}\n");
+						vertexCount += 3;
+						sw.Write($"f {first} {first + 1} {first + 2}\n");
+						faceCount++;
+					}
+				}
+			}
+
 			sw.Write("\n");
 		}
 
@@ -126,7 +154,14 @@ public static class ObjExporter
 		const string topMark = "s off\n";
 
 		foreach (PlacedRoad road in layout.Roads)
-			WriteRibbonObj(sw, road.Centerline, road.Width, 0, -0.1, 0.1, "road_mat", "road_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+		{
+			double roadTop = road.IsTunnel
+				? RealisticDimensions.TunnelRoadSurfaceDepthMeters
+				: RealisticDimensions.RoadSurfaceHeightMeters + road.VerticalOffsetMeters;
+			WriteRibbonObj(sw, road.Centerline, road.Width, 0,
+				roadTop - RealisticDimensions.RoadThicknessMeters, roadTop,
+				"road_mat", "road_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+		}
 
 		foreach (PlacedVegetation veg in layout.Vegetation)
 		{

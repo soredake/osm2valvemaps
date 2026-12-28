@@ -75,14 +75,14 @@ public class OsmReaderTests
 	}
 
 	[Fact]
-	public void LoadXml_SkipsTunnelHighwaysAtGroundLevel()
+	public void LoadXml_KeepsTunnelHighwaysForUndergroundPlacement()
 	{
 		string xml = Osm(Bounds + SquareNodes
 			+ """<way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="tunnel" v="yes"/></way>""");
 
 		OsmMap map = OsmReader.LoadXml(xml);
 
-		Assert.Empty(map.Roads);
+		Assert.True(Assert.Single(map.Roads).IsTunnel);
 	}
 
 	[Fact]

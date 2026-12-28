@@ -89,7 +89,7 @@ its name hash. The console prints the legend for the textures in the image.
 
 | Source layer | Brush shape | Materials |
 | --- | --- | --- |
-| Building part | Extruded convex footprint from `min_height` to `height` | sides `--wall`, top `--roof`, bottom `--ceiling` |
+| Building part | Extruded convex footprint from `min_height` to `height`; non-flat `roof:shape` adds a pyramid cap brush per convex part | sides `--wall`, top `--roof`, bottom `--ceiling` |
 | Shell | Six axis-aligned boxes: four sky side walls, roof, ground slab | `--sky`, ground `--ground` |
 | Road / path | One box prism per centreline segment, width from `width`/`lanes`/type | top `--road`, sides `--wall`, bottom `--ground` (road colour from `--road`) |
 | Railway | Ballast ribbon plus two steel rail ribbons at half gauge | `--rail-bed`, `--rail-steel` |

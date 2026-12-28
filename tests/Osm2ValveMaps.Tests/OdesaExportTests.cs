@@ -14,7 +14,7 @@ public class OdesaExportTests
 		["OUT_WALL1A"] = 6488,     // building walls, road/sidewalk sides, poles, signs
 		["OUT_GALV1"] = 1608,      // rails
 		["OUT_SHRB1"] = 1530,     // one crown cone per tree
-		["OUT_ROOF4"] = 1544,     // roofs, signal heads, wire
+		["OUT_ROOF4"] = 1549,     // roofs, pitched roof caps, signal heads, wire
 		["TRRM_WOOD"] = 1530,      // tree trunks
 		["C1A0_LABFLRB"] = 1370,  // building bottoms, zebra stripes, indoor slabs
 		["OUT_GRAVEL"] = 731,      // ground patches, road and sidewalk undersides
@@ -37,8 +37,8 @@ public class OdesaExportTests
 			layout,
 			new MapOptions { Target = MapTarget.Sven });
 
-		Assert.Equal(2388, result.Brushes);
-		Assert.Equal(15614, result.PlaneDefinitions);
+		Assert.Equal(2389, result.Brushes);
+		Assert.Equal(15619, result.PlaneDefinitions);
 		Assert.Equal(72, result.HiddenBrushesRemoved);
 		Assert.Equal(5, result.DiscardedDegenerateParts);
 		Assert.Equal(result.Brushes, MapExporter.CountSledgeSolids(mapPath));

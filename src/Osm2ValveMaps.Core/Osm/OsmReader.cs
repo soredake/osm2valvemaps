@@ -241,7 +241,9 @@ public static class OsmReader
 					tags.Add((key, value));
 			}
 
-			AddNodeTags(id, tags, nodes.ContainsKey(id), nodeVegetation, pointFeatures);
+			double? elevation = AddNodeTags(id, tags, nodes.ContainsKey(id), nodeVegetation, pointFeatures);
+			if (elevation is not null && nodes.TryGetValue(id, out OsmNode? node))
+				nodes[id] = node with { ElevationMeters = elevation };
 		}
 
 		if (invalidNodes > 0)
@@ -377,7 +379,7 @@ public static class OsmReader
 	/// Interprets the tags of a single node (tree, point feature). Both format readers call this,
 	/// so point classification is defined once.
 	/// </summary>
-	internal static void AddNodeTags(
+	internal static double? AddNodeTags(
 		long id,
 		IReadOnlyList<(string Key, string Value)> nodeTags,
 		bool nodeIsValid,
@@ -387,6 +389,7 @@ public static class OsmReader
 		VegetationType? vegType = null;
 		string? species = null;
 		double? vegHeight = null;
+		double? elevationMeters = null;
 		string? sourceTag = null;
 		var tags = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -412,6 +415,10 @@ public static class OsmReader
 				if (parsedVegHeight is > 0)
 					vegHeight = parsedVegHeight;
 			}
+			else if (key == "ele")
+			{
+				elevationMeters = ParseElevation(value);
+			}
 		}
 
 		if (vegType.HasValue)
@@ -431,6 +438,8 @@ public static class OsmReader
 				tags.TryGetValue(TrafficSignalsDirectionTag, out string? dir1) ? dir1
 					: tags.TryGetValue(DirectionTag, out string? dir2) ? dir2 : null));
 		}
+
+		return elevationMeters;
 	}
 
 	internal sealed class ParsedOsm
@@ -445,6 +454,7 @@ public static class OsmReader
 		public Dictionary<long, WayInfo> WaysById { get; init; } = new();
 		public List<BuildingRelation> BuildingRelations { get; init; } = new();
 		public List<MultipolygonBuilding> MultipolygonBuildings { get; init; } = new();
+		public List<MultipolygonWater> MultipolygonWaters { get; init; } = new();
 		public LayerCollections Layers { get; init; } = new();
 		public List<OsmRoad> Roads { get; init; } = new();
 		public List<OsmVegetation> WayVegetation { get; init; } = new();
@@ -546,6 +556,8 @@ public static class OsmReader
 				outer.Levels ??= multipolygon.Levels;
 				outer.BuildingKind ??= multipolygon.BuildingKind;
 				outer.Name ??= multipolygon.Name;
+				outer.RoofShape ??= multipolygon.RoofShape;
+				outer.RoofHeight ??= multipolygon.RoofHeight;
 				relationPartIds.Add(outerId);
 
 				if (innerRings.Count > 0)
@@ -581,6 +593,33 @@ public static class OsmReader
 			else
 				buildings.Add(building);
 		}
+
+		var buildsWater = parsed.MultipolygonWaters;
+		int waterInnerCount = 0;
+		foreach (MultipolygonWater relation in buildsWater)
+		{
+			List<long[]> outerRings = JoinWayRings(relation.OuterWayIds, waysById);
+			var innerRings = new List<long[]>();
+			foreach (long[] inner in JoinWayRings(relation.InnerWayIds, waysById))
+			{
+				long[] opened = OpenRing(inner);
+				if (opened.Length >= 3 && opened.All(nodes.ContainsKey))
+					innerRings.Add(opened);
+			}
+			foreach (long[] outer in outerRings)
+			{
+				long[] opened = OpenRing(outer);
+				if (opened.Length < 3 || !opened.All(nodes.ContainsKey))
+					continue;
+				layers.WaterBodies.Add(new OsmWaterBody(relation.Id, opened, relation.WaterType, relation.Name, false, 0)
+				{
+					InnerNodeIds = innerRings
+				});
+				waterInnerCount += innerRings.Count;
+			}
+		}
+		if (waterInnerCount > 0)
+			layers.RelationWarnings.Add($"Cut {waterInnerCount} multipolygon inner ring(s) out of water bodies as islands.");
 
 		// Expand boundary relations into full boundary ways (deduplicated against tagged ways).
 		var directBoundaryWayIds = new HashSet<long>(layers.Boundaries.Select(b => b.Id));
@@ -685,6 +724,11 @@ public static class OsmReader
 		double? height = null;
 		double? minHeight = null;
 		double? levels = null;
+		string? roofShape = null;
+		double? roofHeight = null;
+		bool? isEmbankment = null;
+		double? featureHeight = null;
+		double? elevationMeters = null;
 
 		// Road fields
 		string? highwayType = null;
@@ -754,20 +798,15 @@ public static class OsmReader
 					break;
 				case "building:part":
 					if (IsNo(value))
-					{
 						partExplicitlyNo = true;
-					}
 					else
-					{
 						isBuildingPart = true;
-					}
 					break;
 				case DefaultHeightTag:
 					double? parsedHeight = MeasurementParser.ParseLength(value);
 					if (parsedHeight is > 0)
 					{
-						// If we're parsing a road/vegetation, this could be vegetation height
-						// For buildings, it's building height
+						featureHeight = parsedHeight;
 						if (highwayType is not null || vegType.HasValue)
 							vegHeight = parsedHeight;
 						else
@@ -775,14 +814,31 @@ public static class OsmReader
 					}
 					break;
 				case DefaultMinHeightTag:
-					double? parsedMinHeight = MeasurementParser.ParseLength(value);
-					if (parsedMinHeight is not null)
-						minHeight = parsedMinHeight;
-					break;
+				double? parsedMinHeight = MeasurementParser.ParseLength(value);
+				if (parsedMinHeight is not null)
+					minHeight = parsedMinHeight;
+				break;
 				case DefaultLevelsTag:
 					double? parsedLevels = MeasurementParser.ParseLevels(value);
 					if (parsedLevels is not null)
 						levels = parsedLevels;
+					break;
+				case "roof:shape":
+					if (!string.IsNullOrWhiteSpace(value))
+						roofShape = value.Trim().ToLowerInvariant();
+					break;
+				case "roof:height":
+					roofHeight = MeasurementParser.ParseLength(value);
+					break;
+				case "embankment":
+					if (IsYes(value)) isEmbankment = true;
+					else if (IsNo(value)) isEmbankment = false;
+					break;
+				case "cutting":
+					if (IsYes(value)) isEmbankment = false;
+					break;
+				case "ele":
+					elevationMeters = ParseElevation(value);
 					break;
 				case HighwayTag:
 					if (SupportedHighwayTypes.Contains(value))
@@ -925,7 +981,12 @@ public static class OsmReader
 			BuildingKind = buildingKind,
 			Name = name,
 			AddressStreet = addressStreet,
-			HouseNumber = houseNumber
+			HouseNumber = houseNumber,
+			RoofShape = roofShape,
+			RoofHeight = roofHeight,
+			IsEmbankment = isEmbankment,
+			FeatureHeight = featureHeight,
+			ElevationMeters = elevationMeters
 		};
 		ways.Add(way);
 		waysById[id] = way;
@@ -933,16 +994,18 @@ public static class OsmReader
 		bool isBuildingPassage = string.Equals(tunnelValue, BuildingPassageValue, StringComparison.OrdinalIgnoreCase);
 
 		// Build road if highway tag present (building passages become indoor corridors instead).
-		// Tunnel ways have no elevation/portal model, so drawing them at ground level would cut
-		// straight through buildings; omit them rather than emit overlapping solid roads.
-		if (highwayType is not null && !isBuildingPassage && !isTunnel && nodeIds.Length >= 2)
+		// Tunnels are kept and placed below ground by MapLayout using their layer/tunnel tags.
+		if (highwayType is not null && !isBuildingPassage && nodeIds.Length >= 2)
 		{
 			var road = new OsmRoad(id, nodeIds, highwayType, name, layer, isBridge, isTunnel, width, surface, oneway, lanes)
 			{
 				TunnelValue = tunnelValue,
 				Sidewalk = sidewalk,
 				SidewalkLeft = sidewalkLeft,
-				SidewalkRight = sidewalkRight
+				SidewalkRight = sidewalkRight,
+				IsEmbankment = isEmbankment,
+				FeatureHeight = featureHeight,
+				ElevationMeters = elevationMeters
 			};
 			roads.Add(road);
 		}
@@ -1115,6 +1178,70 @@ public static class OsmReader
 		return distinct.Count >= 3;
 	}
 
+	/// <summary>Joins member ways of a multipolygon into closed/open rings, stitching endpoints when needed.</summary>
+	private static List<long[]> JoinWayRings(IEnumerable<long> wayIds, IReadOnlyDictionary<long, WayInfo> waysById)
+	{
+		var segments = new List<List<long>>();
+		foreach (long wayId in wayIds)
+		{
+			if (waysById.TryGetValue(wayId, out WayInfo? way) && way.NodeIds.Length >= 2)
+				segments.Add(new List<long>(way.NodeIds));
+		}
+
+		var rings = new List<long[]>();
+		while (segments.Count > 0)
+		{
+			List<long> ring = segments[0];
+			segments.RemoveAt(0);
+			if (ring[0] == ring[^1])
+			{
+				if (ring.Count >= 3)
+					rings.Add(ring.ToArray());
+				continue;
+			}
+
+			bool extended = true;
+			while (extended && segments.Count > 0)
+			{
+				extended = false;
+				for (int i = 0; i < segments.Count; i++)
+				{
+					List<long> segment = segments[i];
+					if (segment[0] == ring[^1])
+					{
+						ring.AddRange(segment.Skip(1));
+					}
+					else if (segment[^1] == ring[^1])
+					{
+						for (int j = segment.Count - 2; j >= 0; j--)
+							ring.Add(segment[j]);
+					}
+					else if (segment[0] == ring[0])
+					{
+						ring.InsertRange(0, segment.Take(segment.Count - 1).Reverse());
+					}
+					else if (segment[^1] == ring[0])
+					{
+						ring.InsertRange(0, segment.Take(segment.Count - 1));
+					}
+					else
+					{
+						continue;
+					}
+					segments.RemoveAt(i);
+					extended = true;
+					break;
+				}
+				if (ring[0] == ring[^1])
+					break;
+			}
+
+			if (ring.Count >= 3)
+				rings.Add(ring.ToArray());
+		}
+		return rings;
+	}
+
 	/// <summary>Returns the open ring (closing node removed, consecutive duplicates collapsed) for polygon ways.</summary>
 	private static long[] OpenRing(IReadOnlyList<long> nodeIds)
 	{
@@ -1163,6 +1290,8 @@ public static class OsmReader
 	}
 
 	private static bool IsYes(string value) => string.Equals(value.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
+
+	private static double? ParseElevation(string value) => MeasurementParser.ParseLength(value);
 
 	private static OsmBuilding? TryBuildBuilding(
 		WayInfo way,
@@ -1241,7 +1370,9 @@ public static class OsmReader
 			BuildingKind = way.BuildingKind,
 			Name = way.Name,
 			AddressStreet = way.AddressStreet,
-			HouseNumber = way.HouseNumber
+			HouseNumber = way.HouseNumber,
+			RoofShape = way.RoofShape,
+			RoofHeight = way.RoofHeight
 		};
 	}
 
@@ -1279,11 +1410,31 @@ public static class OsmReader
 						GetTag("building") is { Length: > 0 } kind ? kind : null,
 						GetTag(NameTag) is { Length: > 0 } relName ? relName : null,
 						GetTag(AddrStreetTag) is { Length: > 0 } street ? street : null,
-						GetTag(AddrHouseNumberTag) is { Length: > 0 } house ? house : null));
+						GetTag(AddrHouseNumberTag) is { Length: > 0 } house ? house : null,
+						GetTag("roof:shape") is { Length: > 0 } roofShape ? roofShape.Trim().ToLowerInvariant() : null,
+						MeasurementParser.ParseLength(GetTag("roof:height"))));
 				}
-				else if (inner.Count > 0)
+				else
 				{
-					layers.RelationWarnings.Add($"Multipolygon relation {id} has inner rings; holes are not cut out yet (outer member ways are still imported).");
+					string waterType = GetTag(WaterTag);
+					if (waterType.Length == 0 && string.Equals(GetTag(NaturalTag), "water", StringComparison.OrdinalIgnoreCase))
+						waterType = "water";
+					string waterway = GetTag(WaterwayTag);
+					if (waterType.Length == 0 && waterway.EndsWith("_bank", StringComparison.OrdinalIgnoreCase))
+						waterType = waterway;
+					if (waterType.Length > 0 && outer.Count > 0)
+					{
+						parsed.MultipolygonWaters.Add(new MultipolygonWater(
+							id,
+							outer,
+							inner,
+							waterType,
+							GetTag(NameTag) is { Length: > 0 } waterName ? waterName : null));
+					}
+					else if (inner.Count > 0)
+					{
+						layers.RelationWarnings.Add($"Multipolygon relation {id} has inner rings; holes are not cut out yet (outer member ways are still imported).");
+					}
 				}
 				break;
 			}
@@ -1384,6 +1535,11 @@ public static class OsmReader
 		public string? Name { get; set; }
 		public string? AddressStreet { get; init; }
 		public string? HouseNumber { get; init; }
+		public string? RoofShape { get; set; }
+		public double? RoofHeight { get; set; }
+		public bool? IsEmbankment { get; set; }
+		public double? FeatureHeight { get; set; }
+		public double? ElevationMeters { get; set; }
 	}
 
 	/// <summary>Collections populated while parsing layered way/relation features.</summary>
@@ -1416,5 +1572,9 @@ public static class OsmReader
 		string? BuildingKind,
 		string? Name,
 		string? AddressStreet,
-		string? HouseNumber);
+		string? HouseNumber,
+		string? RoofShape,
+		double? RoofHeight);
+
+	internal sealed record MultipolygonWater(long Id, List<long> OuterWayIds, List<long> InnerWayIds, string WaterType, string? Name);
 }
