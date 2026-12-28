@@ -436,7 +436,12 @@ public static class OsmReader
 				layer,
 				tags.TryGetValue(NameTag, out string? pointName) ? pointName : null,
 				tags.TryGetValue(TrafficSignalsDirectionTag, out string? dir1) ? dir1
-					: tags.TryGetValue(DirectionTag, out string? dir2) ? dir2 : null));
+					: tags.TryGetValue(DirectionTag, out string? dir2) ? dir2 : null)
+			{
+				Kerb = tags.TryGetValue("kerb", out string? kerb) ? kerb : null,
+				CrossingMarkings = tags.TryGetValue("crossing:markings", out string? markings) ? markings : null,
+				CrossingIsland = tags.TryGetValue("crossing:island", out string? island) && IsYes(island),
+			});
 		}
 
 		return elevationMeters;

@@ -925,7 +925,7 @@ public static class MapExporter
 				: RealisticDimensions.RoadBottomHeightMeters + verticalOffset;
 			double sidewalkTop = road.IsTunnel
 				? roadHeight
-				: RealisticDimensions.SidewalkSurfaceHeightMeters + verticalOffset;
+				: RealisticDimensions.SidewalkSurfaceFor(road.Source.Kerb) + verticalOffset;
 			Vec3[] centerline = SimplifyCenterline(road.Centerline, CenterlineToleranceMeters(road.Width));
 			double halfWidth = road.Width * 0.5;
 			bool leftSidewalk = road.Source.HasSidewalkLeft;
@@ -1763,6 +1763,17 @@ public static class MapExporter
 					Vec3 stripe = RotateLocalOffset(pos, i * 1.5, 0, acrossYaw);
 					// Reference: zebra crossing width 4 m.
 					WriteLocalBox(sw, stripe, 0.12, 0.5, 4.0, 0.04, palette.Ceiling, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+				}
+				if (point.CrossingIsland)
+					WriteLocalBox(sw, pos, 0.12, 2.4, 1.0, 0.18, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+				if (point.Kerb is "raised" or "lowered" or "flush")
+				{
+					double curb = RealisticDimensions.CurbHeightFor(point.Kerb);
+					if (curb > 0.05)
+					{
+						WriteLocalBox(sw, RotateLocalOffset(pos, 2.45, 0, acrossYaw), 0.12, 0.2, 4.0, curb, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+						WriteLocalBox(sw, RotateLocalOffset(pos, -2.45, 0, acrossYaw), 0.12, 0.2, 4.0, curb, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+					}
 				}
 				break;
 			case OsmPointKind.GiveWay:

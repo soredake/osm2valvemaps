@@ -65,6 +65,17 @@ public class OdesaExportTests
 	}
 
 	[Fact]
+	public void Odesa_ResolvesServiceSidewalkWidthAndBuildingYesHeight()
+	{
+		MapLayout layout = BuildOdesaLayout();
+
+		Assert.Equal(1.5, RealisticDimensions.SidewalkWidthFor("service"));
+		Assert.Equal(5.0, RealisticDimensions.DefaultRoadWidthMeters("service"));
+		PlacedBuilding yes = layout.Buildings.First(building => building.Source.BuildingKind == "yes");
+		Assert.True(yes.Height > 0, "building=yes must resolve to a positive height");
+	}
+
+	[Fact]
 	public void Convert_Odesa_ReportsGoldSrcBudgetWarningWithTilingHint()
 	{
 		using var temp = new TempDirectory();

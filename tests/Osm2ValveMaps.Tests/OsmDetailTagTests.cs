@@ -62,4 +62,27 @@ public class OsmDetailTagTests
 		OsmRoad road = Assert.Single(map.Roads);
 		Assert.Equal(3, road.Lanes);
 	}
+
+	[Fact]
+	public void CrossingPointKeepsKerbAndIslandFlags()
+	{
+		const string xml = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+				<node id="1" lat="46.4800" lon="30.7200">
+					<tag k="highway" v="crossing"/>
+					<tag k="kerb" v="raised"/>
+					<tag k="crossing:island" v="yes"/>
+					<tag k="crossing:markings" v="zebra"/>
+				</node>
+			</osm>
+			""";
+
+		OsmMap map = OsmReader.LoadXml(xml);
+		OsmPointFeature point = Assert.Single(map.PointFeatures);
+		Assert.Equal(OsmPointKind.Crossing, point.Kind);
+		Assert.Equal("raised", point.Kerb);
+		Assert.True(point.CrossingIsland);
+		Assert.Equal("zebra", point.CrossingMarkings);
+	}
 }

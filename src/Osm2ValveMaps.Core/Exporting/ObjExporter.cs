@@ -298,6 +298,17 @@ public static class ObjExporter
 				for (int i = -2; i <= 2; i++)
 					// Reference: zebra crossing width 4 m.
 					WriteBoxObj(sw, new Vec3(pos.X + i * 0.9, 0, pos.Z), ground + 0.12, 0.5, 4.0, 0.04, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				if (point.CrossingIsland)
+					WriteBoxObj(sw, pos, ground + 0.12, 2.4, 1.0, 0.18, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				if (point.Kerb is "raised" or "lowered" or "flush")
+				{
+					double curb = RealisticDimensions.CurbHeightFor(point.Kerb);
+					if (curb > 0.05)
+					{
+						WriteBoxObj(sw, new Vec3(pos.X + 2.45, 0, pos.Z), ground + 0.12, 0.2, 4.0, curb, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+						WriteBoxObj(sw, new Vec3(pos.X - 2.45, 0, pos.Z), ground + 0.12, 0.2, 4.0, curb, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+					}
+				}
 				break;
 			case OsmPointKind.GiveWay:
 			case OsmPointKind.StopSign:

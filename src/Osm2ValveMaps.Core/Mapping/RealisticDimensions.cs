@@ -130,6 +130,18 @@ public static class RealisticDimensions
 	/// <summary>Kerb height: the sidewalk surface sits this far above the carriageway, in metres.</summary>
 	public const double CurbHeightMeters = 0.15;
 
+	/// <summary>Resolves a curb height from an OSM <c>kerb=*</c> tag; defaults to the standard curb.</summary>
+	public static double CurbHeightFor(string? kerb) => kerb?.ToLowerInvariant() switch
+	{
+		"flush" or "no" => 0.02,
+		"lowered" => 0.05,
+		"raised" => 0.18,
+		_ => CurbHeightMeters,
+	};
+
+	/// <summary>Sidewalk surface height above zero ground for the given curb height.</summary>
+	public static double SidewalkSurfaceFor(string? kerb) => RoadSurfaceHeightMeters + CurbHeightFor(kerb);
+
 	/// <summary>Top of a sidewalk above ground level, in metres; derived from the road, never independent.</summary>
 	public const double SidewalkSurfaceHeightMeters = RoadSurfaceHeightMeters + CurbHeightMeters;
 

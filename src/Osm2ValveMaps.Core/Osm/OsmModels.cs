@@ -470,6 +470,12 @@ public sealed class OsmPointFeature
 	public OsmLayer Layer { get; }
 	public string? Name { get; }
 	public string? Direction { get; }
+	/// <summary>Raw OSM kerb=* value on a crossing node (flush, lowered, raised).</summary>
+	public string? Kerb { get; init; }
+	/// <summary>Raw OSM crossing:markings=* value on a crossing node.</summary>
+	public string? CrossingMarkings { get; init; }
+	/// <summary>True when a crossing has a refuge island (crossing:island=yes).</summary>
+	public bool CrossingIsland { get; init; }
 }
 
 /// <summary>A water polygon (natural=water, waterway=*bank) or linear waterway (river, stream, canal).</summary>
