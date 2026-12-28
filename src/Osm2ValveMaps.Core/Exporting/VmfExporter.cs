@@ -121,11 +121,17 @@ public static class VmfExporter
 		var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
 		double bottomMeters = extent.BottomMeters + building.GroundHeightMeters;
 		double topMeters = extent.TopMeters + building.GroundHeightMeters;
+		bool pitched = RoofGeometry.IsPitched(building.Source.RoofShape);
 		double h1 = bottomMeters * unitsPerMeter;
-		double h2 = topMeters * unitsPerMeter;
 
 		foreach (Polygon part in building.Parts)
 		{
+			double roofHeight = pitched ? RoofGeometry.HeightMeters(building, part) : 0;
+			double eaveMeters = pitched
+				? RoofGeometry.EaveTopMeters(building.Source, bottomMeters, topMeters, roofHeight)
+				: topMeters;
+			double h2 = eaveMeters * unitsPerMeter;
+
 			sw.Write("solid\n{\n");
 			sw.Write($"\t\"id\" \"{nextId++}\"\n");
 			solidCount++;
@@ -138,7 +144,7 @@ public static class VmfExporter
 				// Wall plane: two points at the bottom edge, one at the top of the next edge.
 				Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
 				Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
-				Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+				Vec3 v3 = ExportHelpers.ToMapCoordinates(b, eaveMeters, unitsPerMeter);
 				Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 
 				WriteBuildingSide(sw, v1, v2, v3, uaxis, palette.Wall);
@@ -163,8 +169,8 @@ public static class VmfExporter
 
 			sw.Write("}\n");
 
-			if (RoofGeometry.IsPitched(building.Source.RoofShape))
-				WriteRoofSolid(sw, part, topMeters, RoofGeometry.HeightMeters(building, part), palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+			if (pitched)
+				WriteRoofSolid(sw, part, eaveMeters, roofHeight, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 		}
 	}
 
@@ -326,6 +332,38 @@ public static class VmfExporter
 				Polygon corners = new Polygon(new[] { c1, c2, c3, c4 }).EnsureCcw();
 
 				WritePrismSolid(sw, nextId++, corners, segmentRoadHeight, segmentBottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+
+				if (road.IsTunnel)
+				{
+					const double wallThickness = 0.3;
+					double ceilingBottom = segmentRoadHeight + RealisticDimensions.TunnelHeadroomMeters;
+					double ceilingTop = ceilingBottom + RealisticDimensions.RoadThicknessMeters;
+					double outer = halfWidth + wallThickness;
+					Polygon ceiling = new Polygon(new[]
+					{
+						new Vec3(a.X + perp.X * outer, 0, a.Z + perp.Z * outer),
+						new Vec3(a.X - perp.X * outer, 0, a.Z - perp.Z * outer),
+						new Vec3(b.X - perp.X * outer, 0, b.Z - perp.Z * outer),
+						new Vec3(b.X + perp.X * outer, 0, b.Z + perp.Z * outer),
+					}).EnsureCcw();
+					WritePrismSolid(sw, nextId++, ceiling, ceilingTop, ceilingBottom, palette.Wall, palette.Wall, palette.Wall, unitsPerMeter, ref solidCount);
+					Polygon leftWall = new Polygon(new[]
+					{
+						new Vec3(a.X + perp.X * halfWidth, 0, a.Z + perp.Z * halfWidth),
+						new Vec3(a.X + perp.X * outer, 0, a.Z + perp.Z * outer),
+						new Vec3(b.X + perp.X * outer, 0, b.Z + perp.Z * outer),
+						new Vec3(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth),
+					}).EnsureCcw();
+					WritePrismSolid(sw, nextId++, leftWall, ceilingTop, segmentBottomHeight, palette.Wall, palette.Wall, palette.Wall, unitsPerMeter, ref solidCount);
+					Polygon rightWall = new Polygon(new[]
+					{
+						new Vec3(a.X - perp.X * outer, 0, a.Z - perp.Z * outer),
+						new Vec3(a.X - perp.X * halfWidth, 0, a.Z - perp.Z * halfWidth),
+						new Vec3(b.X - perp.X * halfWidth, 0, b.Z - perp.Z * halfWidth),
+						new Vec3(b.X - perp.X * outer, 0, b.Z - perp.Z * outer),
+					}).EnsureCcw();
+					WritePrismSolid(sw, nextId++, rightWall, ceilingTop, segmentBottomHeight, palette.Wall, palette.Wall, palette.Wall, unitsPerMeter, ref solidCount);
+				}
 
 				if (!road.IsTunnel && road.Source.HasSidewalkLeft)
 				{

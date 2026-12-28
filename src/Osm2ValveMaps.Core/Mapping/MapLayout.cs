@@ -590,7 +590,9 @@ public sealed class MapLayout
 
 			placedBuildings.Add(new PlacedBuilding(building, footprint, parts)
 			{
-				GroundHeightMeters = terrain.HeightAt(footprint.Centroid().X, footprint.Centroid().Z)
+				// Level the building on the lowest terrain point under its footprint so it
+				// never floats over a downhill slope (Arnis flattens a platform under footprints).
+				GroundHeightMeters = footprint.Vertices.Min(v => terrain.HeightAt(v.X, v.Z))
 			});
 		}
 
@@ -612,7 +614,9 @@ public sealed class MapLayout
 				? road.Layer.Value * RealisticDimensions.RoadVerticalOffsetPerLayerMeters
 				: road.IsTunnel
 					? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadSurfaceHeightMeters
-					: road.IsBridge ? RealisticDimensions.RoadVerticalOffsetPerLayerMeters : 0.0;
+					: road.IsBridge
+						? Math.Max(RealisticDimensions.RoadVerticalOffsetPerLayerMeters, RealisticDimensions.BridgeClearanceMeters)
+						: 0.0;
 			if (road.IsEmbankment.HasValue)
 			{
 				double relief = road.FeatureHeight is > 0 and double explicitHeight
@@ -622,7 +626,7 @@ public sealed class MapLayout
 			}
 			placedRoads.Add(new PlacedRoad(road, clipped, width, verticalOffset, isTunnel)
 			{
-				GroundProfileMeters = SampleGroundProfile(clipped)
+				GroundProfileMeters = RoadProfile.Smooth(clipped, SampleGroundProfile(clipped))
 			});
 		}
 
@@ -907,7 +911,7 @@ public sealed class MapLayout
 					if (line is not null)
 						placedWaterBodies.Add(new PlacedWaterBody(water, null, line, Math.Clamp(water.WidthMeters, 0.5, 60))
 						{
-							GroundProfileMeters = SampleGroundProfile(line)
+							GroundProfileMeters = WaterSurface.Level(SampleGroundProfile(line))
 						});
 				}
 				else
@@ -1256,17 +1260,6 @@ public sealed class MapLayout
 		return inside;
 	}
 
-	private static double GetRoadWidth(OsmRoad road)
-	{
-		// Explicit width tag takes precedence
-		if (road.Width.HasValue)
-			return road.Width.Value;
-
-		// Estimate from lanes using real lane widths for the road class
-		if (road.Lanes.HasValue && road.Lanes.Value > 0)
-			return road.Lanes.Value * RealisticDimensions.LaneWidthMeters(road.HighwayType);
-
-		// Default carriageway/path widths by highway type (metres, see RealisticDimensions)
-		return RealisticDimensions.DefaultRoadWidthMeters(road.HighwayType);
-	}
+	private static double GetRoadWidth(OsmRoad road) =>
+		RealisticDimensions.ResolveRoadWidth(road.HighwayType, road.Width, road.Lanes);
 }

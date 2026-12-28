@@ -18,6 +18,21 @@ public sealed class TerrainElevation
 	/// <summary>How far the ground may rise or fall from the reference (lowest) sample.</summary>
 	public const double MaxOffsetMeters = 250.0;
 
+	/// <summary>MAD multiplier for rejecting mistagged <c>ele</c> outliers (normal-consistent ~3.5σ).</summary>
+	public const double OutlierMadScale = 3.5 * 1.4826;
+
+	/// <summary>Floor on the outlier cut so flat terrain still rejects one absurd elevation.</summary>
+	public const double MinOutlierDeviationMeters = 25.0;
+
+	/// <summary>Median of a non-empty height array (average of the two middle values for even counts).</summary>
+	private static double Median(double[] values)
+	{
+		double[] sorted = (double[])values.Clone();
+		Array.Sort(sorted);
+		int middle = sorted.Length / 2;
+		return sorted.Length % 2 == 0 ? (sorted[middle - 1] + sorted[middle]) * 0.5 : sorted[middle];
+	}
+
 	/// <summary>Number of nearby samples blended per lookup; keeps a ridge from bleeding into a valley.</summary>
 	private const int NeighbourCount = 8;
 
@@ -52,23 +67,34 @@ public sealed class TerrainElevation
 	public static TerrainElevation FromNodes(IEnumerable<OsmNode> nodes, MapProjection projection)
 	{
 		List<Vec3> raw = [];
-		double lowest = double.PositiveInfinity;
 		foreach (OsmNode node in nodes)
 		{
 			if (node.ElevationMeters is not double height || !double.IsFinite(height))
 				continue;
 			Vec3 point = projection.Project(node);
 			raw.Add(new Vec3(point.X, height, point.Z));
-			lowest = Math.Min(lowest, height);
 		}
 
 		if (raw.Count == 0)
 			return Flat;
 
-		// Store heights relative to the lowest sample so downstream Y offsets are small numbers.
-		var samples = new Vec3[raw.Count];
+		double[] heights = new double[raw.Count];
 		for (int i = 0; i < raw.Count; i++)
-			samples[i] = new Vec3(raw[i].X, raw[i].Y - lowest, raw[i].Z);
+			heights[i] = raw[i].Y;
+		double median = Median(heights);
+		double mad = Median(heights.Select(h => Math.Abs(h - median)).ToArray());
+		double threshold = Math.Max(OutlierMadScale * mad, MinOutlierDeviationMeters);
+		List<Vec3> kept = threshold > 0 && raw.Count >= 3
+			? raw.Where(p => Math.Abs(p.Y - median) <= threshold).ToList()
+			: raw;
+		if (kept.Count == 0)
+			kept = raw;
+
+		double lowest = kept.Min(p => p.Y);
+		// Store heights relative to the lowest sample so downstream Y offsets are small numbers.
+		var samples = new Vec3[kept.Count];
+		for (int i = 0; i < kept.Count; i++)
+			samples[i] = new Vec3(kept[i].X, kept[i].Y - lowest, kept[i].Z);
 		return new TerrainElevation(samples, lowest);
 	}
 

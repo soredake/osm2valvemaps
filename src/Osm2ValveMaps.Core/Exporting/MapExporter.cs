@@ -81,8 +81,7 @@ public static class MapExporter
 			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
 			double bottomMeters = extent.BottomMeters + building.GroundHeightMeters;
 			double topMeters = extent.TopMeters + building.GroundHeightMeters;
-			double h1 = bottomMeters * unitsPerMeter;
-			double h2 = topMeters * unitsPerMeter;
+			bool pitched = RoofGeometry.IsPitched(building.Source.RoofShape);
 
 			foreach (Polygon sourcePart in building.Parts)
 			{
@@ -95,6 +94,13 @@ public static class MapExporter
 
 				foreach (Polygon part in parts)
 				{
+					double roofHeight = pitched ? RoofGeometry.HeightMeters(building, part) : 0;
+					double eaveMeters = pitched
+						? RoofGeometry.EaveTopMeters(building.Source, bottomMeters, topMeters, roofHeight)
+						: topMeters;
+					double h1 = bottomMeters * unitsPerMeter;
+					double h2 = eaveMeters * unitsPerMeter;
+
 					sw.Write("\n{\n");
 					brushCount++;
 					planeDefinitions += part.Count + 2;
@@ -107,7 +113,7 @@ public static class MapExporter
 						Vec3 b = part.At(j);
 						Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
 						Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
-						Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+						Vec3 v3 = ExportHelpers.ToMapCoordinates(b, eaveMeters, unitsPerMeter);
 						Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 						WriteFace(sw, v1, v2, v3, palette.Wall, uaxis, new Vec3(0, 0, -1));
 					}
@@ -122,8 +128,8 @@ public static class MapExporter
 
 					sw.Write("}\n");
 
-					if (RoofGeometry.IsPitched(building.Source.RoofShape))
-						WriteRoofBrush(sw, part, topMeters, RoofGeometry.HeightMeters(building, part), palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, RoofGeometry.Form(building.Source.RoofShape), RoofGeometry.RidgeAxis(building.Source, part));
+					if (pitched)
+						WriteRoofBrush(sw, part, eaveMeters, roofHeight, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, RoofGeometry.Form(building.Source.RoofShape), RoofGeometry.RidgeAxis(building.Source, part));
 				}
 			}
 		}
@@ -597,6 +603,11 @@ public static class MapExporter
 			WriteShedBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions, ridgeAxis);
 			return;
 		}
+		if (form == RoofGeometry.RoofForm.Mansard)
+		{
+			WriteMansardBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			return;
+		}
 
 		var points = new Vec3[part.Count];
 		for (int i = 0; i < part.Count; i++)
@@ -617,6 +628,47 @@ public static class MapExporter
 			WriteFace(sw, v1, v2, apex, material, uaxis, new Vec3(0, 0, -1));
 		}
 		double h = topMeters * unitsPerMeter;
+		WriteFace(sw, new Vec3(0, 50, h), new Vec3(0, 0, h), new Vec3(50, 0, h), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		sw.Write("}\n");
+	}
+
+	/// <summary>
+	/// Mansard roof: a convex frustum whose steep lower slope rises from the eave ring to
+	/// an inset flat upper deck. The inset is 35 % of the footprint toward the centroid.
+	/// </summary>
+	private static void WriteMansardBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		if (roofHeightMeters <= 0 || part.Count < 3)
+			return;
+		var points = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			points[i] = part.At(i);
+		Vec3[] topRing = RoofGeometry.Inset(points, 0.35);
+		double apexHeight = topMeters + roofHeightMeters;
+
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += part.Count + 1;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 a = part.At(j + 1);
+			Vec3 b = part.At(j);
+			Vec3 topA = topRing[(j + 1) % points.Length];
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+			Vec3 v3 = ExportHelpers.ToMapCoordinates(topA, apexHeight, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteFace(sw, v1, v2, v3, material, uaxis, new Vec3(0, 0, -1));
+		}
+		double h = apexHeight * unitsPerMeter;
 		WriteFace(sw, new Vec3(0, 50, h), new Vec3(0, 0, h), new Vec3(50, 0, h), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
 		sw.Write("}\n");
 	}
@@ -923,6 +975,33 @@ public static class MapExporter
 					sw.Write("}\n");
 				}
 
+				// Tunnel shell: a ceiling slab at headroom height plus two side walls, so
+				// underground roads read as closed passages instead of open trenches.
+				if (road.IsTunnel)
+				{
+					const double wallThickness = 0.3;
+					double ceilingBottom = segmentRoadHeight + RealisticDimensions.TunnelHeadroomMeters;
+					double ceilingTop = ceilingBottom + RealisticDimensions.RoadThicknessMeters;
+					double outer = halfWidth + wallThickness;
+					Polygon ceiling = new Polygon(new[]
+					{
+						new Vec3(a.X + perp.X * outer, 0, a.Z + perp.Z * outer),
+						new Vec3(a.X - perp.X * outer, 0, a.Z - perp.Z * outer),
+						new Vec3(b.X - perp.X * outer, 0, b.Z - perp.Z * outer),
+						new Vec3(b.X + perp.X * outer, 0, b.Z + perp.Z * outer),
+					}).EnsureCcw();
+					foreach (Polygon part in PreparePrismParts(ceiling, unitsPerMeter))
+					{
+						sw.Write("\n{\n");
+						brushCount++;
+						planeDefinitions += part.Count + 2;
+						WriteConvexPrismFaces(sw, part, ceilingTop, ceilingBottom, palette.Wall, palette.Wall, palette.Wall, unitsPerMeter);
+						sw.Write("}\n");
+					}
+					WriteSidewalkSegment(sw, a, b, perp, halfWidth, outer, ceilingTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					WriteSidewalkSegment(sw, a, b, perp, -outer, -halfWidth, ceilingTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				}
+
 				// Raised kerb-side sidewalk strips flank the carriageway above the road surface.
 				if (!road.IsTunnel && leftSidewalk)
 					WriteSidewalkSegment(sw, a, b, perp, halfWidth, halfWidth + sidewalkWidth, segmentSidewalkTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
@@ -930,6 +1009,37 @@ public static class MapExporter
 					WriteSidewalkSegment(sw, a, b, perp, -halfWidth - sidewalkWidth, -halfWidth, segmentSidewalkTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			}
 		}
+
+		// Junction pads cover the seam where two carriageways overlap.
+		foreach (RoadJunction junction in RoadJunctions.Find(layout.Roads))
+		{
+			PlacedRoad? first = layout.Roads.FirstOrDefault(r => (int)r.Source.Id == junction.RoadAId);
+			double ground = first is not null && first.GroundProfileMeters.Count > 1
+				? SampleProfile(first, new Vec3(junction.X, 0, junction.Z))
+				: 0;
+			double top = RealisticDimensions.RoadSurfaceHeightMeters + 0.03 + ground;
+			double bottom = top - RealisticDimensions.RoadThicknessMeters;
+			Polygon pad = RegularPolygon(junction.X, junction.Z, junction.RadiusMeters, 8);
+			foreach (Polygon part in PreparePrismParts(pad, unitsPerMeter))
+			{
+				sw.Write("\n{\n");
+				brushCount++;
+				planeDefinitions += part.Count + 2;
+				WriteConvexPrismFaces(sw, part, top, bottom, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
+				sw.Write("}\n");
+			}
+		}
+	}
+
+	private static Polygon RegularPolygon(double x, double z, double radius, int sides)
+	{
+		var vertices = new Vec3[sides];
+		for (int i = 0; i < sides; i++)
+		{
+			double angle = 2 * Math.PI * i / sides;
+			vertices[i] = new Vec3(x + radius * Math.Cos(angle), 0, z + radius * Math.Sin(angle));
+		}
+		return new Polygon(vertices).EnsureCcw();
 	}
 
 	/// <summary>

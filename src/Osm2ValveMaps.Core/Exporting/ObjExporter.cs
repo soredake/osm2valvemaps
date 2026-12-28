@@ -65,6 +65,11 @@ public static class ObjExporter
 			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
 			double bottomMeters = extent.BottomMeters + building.GroundHeightMeters;
 			double topMeters = extent.TopMeters + building.GroundHeightMeters;
+			bool pitched = RoofGeometry.IsPitched(building.Source.RoofShape);
+			double footprintRoofHeight = pitched ? RoofGeometry.HeightMeters(building, building.Footprint) : 0;
+			double wallTopMeters = pitched
+				? RoofGeometry.EaveTopMeters(building.Source, bottomMeters, topMeters, footprintRoofHeight)
+				: topMeters;
 
 			// Flat roof: reverse the counter-clockwise X/Z order so the face normal points +Y.
 			sw.Write("usemtl roof_mat\ns off\n");
@@ -73,7 +78,7 @@ public static class ObjExporter
 				long first = vertexCount + 1;
 				for (int k = part.Count - 1; k >= 0; k--)
 				{
-					Vec3 vertex = ExportHelpers.ToObjCoordinates(part.At(k), topMeters, unitsPerMeter);
+					Vec3 vertex = ExportHelpers.ToObjCoordinates(part.At(k), wallTopMeters, unitsPerMeter);
 					sw.Write($"v {vertex}\n");
 					vertexCount++;
 				}
@@ -103,8 +108,8 @@ public static class ObjExporter
 				Vec3 a = footprint.At(j);
 				Vec3 b = footprint.At(j + 1);
 				long first = vertexCount + 1;
-				sw.Write($"v {ExportHelpers.ToObjCoordinates(a, topMeters, unitsPerMeter)}\n");
-				sw.Write($"v {ExportHelpers.ToObjCoordinates(b, topMeters, unitsPerMeter)}\n");
+				sw.Write($"v {ExportHelpers.ToObjCoordinates(a, wallTopMeters, unitsPerMeter)}\n");
+				sw.Write($"v {ExportHelpers.ToObjCoordinates(b, wallTopMeters, unitsPerMeter)}\n");
 				sw.Write($"v {ExportHelpers.ToObjCoordinates(b, bottomMeters, unitsPerMeter)}\n");
 				sw.Write($"v {ExportHelpers.ToObjCoordinates(a, bottomMeters, unitsPerMeter)}\n");
 				vertexCount += 4;
@@ -112,7 +117,7 @@ public static class ObjExporter
 				faceCount++;
 			}
 
-			if (RoofGeometry.IsPitched(building.Source.RoofShape))
+			if (pitched)
 			{
 				sw.Write("usemtl roof_mat\ns off\n");
 				foreach (Polygon part in building.Parts)
@@ -120,19 +125,20 @@ public static class ObjExporter
 					double roofHeight = RoofGeometry.HeightMeters(building, part);
 					if (roofHeight <= 0 || part.Count < 3)
 						continue;
+					double eaveMeters = RoofGeometry.EaveTopMeters(building.Source, bottomMeters, topMeters, roofHeight);
 					var points = new Vec3[part.Count];
 					for (int i = 0; i < part.Count; i++)
 						points[i] = part.At(i);
 					Vec3 apexLocal = RoofGeometry.Apex(points);
-					Vec3 apex = ExportHelpers.ToObjCoordinates(apexLocal, topMeters + roofHeight, unitsPerMeter);
+					Vec3 apex = ExportHelpers.ToObjCoordinates(apexLocal, eaveMeters + roofHeight, unitsPerMeter);
 					for (int j = 0; j < part.Count; j++)
 					{
 						Vec3 a = part.At(j);
 						Vec3 b = part.At(j + 1);
 						long first = vertexCount + 1;
-						sw.Write($"v {ExportHelpers.ToObjCoordinates(a, topMeters, unitsPerMeter)}\n");
+						sw.Write($"v {ExportHelpers.ToObjCoordinates(a, eaveMeters, unitsPerMeter)}\n");
 						sw.Write($"v {apex}\n");
-						sw.Write($"v {ExportHelpers.ToObjCoordinates(b, topMeters, unitsPerMeter)}\n");
+						sw.Write($"v {ExportHelpers.ToObjCoordinates(b, eaveMeters, unitsPerMeter)}\n");
 						vertexCount += 3;
 						sw.Write($"f {first} {first + 1} {first + 2}\n");
 						faceCount++;
@@ -162,6 +168,22 @@ public static class ObjExporter
 				roadTop - RealisticDimensions.RoadThicknessMeters, roadTop,
 				"road_mat", "road_mat", unitsPerMeter, ref vertexCount, ref faceCount,
 				road.GroundProfileMeters);
+			if (road.IsTunnel)
+			{
+				const double wallThickness = 0.3;
+				double ceilingBottom = roadTop + RealisticDimensions.TunnelHeadroomMeters;
+				double ceilingTop = ceilingBottom + RealisticDimensions.RoadThicknessMeters;
+				double outer = road.Width * 0.5 + wallThickness;
+				WriteRibbonObj(sw, road.Centerline, road.Width + wallThickness * 2, 0,
+					ceilingBottom, ceilingTop, "wall_mat", "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount,
+					road.GroundProfileMeters);
+				WriteRibbonObj(sw, road.Centerline, wallThickness * 2, outer - wallThickness,
+					roadTop - RealisticDimensions.RoadThicknessMeters, ceilingTop, "wall_mat", "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount,
+					road.GroundProfileMeters);
+				WriteRibbonObj(sw, road.Centerline, wallThickness * 2, -(outer - wallThickness),
+					roadTop - RealisticDimensions.RoadThicknessMeters, ceilingTop, "wall_mat", "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount,
+					road.GroundProfileMeters);
+			}
 		}
 
 		foreach (PlacedVegetation veg in layout.Vegetation)

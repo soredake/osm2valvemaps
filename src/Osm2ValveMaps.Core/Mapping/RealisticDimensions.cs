@@ -58,6 +58,31 @@ public static class RealisticDimensions
 		_ => 5.0
 	};
 
+	/// <summary>Largest plausible <c>width</c> tag (metres); absurd values are ignored.</summary>
+	public const double MaxReasonableRoadWidthMeters = 100.0;
+
+	/// <summary>Highest lane count honoured when deriving a width from <c>lanes</c>.</summary>
+	public const int MaxLanesForRoadWidth = 8;
+
+	/// <summary>
+	/// Resolves a road's carriageway width from a plausible explicit <c>width</c> tag, then
+	/// <c>lanes × LaneWidthMeters</c> (clamped to <see cref="MaxLanesForRoadWidth"/>),
+	/// then <see cref="DefaultRoadWidthMeters"/>.
+	/// </summary>
+	public static double ResolveRoadWidth(string highwayType, double? taggedWidthMeters, int? lanes)
+	{
+		if (taggedWidthMeters is > 0 and <= MaxReasonableRoadWidthMeters)
+			return taggedWidthMeters.Value;
+
+		if (lanes is > 0 and <= 100)
+		{
+			int clamped = Math.Clamp(lanes.Value, 1, MaxLanesForRoadWidth);
+			return clamped * LaneWidthMeters(highwayType);
+		}
+
+		return DefaultRoadWidthMeters(highwayType);
+	}
+
 	/// <summary>Width of one sidewalk strip beside an urban road, in metres.</summary>
 	public const double SidewalkWidthMeters = 2.0;
 
@@ -67,6 +92,15 @@ public static class RealisticDimensions
 
 	public const double RoadVerticalOffsetPerLayerMeters = 4.0;
 	public const double TunnelRoadSurfaceDepthMeters = -2.0;
+
+	/// <summary>Minimum deck-to-ground clearance under a road bridge without an explicit layer, in metres.</summary>
+	public const double BridgeClearanceMeters = 5.5;
+
+	/// <summary>Minimum deck clearance for a railway bridge, in metres.</summary>
+	public const double RailwayBridgeClearanceMeters = 7.5;
+
+	/// <summary>Headroom above a road surface inside a tunnel, in metres (Arnis uses 5 m).</summary>
+	public const double TunnelHeadroomMeters = 5.0;
 
 	/// <summary>Top of the carriageway above ground level before OSM layer/bridge adjustment, in metres.</summary>
 	public const double RoadSurfaceHeightMeters = 0.1;

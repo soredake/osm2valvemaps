@@ -814,31 +814,33 @@ public static class OsmReader
 					break;
 				case DefaultHeightTag:
 					double? parsedHeight = MeasurementParser.ParseLength(value);
-					if (parsedHeight is > 0)
+					if (parsedHeight is double parsedHeightValue && BuildingVerticalExtent.IsPlausibleHeight(parsedHeightValue))
 					{
-						featureHeight = parsedHeight;
+						featureHeight = parsedHeightValue;
 						if (highwayType is not null || vegType.HasValue)
-							vegHeight = parsedHeight;
+							vegHeight = parsedHeightValue;
 						else
-							height = parsedHeight;
+							height = parsedHeightValue;
 					}
 					break;
 				case DefaultMinHeightTag:
 				double? parsedMinHeight = MeasurementParser.ParseLength(value);
-				if (parsedMinHeight is not null)
-					minHeight = parsedMinHeight;
+				if (parsedMinHeight is double parsedMinHeightValue && BuildingVerticalExtent.IsPlausibleHeight(parsedMinHeightValue))
+					minHeight = parsedMinHeightValue;
 				break;
 				case DefaultLevelsTag:
 					double? parsedLevels = MeasurementParser.ParseLevels(value);
-					if (parsedLevels is not null)
-						levels = parsedLevels;
+					if (parsedLevels is double parsedLevelsValue && BuildingVerticalExtent.IsPlausibleLevels(parsedLevelsValue))
+						levels = parsedLevelsValue;
 					break;
 				case "roof:shape":
 					if (!string.IsNullOrWhiteSpace(value))
 						roofShape = value.Trim().ToLowerInvariant();
 					break;
 				case "roof:height":
-					roofHeight = MeasurementParser.ParseLength(value);
+					double? parsedRoofHeight = MeasurementParser.ParseLength(value);
+					if (parsedRoofHeight is double parsedRoofHeightValue && BuildingVerticalExtent.IsPlausibleHeight(parsedRoofHeightValue))
+						roofHeight = parsedRoofHeightValue;
 					break;
 				case "roof:angle":
 					roofAngle = MeasurementParser.ParseAngleDegrees(value);
@@ -853,13 +855,13 @@ public static class OsmReader
 					break;
 				case "roof:levels":
 					double? parsedRoofLevels = MeasurementParser.ParseLevels(value);
-					if (parsedRoofLevels is not null)
-						roofHeight ??= parsedRoofLevels.Value * DefaultLevelHeight;
+					if (parsedRoofLevels is double parsedRoofLevelsValue && BuildingVerticalExtent.IsPlausibleLevels(parsedRoofLevelsValue))
+						roofHeight ??= parsedRoofLevelsValue * BuildingVerticalExtent.DefaultFloorHeightMeters;
 					break;
 				case "building:min_level":
 					double? parsedMinLevel = MeasurementParser.ParseLevels(value);
-					if (parsedMinLevel is not null)
-						buildingMinLevel = parsedMinLevel;
+					if (parsedMinLevel is double parsedMinLevelValue && BuildingVerticalExtent.IsPlausibleLevels(parsedMinLevelValue))
+						buildingMinLevel = parsedMinLevelValue;
 					break;
 				case "embankment":
 					if (IsYes(value)) isEmbankment = true;
@@ -1371,11 +1373,7 @@ public static class OsmReader
 		double levels = way.Levels ?? 0;
 		if (levels <= 0)
 			levels = 1;
-		double height = way.Height is > 0
-			? way.Height.Value
-			: way.Levels is > 0
-				? way.Levels.Value * DefaultLevelHeight
-				: BuildingVerticalExtent.DefaultHeightMeters(way.BuildingKind);
+		double height = BuildingVerticalExtent.ResolveTaggedHeight(way.Height, way.Levels, way.BuildingKind);
 		if (height <= 0 || !double.IsFinite(height))
 			height = DefaultLevelHeight;
 
@@ -1385,7 +1383,7 @@ public static class OsmReader
 		// building:min_level is a floor offset above ground; OSM renderers read it as
 		// min_level * level height when no min_height is given.
 		if (minHeight <= 0 && way.MinLevel is > 0 and double minLevel)
-			minHeight = minLevel * DefaultLevelHeight;
+			minHeight = minLevel * BuildingVerticalExtent.FloorHeightMeters(way.BuildingKind);
 		if (minHeight >= height)
 		{
 			warnings.Add($"Building way {way.Id} has min_height >= height; using min_height 0.");
