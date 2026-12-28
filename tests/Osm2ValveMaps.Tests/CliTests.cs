@@ -328,9 +328,11 @@ public class CliTests
 		Assert.Equal(24, vertices.Count);
 		Assert.Equal(10 * MapOptions.BaseUnitsPerMeter * 0.5, vertices.Max(vertex => vertex[1]), 6); // 10 m × Source HU/m × user scale
 		Assert.Equal(4 * MapOptions.BaseUnitsPerMeter * 0.5, vertices.Min(vertex => vertex[1]), 6); // 4 m × Source HU/m × user scale
-		double expectedHalfExtent = 0.00005 * (6371000.0 * Math.PI / 180.0) * 0.5 * MapOptions.BaseUnitsPerMeter;
-		Assert.Equal(expectedHalfExtent, vertices.Max(vertex => vertex[0]), 4);
-		Assert.Equal(-expectedHalfExtent, vertices.Min(vertex => vertex[2]), 4);
+		// 0.00005° of longitude at the equator is 5.56 m of ground distance; UTM zone 31
+		// (central meridian 3°E) scales the 0.0001° square to about 11.11 m across.
+		double expectedHalfExtent = 0.00005 * (MapProjection.EarthRadiusMeters * Math.PI / 180.0) * 0.5 * MapOptions.BaseUnitsPerMeter;
+		Assert.InRange(vertices.Max(vertex => vertex[0]), expectedHalfExtent * 0.995, expectedHalfExtent * 1.01);
+		Assert.InRange(Math.Abs(vertices.Min(vertex => vertex[2])), expectedHalfExtent * 0.995, expectedHalfExtent * 1.01);
 	}
 
 	private static void AssertCliError((int ExitCode, string Stdout, string Stderr) result, string expectedMessage)

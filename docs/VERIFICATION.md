@@ -79,7 +79,7 @@ run on small maps earlier in the session; the 104-tile NYC run used CSG+BSP only
 to stay inside the session time budget.
 
 `odesa.osm` is the case that needed the tiler: at the current default unit scale,
-one map exports 2,389 brushes and 15,619 face-plane definitions, and that plane
+one map exports 2,412 brushes and 15,820 face-plane definitions, and that plane
 count is what broke `SC-BSP`. With `--tile auto` the same extract becomes 4 maps
 of 385, 365, 367 and 345 brushes after the plane cuts below; all four compile,
 and the largest tile uses 9,156 of 32,767 clipnodes (27.9%).
@@ -109,26 +109,26 @@ run on these four tiles took under 90 seconds with both flags.
 
 ### Plane budget after the 2026-12-25 export cuts
 
-`odesa.osm` exported 2,389 brushes and 15,619 face-plane definitions at the
+`odesa.osm` exported 2,412 brushes and 15,820 face-plane definitions at the
 current default scale. The table below preserves the previous scale run as the
 baseline and records the current export. The counts are face lines per texture
 in each `.map` file, so every number can be checked with `grep -c`:
 
 | Texture | What it draws | Baseline (old scale) | Current (52.49/39.37 HU/m) | Change |
 | --- | --- | ---: | ---: | ---: |
-| `OUT_WALL1A` | building walls, road and sidewalk sides, poles, signs | 7,399 | 6,488 | −911 |
-| `OUT_SHRB1` | tree canopy (one cone instead of three tiers) | 4,590 | 1,530 | −3,060 |
+| `OUT_WALL1A` | building walls, road and sidewalk sides, poles, signs | 7,399 | 6,523 | −876 |
+| `OUT_SHRB1` | tree canopy (one cone instead of three tiers) | 4,590 | 1,610 | −2,980 |
 | `OUT_GALV1` | rails and rail steel | 2,376 | 1,608 | −768 |
 | `OUT_ROOF4` | roofs, pitched roof caps, signal heads, wire | 1,815 | 1,549 | −266 |
 | `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,370 | −379 |
-| `TRRM_WOOD` | tree trunks | 1,530 | 1,530 | 0 |
-| `OUT_GRAVEL` | rail bed, ground patches and undersides | 852 | 731 | −121 |
-| `OUT_PAVE1` | route ribbons and raised sidewalk tops | 780 | 366 | −414 |
+| `TRRM_WOOD` | tree trunks | 1,530 | 1,610 | +80 |
+| `OUT_GRAVEL` | rail bed, ground patches and undersides | 852 | 734 | −118 |
+| `OUT_PAVE1` | route ribbons and raised sidewalk tops | 780 | 368 | −412 |
 | `OUT_WALL8` | barriers and fences | 372 | 258 | −114 |
-| `OUT_PAVE2` | road surfaces | 365 | 158 | −207 |
+| `OUT_PAVE2` | road surfaces | 365 | 159 | −206 |
 | `SKY` | sky shell | 30 | 30 | 0 |
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
-| **Total** | | **21,859** | **15,619** | **−6,240** |
+| **Total** | | **21,859** | **15,820** | **−6,039** |
 
 `tests/Osm2ValveMaps.Tests/OdesaExportTests.cs` pins the current-scale column.
 
@@ -144,8 +144,8 @@ The report prints a layer table (brushes, planes, entities) and a texture table
 `--tile auto` run. Both tables end in a total that equals the numbers in the CLI
 summary line.
 
-Brushes fell from the 3,224-brush baseline to 2,389 (−835), and planes from
-21,859 to 15,619 (−6,240). Eight blocks in the extract carry a multipolygon
+Brushes fell from the 3,224-brush baseline to 2,412 (−812), and planes from
+21,859 to 15,820 (−6,039). Eight blocks in the extract carry a multipolygon
 courtyard, and those are now cut out of the solid rather than filled, which adds
 the inner wall faces such a block needs. The cuts, largest first:
 

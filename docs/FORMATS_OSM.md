@@ -66,19 +66,30 @@ order; use a current extract.
 
 ## 3. Coordinate projection
 
-`MapProjection` is a local tangent plane centred on the requested bounds (or the
-file bounds):
+`MapProjection` projects WGS84 onto a UTM zone (Transverse Mercator, WGS84
+ellipsoid) whose central meridian comes from the requested bounds (or the file
+bounds), then offsets every point by the projected centre:
 
-- `x = (lon - centerLon) * (R * π/180) * cos(centerLat)`, east positive.
-- `z = (lat - centerLat) * (R * π/180)`, north positive.
-- `R = 6,371,000 m`; optional `--rotation` rotates X/Z counter-clockwise
-  (east toward north) as an XZ rotation.
+- The zone is `floor((centerLon + 180) / 6) + 1` (1–60), central meridian
+  `-180 + (zone - 1) * 6 + 3`; scale factor 0.9996 and 500,000 m false easting.
+- `x` is UTM easting minus the centre's easting, so east is positive at the
+  centre; `z` is UTM northing minus the centre's northing, north positive in
+  both hemispheres (the false northing of 10,000,000 m is applied south of the
+  equator and subtracted again when offsetting).
+- Grid bearings differ from true bearings by the meridian convergence, up to
+  about 2° at the edge of a zone; over a city extract this is sub-metre and does
+  not move geometry visibly.
+- Latitude beyond ±84° has no UTM zone: `MapProjection` falls back to the local
+  tangent plane, `x = (lon - centerLon) * (R * π/180) * cos(centerLat)` and
+  `z = (lat - centerLat) * (R * π/180)` with `R = 6,371,000 m`.
+- Optional `--rotation` rotates X/Z counter-clockwise (east toward north) as an
+  XZ rotation after the projection.
 - Layout coordinates are metres. Exporters multiply by `MapOptions.UnitsPerMeter`:
   52.49 HU/m for Source profiles and 39.3675 HU/m for GoldSrc profiles at the
   default `--scale 1.0`; `--scale` is an additional multiplier.
 
-`Unproject` inverts the transform and is used to cut scattered-tree forests at
-tile boundaries.
+`Unproject` runs the UTM inverse transform and is used to cut scattered-tree
+forests at tile boundaries.
 
 ## 4. Buildings (always imported)
 
