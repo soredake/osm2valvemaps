@@ -10,9 +10,16 @@ in this repository. Format source: Valve HLSDK `utils/common/bspfile.h` and
 - **GoldSrc**: version `30`, 15 lumps, header 4 + 15 × 8 = 124 bytes. This is
   what Half-Life 1, Counter-Strike 1.6, Sven Co-op and Xash3D use and what this
   repository reads and writes (through external compilers).
-- **Source** (`hl2` profile): version `19` or `20`, different header (64 lumps,
-  `VBSP`/`VVIS`/`VRAD` tools). `BspFile` detects these versions and reports
-  them as unsupported rather than mis-parsing them as GoldSrc.
+- **Source** (`hl2` profile): version `19` or `20`, `VBSP` identifier, 64-lump
+  header `dheader_t` (8 + 64 × 16 + 4 = 1036 bytes; `lump_t` is
+  `fileofs`, `filelen`, `version`, `uncompressedSize`) built by
+  `VBSP`/`VVIS`/`VRAD` tools. `SourceBspFile` reads versions 19 and 20:
+  entities, planes, texdata, vertices, nodes, texinfo, faces, leaves, edges,
+  surfedges, models, the texdata string data (lump 43) and the texdata string table (lump 44). It rejects
+  version 21 (with a dedicated unsupported message) and compressed lumps
+  (`uncompressedSize != 0`) on the parsed geometry lumps. `BspFile` (the GoldSrc
+  writer/reader) still rejects Source versions rather than mis-parsing them as
+  GoldSrc.
 - Quake beta BSPs (version 29) are also rejected.
 
 ## 2. File layout
@@ -37,7 +44,7 @@ Lump order and record sizes (`BspFile` constants in
 | 5 | Nodes | `dnode_t` | 24 | `planenum` int, `children[2]` int16, `mins/maxs[3]` int16, `firstface`/`numfaces` uint16 |
 | 6 | Texinfo | `texinfo_t` | 40 | `vecs[2][4]` float, `miptex` int, `flags` int |
 | 7 | Faces | `dface_t` | 20 | `planenum` int16, `side` int16, `firstedge` int32, `numedges` int16, `texinfo` int16, `styles[4]` byte, `lightofs` int32 |
-| 8 | Lighting | bytes | — | packed lightmap samples (4 bytes per sample in GoldSrc) |
+| 8 | Lighting | bytes | - | packed lightmap samples (3 bytes per sample, RGB, in GoldSrc) |
 | 9 | Clipnodes | `dclipnode_t` | 8 | `planenum` int32, `children[2]` int16 |
 | 10 | Leaves | `dleaf_t` | 40 | `contents` int32, `visofs` int32, `mins/maxs[3]` int16, `firstmarksurface`/`nummarksurfaces` uint16, `ambient_level[4]` byte |
 | 11 | Marksurfaces | `uint16` | 2 | face indices visible from a leaf |
@@ -128,7 +135,12 @@ limits.
 ## 5. The inspector: `bspinfo`
 
 Source: `src/Osm2ValveMaps.BspInfo/Program.cs`, using
-`src/Osm2ValveMaps.Core/Bsp/BspFile.cs` (no third-party libraries).
+`src/Osm2ValveMaps.Core/Bsp/BspFile.cs` for GoldSrc BSP30 and
+`src/Osm2ValveMaps.Core/Bsp/SourceBspFile.cs` for Source VBSP (no third-party
+libraries). The format is chosen from the file header automatically: GoldSrc
+BSPs carry version 30, while Source VBSPs start with the `VBSP` magic and
+version 19/20. Unsupported versions (including Source version 21, Quake beta
+version 29, and unknown headers) fail with a clear diagnostic and exit status 2.
 
 ```bash
 dotnet run --project src/Osm2ValveMaps.BspInfo -- map.bsp
@@ -165,6 +177,26 @@ JSON output (`--json`) includes all scalar counts, bounds, entity class counts,
 texture stats and limits, for scripting. The serializer is hand-written so
 NativeAOT publishing stays warning-free.
 
+### Source VBSP reports
+
+`bspinfo` reads Source maps (VBSP version 19/20, 64-lump directory) with the same
+options. The report shows the format and version, 64-lump directory, world
+bounds from the world model, geometry counts (models, world faces, surface and
+footprint area, planes, vertices, nodes, leaves, faces, texinfo, texdata,
+edges, surfedges), compressed visibility/lighting/game-lump byte counts,
+texture/material names and pixel sizes from `texdata` (Source keeps texture
+pixels in external materials rather than inside the BSP), entity counts and the
+same optional ASCII map. It warns about compressed visibility, lighting or game
+lumps and about maps without models or world faces.
+
+`bspinfo --json` for Source emits `"format": "source"`, the version and
+`versionName`, bounds, geometry counts, texture stats, entity counts, compressed
+flags and warnings. GoldSrc JSON keeps its existing shape and fields. Source
+texture pixels are not embedded, so no texture byte sizes are reported for
+Source; the GoldSrc limit table does not apply and is omitted from Source
+reports. Corrupt or unsupported Source files print `error: ...` and exit with
+status 2 instead of throwing.
+
 ## 6. Verification workflow
 
 1. Compile one map or all tiles (`--compile`).
@@ -183,4 +215,10 @@ NativeAOT publishing stays warning-free.
 `BspFile.Read` throws `InvalidDataException` with a clear message for: short
 headers, unsupported versions, lump offsets/lengths outside the file, texture
 directories that do not fit, and miptex headers outside the texture lump.
-`bspinfo` prints these as `error: ...` and exits with status 2.
+`SourceBspFile.Read` throws the same exception for source files with a header
+shorter than the 1036-byte directory, versions other than 19/20 (version 21 has
+its own unsupported message), lump offsets/lengths outside the file, lump sizes
+that are not a multiple of their record size, unsupported leaf versions, broken
+NUL-terminated texdata strings, compressed parsed geometry lumps, and invalid
+cross-references (texinfo, nodes, leaves, models, edges, surfedges and
+vertices). `bspinfo` prints these as `error: ...` and exits with status 2.

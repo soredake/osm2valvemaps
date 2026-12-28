@@ -162,6 +162,8 @@ public sealed class BspFile
 			lumps[i] = (offset, length);
 		}
 
+		ValidateLumpLengths(lumps);
+
 		string entityText = Encoding.ASCII.GetString(data, lumps[LumpEntities].Offset, lumps[LumpEntities].Length);
 		List<BspEntity> entities = ParseEntities(entityText);
 
@@ -316,6 +318,30 @@ public sealed class BspFile
 		};
 	}
 
+	private static void ValidateLumpLengths((int Offset, int Length)[] lumps)
+	{
+		(int Lump, int RecordSize, string Name)[] fixedLumps =
+		[
+			(LumpPlanes, PlaneSize, "planes"),
+			(LumpVertices, VertexSize, "vertices"),
+			(LumpNodes, NodeSize, "nodes"),
+			(LumpTexInfo, TexInfoSize, "texinfo"),
+			(LumpFaces, FaceSize, "faces"),
+			(LumpClipNodes, ClipNodeSize, "clipnodes"),
+			(LumpLeaves, LeafSize, "leaves"),
+			(LumpEdges, EdgeSize, "edges"),
+			(LumpSurfEdges, 4, "surfedges"),
+			(LumpModels, ModelSize, "models"),
+			(LumpMarkSurfaces, 2, "marksurfaces"),
+		];
+		foreach ((int lump, int recordSize, string name) in fixedLumps)
+		{
+			int length = lumps[lump].Length;
+			if (length % recordSize != 0)
+				throw new InvalidDataException($"BSP {name} lump length {length} is not a multiple of its {recordSize}-byte record size.");
+		}
+	}
+
 	private static (List<BspTexture> Textures, long DataBytes) ReadTextures(byte[] data, (int Offset, int Length) lump)
 	{
 		List<BspTexture> textures = [];
@@ -344,6 +370,10 @@ public sealed class BspFile
 			string name = zero >= 0 ? rawName[..zero] : rawName;
 			int width = BitConverter.ToInt32(data, b + 16);
 			int height = BitConverter.ToInt32(data, b + 20);
+			if (width < 0 || height < 0)
+				throw new InvalidDataException($"BSP texture {i} has negative dimensions ({width}x{height}).");
+			if (width > 16384 || height > 16384)
+				throw new InvalidDataException($"BSP texture {i} dimensions are implausibly large ({width}x{height}).");
 			int[] offsets = new int[4];
 			long bytes = 40;
 			int largest = 0;
