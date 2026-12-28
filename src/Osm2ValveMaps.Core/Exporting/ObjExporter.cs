@@ -63,8 +63,8 @@ public static class ObjExporter
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
-			double bottomMeters = extent.BottomMeters;
-			double topMeters = extent.TopMeters;
+			double bottomMeters = extent.BottomMeters + building.GroundHeightMeters;
+			double topMeters = extent.TopMeters + building.GroundHeightMeters;
 
 			// Flat roof: reverse the counter-clockwise X/Z order so the face normal points +Y.
 			sw.Write("usemtl roof_mat\ns off\n");
@@ -160,7 +160,8 @@ public static class ObjExporter
 				: RealisticDimensions.RoadSurfaceHeightMeters + road.VerticalOffsetMeters;
 			WriteRibbonObj(sw, road.Centerline, road.Width, 0,
 				roadTop - RealisticDimensions.RoadThicknessMeters, roadTop,
-				"road_mat", "road_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				"road_mat", "road_mat", unitsPerMeter, ref vertexCount, ref faceCount,
+				road.GroundProfileMeters);
 		}
 
 		foreach (PlacedVegetation veg in layout.Vegetation)
@@ -203,9 +204,9 @@ public static class ObjExporter
 		foreach (PlacedWaterBody water in layout.WaterBodies)
 		{
 			if (water.Footprint is not null)
-				WritePrismObj(sw, water.Footprint, -0.2, 0.02, "water_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WritePrismObj(sw, water.Footprint, water.GroundHeightMeters - 0.2, water.SurfaceHeightMeters, "water_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 			if (water.Centerline is not null)
-				WriteRibbonObj(sw, water.Centerline, water.Width, 0, -0.2, 0.02, "water_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteRibbonObj(sw, water.Centerline, water.Width, 0, -0.2, 0.02, "water_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount, water.GroundProfileMeters);
 		}
 
 		foreach (PlacedLanduse area in layout.Landuse)
@@ -214,17 +215,17 @@ public static class ObjExporter
 		foreach (PlacedRailway railway in layout.Railways)
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
-			WriteRibbonObj(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, "rail_mat", "rail_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			WriteRibbonObj(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, "rail_mat", "rail_mat", unitsPerMeter, ref vertexCount, ref faceCount, railway.GroundProfileMeters);
 			// Reference: rail Р65 height 0.18 m above ballast top (0.06 m).
-			WriteRibbonObj(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-			WriteRibbonObj(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			WriteRibbonObj(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount, railway.GroundProfileMeters);
+			WriteRibbonObj(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount, railway.GroundProfileMeters);
 		}
 
 		foreach (PlacedBarrier barrier in layout.Barriers)
-			WriteRibbonObj(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, "fence_mat", "fence_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			WriteRibbonObj(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, "fence_mat", "fence_mat", unitsPerMeter, ref vertexCount, ref faceCount, barrier.GroundProfileMeters);
 
 		foreach (PlacedPowerLine line in layout.PowerLines)
-			WriteRibbonObj(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			WriteRibbonObj(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, "steel_mat", "steel_mat", unitsPerMeter, ref vertexCount, ref faceCount, line.GroundProfileMeters);
 
 		foreach (PlacedBoundary boundary in layout.Boundaries)
 			// Administrative boundaries are painted lines on the ground, not walls.
@@ -375,15 +376,19 @@ public static class ObjExporter
 		string sideMaterial,
 		double unitsPerMeter,
 		ref long vertexCount,
-		ref int faceCount)
+		ref int faceCount,
+		IReadOnlyList<double>? groundProfile = null)
 	{
 		if (centerline.Length < 2 || width <= 0)
 			return;
 		double halfWidth = width * 0.5;
 		for (int i = 0; i < centerline.Length - 1; i++)
 		{
+			double ground = groundProfile is { Count: > 1 } && i + 1 < groundProfile.Count
+				? (groundProfile[i] + groundProfile[i + 1]) * 0.5
+				: 0;
 			Polygon corners = RibbonCorners(centerline[i], centerline[i + 1], halfWidth, lateralOffset);
-			WritePrismObj(sw, corners, bottomMeters, topMeters, topMaterial, sideMaterial, unitsPerMeter, ref vertexCount, ref faceCount);
+			WritePrismObj(sw, corners, bottomMeters + ground, topMeters + ground, topMaterial, sideMaterial, unitsPerMeter, ref vertexCount, ref faceCount);
 		}
 	}
 

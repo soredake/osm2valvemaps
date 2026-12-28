@@ -16,6 +16,18 @@ The OSM reader already parses `height`, `min_height`, and `building:levels` for 
 
 `roof:shape` and `roof:height` are now represented on the building model and drive a pyramidal roof cap in MAP, VMF and OBJ. `roof:levels`, `roof:direction`, `roof:orientation`, `roof:angle` and `building:min_level` are not represented yet, and the roof cap is one pyramid per convex footprint part, not a ridge or hip roof.
 
+Terrain is now modelled from explicit `ele` samples: `TerrainElevation` blends the nearest elevations by inverse distance with a least-squares drift plane, and every placed feature carries a sampled ground height and a per-node ground profile. Buildings, roads, railways, water, barriers, power lines and point props are offset by that ground, so a relief map is no longer flat. The model is a thin-plate-free interpolation of sparse OSM `ele` values, not a licensed DEM; dense elevation coverage still needs an external DEM input.
+
+## Terrain from OSM elevations
+
+`ele` tags (on nodes and ways) feed `TerrainElevation`. The sampler interpolates sparse
+samples and a least-squares drift plane, so a tile with surveyed elevations gains relief
+without an external DEM. `embankment` and `cutting` raise or lower the road ribbon by
+`height` (1 m when absent). Bridges and tunnels still use the layer heuristic
+(`RoadVerticalOffsetPerLayerMeters`, `TunnelRoadSurfaceDepthMeters`), not a surveyed grade.
+A real DEM (SRTM/Copernicus) is not bundled: add it as an opt-in input before claiming
+survey-grade terrain.
+
 ## Terrain is separate
 
 Building height is relative to local ground in ordinary OSM use. It does not supply an absolute elevation or ground surface model. Better placement of an entire compiled map in vertical space requires an explicit elevation source (for example, a DEM), a vertical datum/units policy, sampling/interpolation, and a decision about how to turn terrain into GoldSrc/Source-compatible geometry. This should be a separate feature from building extrusion; do not infer terrain from `height` or `min_height`.

@@ -79,8 +79,8 @@ public static class MapExporter
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
-			double bottomMeters = extent.BottomMeters;
-			double topMeters = extent.TopMeters;
+			double bottomMeters = extent.BottomMeters + building.GroundHeightMeters;
+			double topMeters = extent.TopMeters + building.GroundHeightMeters;
 			double h1 = bottomMeters * unitsPerMeter;
 			double h2 = topMeters * unitsPerMeter;
 
@@ -676,8 +676,7 @@ public static class MapExporter
 		WriteFace(sw, v1, v2, v3, material, uaxis, vaxis);
 	}
 
-	private static void ExportRoads(
-		StreamWriter sw,
+	private static void ExportRoads(		StreamWriter sw,
 		MapLayout layout,
 		MapOptions options,
 		TargetProfile profile,
@@ -716,6 +715,14 @@ public static class MapExporter
 				Vec3 a = centerline[i];
 				Vec3 b = centerline[i + 1];
 
+				// Follow the sampled ele profile; SimplifyCenterline may have dropped points,
+				// so sample by position instead of trusting the original index.
+				double groundDelta = 0;
+				if (road.GroundProfileMeters.Count > 1)
+				{
+					groundDelta = (SampleProfile(road, a) + SampleProfile(road, b)) * 0.5;
+				}
+
 				Vec3 dir = new Vec3(b.X - a.X, 0, b.Z - a.Z);
 				double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
 				if (len * unitsPerMeter < 1.0)
@@ -725,11 +732,11 @@ public static class MapExporter
 				// Perpendicular vector (rotate 90 degrees CCW); positive offsets are the way's left side.
 				Vec3 perp = new Vec3(-dir.Z, 0, dir.X);
 
-				double segmentRoadHeight = road.IsTunnel ? RealisticDimensions.TunnelRoadSurfaceDepthMeters : roadHeight;
-				double segmentBottomHeight = road.IsTunnel
+				double segmentRoadHeight = (road.IsTunnel ? RealisticDimensions.TunnelRoadSurfaceDepthMeters : roadHeight) + groundDelta;
+				double segmentBottomHeight = (road.IsTunnel
 					? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadThicknessMeters
-					: bottomHeight;
-				double segmentSidewalkTop = sidewalkTop;
+					: bottomHeight) + groundDelta;
+				double segmentSidewalkTop = sidewalkTop + groundDelta;
 				// Four corners of the road segment in local map metres
 				Vec3 c1 = new(a.X + perp.X * halfWidth, 0, a.Z + perp.Z * halfWidth);
 				Vec3 c2 = new(a.X - perp.X * halfWidth, 0, a.Z - perp.Z * halfWidth);
@@ -747,11 +754,39 @@ public static class MapExporter
 
 				// Raised kerb-side sidewalk strips flank the carriageway above the road surface.
 				if (!road.IsTunnel && leftSidewalk)
-					WriteSidewalkSegment(sw, a, b, perp, halfWidth, halfWidth + sidewalkWidth, segmentSidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					WriteSidewalkSegment(sw, a, b, perp, halfWidth, halfWidth + sidewalkWidth, segmentSidewalkTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 				if (!road.IsTunnel && rightSidewalk)
-					WriteSidewalkSegment(sw, a, b, perp, -halfWidth - sidewalkWidth, -halfWidth, sidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					WriteSidewalkSegment(sw, a, b, perp, -halfWidth - sidewalkWidth, -halfWidth, segmentSidewalkTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			}
 		}
+	}
+
+	/// <summary>
+	/// Finds the profile entry nearest to a simplified centreline point; MapExporter drops
+	/// collinear nodes before meshing, so index no longer lines up with the raw profile.
+	/// </summary>
+	private static double SampleProfile(PlacedRoad road, Vec3 point)
+	{
+		IReadOnlyList<double> profile = road.GroundProfileMeters;
+		if (profile.Count == 0)
+			return 0;
+		if (profile.Count == 1)
+			return profile[0];
+		int nearest = 0;
+		double best = double.PositiveInfinity;
+		for (int i = 0; i < road.Centerline.Length && i < profile.Count; i++)
+		{
+			Vec3 candidate = road.Centerline[i];
+			double dx = candidate.X - point.X;
+			double dz = candidate.Z - point.Z;
+			double distance = dx * dx + dz * dz;
+			if (distance < best)
+			{
+				best = distance;
+				nearest = i;
+			}
+		}
+		return profile[nearest];
 	}
 
 	/// <summary>Writes one raised sidewalk prism between two lateral offsets alongside a road segment.</summary>
@@ -1123,24 +1158,48 @@ public static class MapExporter
 		string sideMaterial,
 		double unitsPerMeter,
 		ref int brushCount,
-		ref int planeDefinitions)
+		ref int planeDefinitions,
+		IReadOnlyList<double>? groundProfile = null)
 	{
 		if (centerline.Length < 2 || width <= 0)
 			return;
+		Vec3[] original = centerline;
 		centerline = SimplifyCenterline(centerline, CenterlineToleranceMeters(width));
 		double halfWidth = width * 0.5;
 		for (int i = 0; i < centerline.Length - 1; i++)
 		{
 			Polygon corners = RibbonCorners(centerline[i], centerline[i + 1], halfWidth, lateralOffset);
+			double ground = groundProfile is { Count: > 1 }
+				? (NearestProfile(original, groundProfile, centerline[i]) + NearestProfile(original, groundProfile, centerline[i + 1])) * 0.5
+				: 0;
 			foreach (Polygon part in PreparePrismParts(corners, unitsPerMeter))
 			{
 				sw.Write("\n{\n");
 				brushCount++;
 				planeDefinitions += part.Count + 2;
-				WriteConvexPrismFaces(sw, part, topHeight, bottomHeight, topMaterial, sideMaterial, sideMaterial, unitsPerMeter);
+				WriteConvexPrismFaces(sw, part, topHeight + ground, bottomHeight + ground, topMaterial, sideMaterial, sideMaterial, unitsPerMeter);
 				sw.Write("}\n");
 			}
 		}
+	}
+
+	/// <summary>Ground height at the point of <paramref name="source"/> nearest to <paramref name="probe"/>.</summary>
+	private static double NearestProfile(Vec3[] source, IReadOnlyList<double> profile, Vec3 probe)
+	{
+		int nearest = 0;
+		double best = double.PositiveInfinity;
+		for (int i = 0; i < source.Length && i < profile.Count; i++)
+		{
+			double dx = source[i].X - probe.X;
+			double dz = source[i].Z - probe.Z;
+			double distance = dx * dx + dz * dz;
+			if (distance < best)
+			{
+				best = distance;
+				nearest = i;
+			}
+		}
+		return profile[nearest];
 	}
 
 	/// <summary>Writes a box brush centred on a local-metre position, optionally yawed in the X/Z plane.</summary>
@@ -1177,10 +1236,11 @@ public static class MapExporter
 		}
 
 		Vec3 mapCenter = ExportHelpers.ToMapCoordinates(center, 0, unitsPerMeter);
+		double baseMeters = center.Y + bottomMeters;
 		double sx = sizeXMeters * unitsPerMeter * 0.5;
 		double sy = sizeZMeters * unitsPerMeter * 0.5;
-		var bbmin = new Vec3(mapCenter.X - sx, mapCenter.Y - sy, bottomMeters * unitsPerMeter);
-		var bbmax = new Vec3(mapCenter.X + sx, mapCenter.Y + sy, (bottomMeters + heightMeters) * unitsPerMeter);
+		var bbmin = new Vec3(mapCenter.X - sx, mapCenter.Y - sy, baseMeters * unitsPerMeter);
+		var bbmax = new Vec3(mapCenter.X + sx, mapCenter.Y + sy, (baseMeters + heightMeters) * unitsPerMeter);
 		WriteBoxSolid(sw, bbmin, bbmax, material);
 		brushCount++;
 		planeDefinitions += 6;
@@ -1205,9 +1265,9 @@ public static class MapExporter
 			// GoldSrc gives a brush the WATER content only when every face uses a water
 			// texture; mixing a solid texture causes CSG "mixed face contents".
 			if (water.Footprint is not null)
-				WritePrismFootprint(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WritePrismFootprint(sw, water.Footprint, water.GroundHeightMeters - 0.2, water.SurfaceHeightMeters, palette.Water, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			if (water.Centerline is not null)
-				WriteRibbon(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteRibbon(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions, water.GroundProfileMeters);
 		}
 
 		sections.Add(new ExportSection("water", sb, brushCount - sb, planeDefinitions - sp, 0));
@@ -1227,10 +1287,10 @@ public static class MapExporter
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
 			if (HasTrackBed(railway.Source.RailwayType))
-				WriteRibbon(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteRibbon(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, railway.GroundProfileMeters);
 			// Reference: rail Р65 height 0.18 m above ballast top (0.06 m).
-			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
-			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions, railway.GroundProfileMeters);
+			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions, railway.GroundProfileMeters);
 		}
 
 		sections.Add(new ExportSection("railways", sb, brushCount - sb, planeDefinitions - sp, 0));
@@ -1239,7 +1299,7 @@ public static class MapExporter
 		sp = planeDefinitions;
 		// Barriers as low walls.
 		foreach (PlacedBarrier barrier in layout.Barriers)
-			WriteRibbon(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions, barrier.GroundProfileMeters);
 
 		sections.Add(new ExportSection("barriers", sb, brushCount - sb, planeDefinitions - sp, 0));
 
@@ -1247,7 +1307,7 @@ public static class MapExporter
 		sp = planeDefinitions;
 		// Power lines as suspended ribbons.
 		foreach (PlacedPowerLine line in layout.PowerLines)
-			WriteRibbon(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, line.GroundProfileMeters);
 
 		sections.Add(new ExportSection("power lines", sb, brushCount - sb, planeDefinitions - sp, 0));
 
@@ -1298,7 +1358,7 @@ public static class MapExporter
 		foreach (PlacedPoint point in layout.Points)
 		{
 			double? direction = ResolvePointDirection(point, layout);
-			ExportPointProp(sw, point.Source, point.Position, direction, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			ExportPointProp(sw, point.Source, point.Position with { Y = point.GroundHeightMeters }, direction, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
@@ -1406,6 +1466,7 @@ public static class MapExporter
 	{
 		// Signs, signals, barrier arms and zebra stripes are built across the road, so their
 		// local X axis is perpendicular to the way. Shelters run parallel to the way.
+		double ground = pos.Y;
 		double acrossYaw = direction is null ? 0 : direction.Value - Math.PI * 0.5;
 		double alongYaw = direction ?? 0;
 		switch (point.Kind)
