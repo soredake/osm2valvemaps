@@ -603,8 +603,25 @@ public static class VmfExporter
 		string material,
 		double unitsPerMeter,
 		ref long nextId,
-		ref int solidCount)
+		ref int solidCount,
+		double yawRadians = 0)
 	{
+		if (Math.Abs(yawRadians) > 1e-9)
+		{
+			double yawHalfX = sizeXMeters * 0.5;
+			double yawHalfZ = sizeZMeters * 0.5;
+			double cos = Math.Cos(yawRadians);
+			double sin = Math.Sin(yawRadians);
+			Vec3 Corner(double x, double z) => new(center.X + x * cos - z * sin, 0, center.Z + x * sin + z * cos);
+			Polygon corners = new Polygon(new[]
+			{
+				Corner(yawHalfX, yawHalfZ), Corner(-yawHalfX, yawHalfZ), Corner(-yawHalfX, -yawHalfZ), Corner(yawHalfX, -yawHalfZ)
+			}).EnsureCcw();
+			double yawBaseMeters = center.Y + bottomMeters;
+			WritePrismSolid(sw, nextId++, corners, yawBaseMeters + heightMeters, yawBaseMeters, material, material, material, unitsPerMeter, ref solidCount);
+			return;
+		}
+
 		Vec3 mapCenter = ExportHelpers.ToMapCoordinates(center, 0, unitsPerMeter);
 		double baseMeters = center.Y + bottomMeters;
 		double hx = sizeXMeters * unitsPerMeter * 0.5;
@@ -639,7 +656,8 @@ public static class VmfExporter
 		foreach (PlacedRailway railway in layout.Railways)
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
-			WriteRibbonSolid(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, railway.GroundProfileMeters);
+			if (MapExporter.HasTrackBed(railway.Source.RailwayType))
+				WriteRibbonSolid(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, railway.GroundProfileMeters);
 			// Reference: rail Р65 height 0.18 m above ballast top (0.06 m).
 			WriteRibbonSolid(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount, railway.GroundProfileMeters);
 			WriteRibbonSolid(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount, railway.GroundProfileMeters);
@@ -665,13 +683,18 @@ public static class VmfExporter
 			double half = passage.WidthMeters * 0.5;
 			WriteRibbonSolid(sw, passage.Centerline, 0.24, half, 0, 2.8, palette.Wall, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
 			WriteRibbonSolid(sw, passage.Centerline, 0.24, -half, 0, 2.8, palette.Wall, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+			// Ceiling slab encloses the corridor as in the .map exporter.
+			WriteRibbonSolid(sw, passage.Centerline, passage.WidthMeters + 0.24, 0, 2.8, 3.0, palette.Wall, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
 		}
 
 		foreach (PlacedIndoorArea area in layout.IndoorAreas)
 			WritePrismFootprintSolid(sw, area.Footprint, area.LevelMeters - 0.1, area.LevelMeters + 0.06, palette.Ceiling, palette.Wall, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
 
 		foreach (PlacedPoint point in layout.Points)
-			ExportPointPropSolid(sw, point.Source, point.Position, point.GroundHeightMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
+		{
+			double? direction = MapExporter.ResolvePointDirection(point, layout);
+			ExportPointPropSolid(sw, point.Source, point.Position, point.GroundHeightMeters, direction, palette, unitsPerMeter, ref nextId, ref solidCount);
+		}
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
 			ExportSignPostSolid(sw, restriction.Position, restriction.GroundHeightMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
@@ -684,12 +707,23 @@ public static class VmfExporter
 		MaterialPalette palette,
 		double unitsPerMeter,
 		ref long nextId,
-		ref int solidCount)
+		ref int solidCount,
+		double yawRadians = 0)
 	{
 		// Reference: sign pole 3.5 m, sign bottom edge 2.2 m above road, type II plate 0.7 m.
 		var pos = new Vec3(position.X, groundMeters, position.Z);
-		WriteLocalBoxSolid(sw, pos, 0, 0.12, 0.12, 3.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-		WriteLocalBoxSolid(sw, pos, 2.2, 0.7, 0.08, 0.7, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+		WriteLocalBoxSolid(sw, pos, 0, 0.12, 0.12, 3.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, yawRadians);
+		WriteLocalBoxSolid(sw, pos, 2.2, 0.7, 0.08, 0.7, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, yawRadians);
+	}
+
+	private static Vec3 RotateLocalOffset(Vec3 center, double alongX, double alongZ, double yawRadians)
+	{
+		double cos = Math.Cos(yawRadians);
+		double sin = Math.Sin(yawRadians);
+		return new Vec3(
+			center.X + alongX * cos - alongZ * sin,
+			0,
+			center.Z + alongX * sin + alongZ * cos);
 	}
 
 	private static void ExportPointPropSolid(
@@ -697,71 +731,75 @@ public static class VmfExporter
 		OsmPointFeature point,
 		Vec3 pos,
 		double groundMeters,
+		double? direction,
 		MaterialPalette palette,
 		double unitsPerMeter,
 		ref long nextId,
 		ref int solidCount)
 	{
 		pos = new Vec3(pos.X, groundMeters, pos.Z);
+		// Same convention as MapExporter: signs/signals span across the way, shelters run along it.
+		double acrossYaw = direction is null ? 0 : direction.Value - Math.PI * 0.5;
+		double alongYaw = direction ?? 0;
 		switch (point.Kind)
 		{
 			case OsmPointKind.TrafficSignals:
 				// 5 m mast with the signal head centred at driver eye height (~4.2 m).
-				WriteLocalBoxSolid(sw, pos, 0, 0.18, 0.18, 5.0, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-				WriteLocalBoxSolid(sw, pos, 3.65, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0, 0.18, 0.18, 5.0, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
+				WriteLocalBoxSolid(sw, pos, 3.65, 0.4, 0.3, 1.1, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				break;
 			case OsmPointKind.Crossing:
-				for (int i = -2; i <= 2; i++)
+				for (int i = -1; i <= 1; i++)
 				{
-					var stripe = new Vec3(pos.X + i * 0.9, 0, pos.Z);
+					Vec3 stripe = RotateLocalOffset(pos, i * 1.5, 0, acrossYaw);
 					// Reference: zebra crossing width 4 m.
-					WriteLocalBoxSolid(sw, stripe, 0.12, 0.5, 4.0, 0.04, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
+					WriteLocalBoxSolid(sw, stripe, 0.12, 0.5, 4.0, 0.04, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				}
 				if (point.CrossingIsland)
-					WriteLocalBoxSolid(sw, pos, 0.12, 2.4, 1.0, 0.18, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+					WriteLocalBoxSolid(sw, pos, 0.12, 2.4, 1.0, 0.18, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				if (point.Kerb is "raised" or "lowered" or "flush")
 				{
 					double curb = RealisticDimensions.CurbHeightFor(point.Kerb);
 					if (curb > 0.05)
 					{
-						WriteLocalBoxSolid(sw, new Vec3(pos.X + 2.45, 0, pos.Z), 0.12, 0.2, 4.0, curb, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-						WriteLocalBoxSolid(sw, new Vec3(pos.X - 2.45, 0, pos.Z), 0.12, 0.2, 4.0, curb, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+						WriteLocalBoxSolid(sw, RotateLocalOffset(pos, 2.45, 0, acrossYaw), 0.12, 0.2, 4.0, curb, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
+						WriteLocalBoxSolid(sw, RotateLocalOffset(pos, -2.45, 0, acrossYaw), 0.12, 0.2, 4.0, curb, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 					}
 				}
 				break;
 			case OsmPointKind.GiveWay:
 			case OsmPointKind.StopSign:
 			case OsmPointKind.RestrictionSign:
-				ExportSignPostSolid(sw, pos, groundMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
+				ExportSignPostSolid(sw, pos, groundMeters, palette, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				break;
 			case OsmPointKind.BusStop:
 			case OsmPointKind.TramStop:
-				WriteLocalBoxSolid(sw, pos, 0, 4.0, 1.4, 0.18, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
-				WriteLocalBoxSolid(sw, pos, 2.5, 4.4, 1.8, 0.1, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
-				WriteLocalBoxSolid(sw, new Vec3(pos.X - 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-				WriteLocalBoxSolid(sw, new Vec3(pos.X + 1.8, 0, pos.Z), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0, 4.0, 1.4, 0.18, palette.Ground, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, pos, 2.5, 4.4, 1.8, 0.1, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, RotateLocalOffset(pos, -1.8, 0, alongYaw), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, RotateLocalOffset(pos, 1.8, 0, alongYaw), 0, 0.12, 0.12, 2.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
 				break;
 			case OsmPointKind.RailwayCrossing:
-				WriteLocalBoxSolid(sw, pos, 0, 0.15, 0.15, 3.4, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-				WriteLocalBoxSolid(sw, pos, 2.9, 1.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0, 0.15, 0.15, 3.4, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
+				WriteLocalBoxSolid(sw, pos, 2.9, 1.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				// Barrier arm at car-window height, reaching across the lane.
-				WriteLocalBoxSolid(sw, pos, 1.05, 3.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 1.05, 3.2, 0.08, 0.3, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				break;
 			case OsmPointKind.RailwaySwitch:
-				WriteLocalBoxSolid(sw, pos, 0, 0.6, 0.6, 0.8, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0, 0.6, 0.6, 0.8, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				break;
 			case OsmPointKind.Gate:
-				WriteLocalBoxSolid(sw, pos, 0, 0.3, 0.3, 2.2, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0, 0.3, 0.3, 2.2, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				break;
 			case OsmPointKind.Pole:
-				WriteLocalBoxSolid(sw, pos, 0, 0.25, 0.25, 8, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-				WriteLocalBoxSolid(sw, pos, 7.1, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0, 0.25, 0.25, 8, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
+				WriteLocalBoxSolid(sw, pos, 7.1, 1.8, 0.15, 0.15, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				break;
 			case OsmPointKind.Entrance:
-				WriteLocalBoxSolid(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				break;
 			default:
-				WriteLocalBoxSolid(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				WriteLocalBoxSolid(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
 				break;
 		}
 	}

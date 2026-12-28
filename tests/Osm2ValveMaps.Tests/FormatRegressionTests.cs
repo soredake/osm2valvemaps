@@ -57,6 +57,41 @@ public class FormatRegressionTests
 	}
 
 	[Fact]
+	public void Vmf_Water_Brush_Uses_Water_Material_On_Every_Face()
+	{
+		OsmMap map = OsmReader.LoadXml(WaterAndRoundBuildingOsm);
+		var options = new MapOptions { Target = MapTarget.Hl2 };
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		MapLayout layout = MapLayout.Build(map, projection, null, true, true, OsmLayerSet.All);
+		string path = Path.Combine(Path.GetTempPath(), $"osm2valvemaps-format-{Guid.NewGuid():N}.vmf");
+		string vmf;
+		try
+		{
+			VmfExporter.Export(path, layout, options);
+			vmf = File.ReadAllText(path);
+		}
+		finally
+		{
+			if (File.Exists(path))
+				File.Delete(path);
+		}
+
+		const string waterMaterial = "water/water_grey01";
+		int waterSolidCount = 0;
+		foreach (string solid in ExtractVmfSolids(vmf))
+		{
+			string[] materials = Regex.Matches(solid, @"""material""\s+""([^""]+)""")
+				.Select(match => match.Groups[1].Value)
+				.ToArray();
+			if (!materials.Contains(waterMaterial, StringComparer.Ordinal))
+				continue;
+			waterSolidCount++;
+			Assert.All(materials, material => Assert.Equal(waterMaterial, material));
+		}
+		Assert.True(waterSolidCount >= 1, "A water solid should be written for the natural=water way.");
+	}
+
+	[Fact]
 	public void Large_Convex_Footprint_Is_Split_Below_Compiler_Face_Corner_Limit()
 	{
 		// 24-gon-like ring: without splitting the cap would have > 12 corners.
@@ -223,6 +258,39 @@ public class FormatRegressionTests
 			if (File.Exists(path))
 				File.Delete(path);
 		}
+	}
+
+	private static List<string> ExtractVmfSolids(string vmf)
+	{
+		var blocks = new List<string>();
+		var current = new System.Text.StringBuilder();
+		bool capturing = false;
+		int depth = 0;
+		foreach (string line in vmf.Split('\n'))
+		{
+			string trimmed = line.Trim();
+			if (!capturing && trimmed == "solid")
+			{
+				capturing = true;
+				current.Clear();
+				depth = 0;
+			}
+			if (!capturing)
+				continue;
+			current.Append(line).Append('\n');
+			if (trimmed == "{")
+				depth++;
+			else if (trimmed == "}")
+			{
+				depth--;
+				if (depth == 0)
+				{
+					blocks.Add(current.ToString());
+					capturing = false;
+				}
+			}
+		}
+		return blocks;
 	}
 
 	private static List<string> ExtractBrushBlocks(string map)

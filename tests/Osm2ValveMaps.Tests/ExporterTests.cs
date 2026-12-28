@@ -454,4 +454,61 @@ public class ExporterTests
 		Assert.Equal(0, result.HiddenBrushesRemoved);
 		Assert.Equal(8, result.Brushes);
 	}
+
+	[Fact]
+	public void VmfExporter_IndoorPassageIncludesCeilingSlab()
+	{
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Hl2 };
+		var centerline = new[] { new Vec3(0, 0, 0), new Vec3(10, 0, 0) };
+		var passage = new PlacedIndoorPassage(new OsmIndoorPassage(1, [1, 2], 3.0), centerline, 3.0);
+		var empty = new MapLayout([], [], [], [], 0, 0, 0);
+		var withPassage = new MapLayout([], [], [], [], 0, 0, 0, indoorPassages: [passage]);
+
+		int baseSolids = VmfExporter.Export(temp.File("empty.vmf"), empty, options).Solids;
+		int passageSolids = VmfExporter.Export(temp.File("passage.vmf"), withPassage, options).Solids;
+
+		// Floor, two side walls and the ceiling slab.
+		Assert.Equal(baseSolids + 4, passageSolids);
+	}
+
+	[Fact]
+	public void VmfExporter_StreetTramOmitsBallastWhileRailKeepsIt()
+	{
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Hl2 };
+		var centerline = new[] { new Vec3(0, 0, 0), new Vec3(10, 0, 0) };
+		var tram = new PlacedRailway(new OsmRailway(1, [1, 2], "tram", null, null, false), centerline, 1.435);
+		var rail = new PlacedRailway(new OsmRailway(2, [1, 2], "rail", null, null, false), centerline, 1.435);
+		var empty = new MapLayout([], [], [], [], 0, 0, 0);
+		var tramLayout = new MapLayout([], [], [], [], 0, 0, 0, railways: [tram]);
+		var railLayout = new MapLayout([], [], [], [], 0, 0, 0, railways: [rail]);
+
+		int baseSolids = VmfExporter.Export(temp.File("empty.vmf"), empty, options).Solids;
+		int tramSolids = VmfExporter.Export(temp.File("tram.vmf"), tramLayout, options).Solids;
+		int railSolids = VmfExporter.Export(temp.File("rail.vmf"), railLayout, options).Solids;
+
+		Assert.Equal(baseSolids + 2, tramSolids);
+		Assert.Equal(baseSolids + 3, railSolids);
+	}
+
+	[Fact]
+	public void VmfExporter_PointPropsFollowResolvedDirection()
+	{
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Hl2 };
+		var position = new Vec3(0, 0, 0);
+		PlacedPoint Point(string? direction) => new(
+			new OsmPointFeature(1, 1, OsmPointKind.TrafficSignals, OsmLayer.Nodes, null, direction),
+			position);
+		var north = new MapLayout([], [], [], [], 0, 0, 0, points: [Point("N")]);
+		var east = new MapLayout([], [], [], [], 0, 0, 0, points: [Point("E")]);
+
+		VmfExporter.Export(temp.File("north.vmf"), north, options);
+		VmfExporter.Export(temp.File("east.vmf"), east, options);
+
+		string northVmf = File.ReadAllText(temp.File("north.vmf"));
+		string eastVmf = File.ReadAllText(temp.File("east.vmf"));
+		Assert.NotEqual(northVmf, eastVmf);
+	}
 }
