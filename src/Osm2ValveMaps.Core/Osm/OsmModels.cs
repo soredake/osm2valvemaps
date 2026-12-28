@@ -72,6 +72,18 @@ public sealed class OsmBuilding
 
 	/// <summary>Roof height in metres from roof:height=.</summary>
 	public double? RoofHeight { get; init; }
+
+	/// <summary>Roof slope in degrees from roof:angle=; used when roof:height is absent.</summary>
+	public double? RoofAngleDegrees { get; init; }
+
+	/// <summary>Compass degrees the roof ridge descends toward, roof:direction=.</summary>
+	public double? RoofDirectionDegrees { get; init; }
+
+	/// <summary>Ridge alignment from roof:orientation= ("along" or "across").</summary>
+	public string? RoofOrientation { get; init; }
+
+	/// <summary>Lowest building level from building:min_level=; a floor offset above ground.</summary>
+	public double? MinLevel { get; init; }
 }
 
 /// <summary>A road or highway centreline in WGS84 coordinates.</summary>

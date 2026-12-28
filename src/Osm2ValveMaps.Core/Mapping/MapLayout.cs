@@ -114,6 +114,9 @@ public sealed class PlacedLanduse
 	public OsmLandusePolygon Source { get; }
 	public Polygon Footprint { get; }
 	public Vec3 Centroid { get; }
+
+	/// <summary>Ground level under the patch centroid in metres, from OSM <c>ele</c> samples.</summary>
+	public double GroundHeightMeters { get; init; }
 }
 
 /// <summary>Railway/tram centreline projected to local metres with resolved gauge.</summary>
@@ -948,7 +951,13 @@ public sealed class MapLayout
 					continue;
 				Polygon? footprint = ProjectPolygon(area.NodeIds, "landuse area", area.Id);
 				if (footprint is not null)
-					placedLanduse.Add(new PlacedLanduse(area, footprint, footprint.Centroid()));
+				{
+					Vec3 centroid = footprint.Centroid();
+					placedLanduse.Add(new PlacedLanduse(area, footprint, centroid)
+					{
+						GroundHeightMeters = terrain.HeightAt(centroid.X, centroid.Z)
+					});
+				}
 			}
 		}
 

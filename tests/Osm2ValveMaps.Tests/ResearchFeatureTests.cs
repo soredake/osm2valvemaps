@@ -48,6 +48,58 @@ public class ResearchFeatureTests
 		Assert.Contains("\"material\" \"OUT_ROOF4\"", File.ReadAllText(vmf));
 	}
 
+	[Theory]
+	[InlineData("gabled", 1)]
+	[InlineData("skillion", 1)]
+	[InlineData("hipped", 1)]
+	public void RoofShape_SelectsRoofForm(string shape, int expectedRoofBrushes)
+	{
+		OsmMap map = OsmReader.LoadXml(RoofOsm.Replace("{0}", $"<tag k=\"roof:shape\" v=\"{shape}\"/><tag k=\"roof:height\" v=\"2.5\"/>"));
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		MapLayout layout = MapLayout.Build(map, projection);
+		PlacedBuilding building = Assert.Single(layout.Buildings);
+		OsmBuilding source = Assert.Single(map.Buildings);
+
+		Assert.Equal(shape, source.RoofShape);
+		Assert.True(RoofGeometry.IsPitched(shape));
+		Polygon part = building.Parts.First();
+		Assert.True(RoofGeometry.HeightMeters(building, part) > 0);
+
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" };
+		MapLayout flatLayout = MapLayout.Build(OsmReader.LoadXml(RoofOsm.Replace("{0}", string.Empty)), projection);
+		MapExporter.MapExportResult flat = MapExporter.Export(temp.File("flat.map"), flatLayout, options);
+		MapExporter.MapExportResult pitched = MapExporter.Export(temp.File($"{shape}.map"), layout, options);
+		Assert.Equal(flat.Brushes + expectedRoofBrushes, pitched.Brushes);
+	}
+
+	[Fact]
+	public void RoofAngle_DerivesRiseFromFootprintSpan()
+	{
+		OsmMap map = OsmReader.LoadXml(RoofOsm.Replace("{0}", "<tag k=\"roof:shape\" v=\"gabled\"/><tag k=\"roof:angle\" v=\"45\"/>"));
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		MapLayout layout = MapLayout.Build(map, projection);
+		PlacedBuilding building = Assert.Single(layout.Buildings);
+		Polygon part = building.Parts.First();
+		double span = RoofGeometry.Span(part);
+
+		Assert.Equal(Math.Min(span * 0.5, 15.0), RoofGeometry.HeightMeters(building, part), 3);
+		Assert.Equal(RoofGeometry.RoofForm.Ridge, RoofGeometry.Form("gabled"));
+		Assert.Equal(RoofGeometry.RoofForm.Shed, RoofGeometry.Form("skillion"));
+		Assert.Equal(RoofGeometry.RoofForm.Pyramid, RoofGeometry.Form("dome"));
+		Assert.Equal(RoofGeometry.RoofForm.Flat, RoofGeometry.Form("flat"));
+	}
+
+	[Fact]
+	public void MinLevel_RaisesBuildingBase()
+	{
+		OsmMap map = OsmReader.LoadXml(RoofOsm.Replace("{0}", "<tag k=\"building:min_level\" v=\"2\"/>"));
+		OsmBuilding building = Assert.Single(map.Buildings);
+
+		Assert.Equal(2, building.MinLevel ?? 0, 3);
+		Assert.Equal(6.0, building.MinHeight, 3);
+	}
+
 	[Fact]
 	public void WaterMultipolygon_CutsInnerRingAsIsland()
 	{

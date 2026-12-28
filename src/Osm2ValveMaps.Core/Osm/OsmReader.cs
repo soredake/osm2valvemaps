@@ -558,6 +558,12 @@ public static class OsmReader
 				outer.Name ??= multipolygon.Name;
 				outer.RoofShape ??= multipolygon.RoofShape;
 				outer.RoofHeight ??= multipolygon.RoofHeight;
+				outer.RoofAngleDegrees ??= multipolygon.RoofAngleDegrees;
+				outer.RoofDirectionDegrees ??= multipolygon.RoofDirectionDegrees;
+				outer.RoofOrientation ??= multipolygon.RoofOrientation;
+				outer.MinLevel ??= multipolygon.MinLevel;
+				if (outer.RoofHeight is null && multipolygon.RoofLevels is double roofLevels && outer.Levels is double buildingLevels)
+					outer.RoofHeight = roofLevels * (buildingLevels > roofLevels ? 0 : 1);
 				relationPartIds.Add(outerId);
 
 				if (innerRings.Count > 0)
@@ -726,6 +732,10 @@ public static class OsmReader
 		double? levels = null;
 		string? roofShape = null;
 		double? roofHeight = null;
+		double? roofAngle = null;
+		double? roofDirectionDegrees = null;
+		string? roofOrientation = null;
+		double? buildingMinLevel = null;
 		bool? isEmbankment = null;
 		double? featureHeight = null;
 		double? elevationMeters = null;
@@ -829,6 +839,27 @@ public static class OsmReader
 					break;
 				case "roof:height":
 					roofHeight = MeasurementParser.ParseLength(value);
+					break;
+				case "roof:angle":
+					roofAngle = MeasurementParser.ParseAngleDegrees(value);
+					break;
+				case "roof:direction":
+					if (double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double directionDegrees))
+						roofDirectionDegrees = directionDegrees;
+					break;
+				case "roof:orientation":
+					if (!string.IsNullOrWhiteSpace(value))
+						roofOrientation = value.Trim().ToLowerInvariant();
+					break;
+				case "roof:levels":
+					double? parsedRoofLevels = MeasurementParser.ParseLevels(value);
+					if (parsedRoofLevels is not null)
+						roofHeight ??= parsedRoofLevels.Value * DefaultLevelHeight;
+					break;
+				case "building:min_level":
+					double? parsedMinLevel = MeasurementParser.ParseLevels(value);
+					if (parsedMinLevel is not null)
+						buildingMinLevel = parsedMinLevel;
 					break;
 				case "embankment":
 					if (IsYes(value)) isEmbankment = true;
@@ -984,6 +1015,10 @@ public static class OsmReader
 			HouseNumber = houseNumber,
 			RoofShape = roofShape,
 			RoofHeight = roofHeight,
+			RoofAngleDegrees = roofAngle,
+			RoofDirectionDegrees = roofDirectionDegrees,
+			RoofOrientation = roofOrientation,
+			MinLevel = buildingMinLevel,
 			IsEmbankment = isEmbankment,
 			FeatureHeight = featureHeight,
 			ElevationMeters = elevationMeters
@@ -1347,6 +1382,10 @@ public static class OsmReader
 		double minHeight = way.MinHeight ?? 0;
 		if (!double.IsFinite(minHeight) || minHeight < 0)
 			minHeight = 0;
+		// building:min_level is a floor offset above ground; OSM renderers read it as
+		// min_level * level height when no min_height is given.
+		if (minHeight <= 0 && way.MinLevel is > 0 and double minLevel)
+			minHeight = minLevel * DefaultLevelHeight;
 		if (minHeight >= height)
 		{
 			warnings.Add($"Building way {way.Id} has min_height >= height; using min_height 0.");
@@ -1372,7 +1411,11 @@ public static class OsmReader
 			AddressStreet = way.AddressStreet,
 			HouseNumber = way.HouseNumber,
 			RoofShape = way.RoofShape,
-			RoofHeight = way.RoofHeight
+			RoofHeight = way.RoofHeight,
+			RoofAngleDegrees = way.RoofAngleDegrees,
+			RoofDirectionDegrees = way.RoofDirectionDegrees,
+			RoofOrientation = way.RoofOrientation,
+			MinLevel = way.MinLevel
 		};
 	}
 
@@ -1412,7 +1455,12 @@ public static class OsmReader
 						GetTag(AddrStreetTag) is { Length: > 0 } street ? street : null,
 						GetTag(AddrHouseNumberTag) is { Length: > 0 } house ? house : null,
 						GetTag("roof:shape") is { Length: > 0 } roofShape ? roofShape.Trim().ToLowerInvariant() : null,
-						MeasurementParser.ParseLength(GetTag("roof:height"))));
+						MeasurementParser.ParseLength(GetTag("roof:height")),
+						MeasurementParser.ParseAngleDegrees(GetTag("roof:angle")),
+						MeasurementParser.ParseLength(GetTag("roof:direction")),
+						GetTag("roof:orientation") is { Length: > 0 } roofOrientation ? roofOrientation.Trim().ToLowerInvariant() : null,
+						MeasurementParser.ParseLevels(GetTag("roof:levels")),
+						MeasurementParser.ParseLevels(GetTag("building:min_level"))));
 				}
 				else
 				{
@@ -1537,6 +1585,10 @@ public static class OsmReader
 		public string? HouseNumber { get; init; }
 		public string? RoofShape { get; set; }
 		public double? RoofHeight { get; set; }
+		public double? RoofAngleDegrees { get; set; }
+		public double? RoofDirectionDegrees { get; set; }
+		public string? RoofOrientation { get; set; }
+		public double? MinLevel { get; set; }
 		public bool? IsEmbankment { get; set; }
 		public double? FeatureHeight { get; set; }
 		public double? ElevationMeters { get; set; }
@@ -1574,7 +1626,12 @@ public static class OsmReader
 		string? AddressStreet,
 		string? HouseNumber,
 		string? RoofShape,
-		double? RoofHeight);
+		double? RoofHeight,
+		double? RoofAngleDegrees = null,
+		double? RoofDirectionDegrees = null,
+		string? RoofOrientation = null,
+		double? RoofLevels = null,
+		double? MinLevel = null);
 
 	internal sealed record MultipolygonWater(long Id, List<long> OuterWayIds, List<long> InnerWayIds, string WaterType, string? Name);
 }

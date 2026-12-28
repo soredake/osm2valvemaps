@@ -103,8 +103,8 @@ Buildings are not a layer toggle. Classification comes from tags on ways:
 | `min_height` | Bottom of the extrusion in metres. If `min_height >= height`, it is reset to 0 with a warning. |
 | `building:levels` | Leading number of the tag (accepts `13`, `13.5`, `13C`) × 3.0 m. A `height` tag wins over levels. With neither tag the height is 3.0 m (`OsmReader.DefaultLevelHeight`, `BuildingVerticalExtent`). |
 | `addr:street`, `addr:housenumber`, `name` | Carried on the building for addresses and previews. |
-| `roof:shape`, `roof:height` | Stored on the building. Any non-flat shape (`flat`, `no`, `none`, `0` are flat) exports a pyramidal roof cap over each convex footprint part, rising by `roof:height` metres or 25% of the part's short span (clamped 0.8–6 m) when the height is absent. Ridge, hip, gambrel and other shapes are all approximated by the same pyramid; `roof:levels`, `roof:direction`, `roof:orientation` and `roof:angle` are not read. |
-| `building:min_level`, `roof:levels` | Parsed only when the extract also carries an explicit height; not used to reshape geometry. |
+| `roof:shape`, `roof:height`, `roof:angle` | Stored on the building. `roof:shape` picks the cap: pyramid for hipped/pyramidal/cone/dome and unknown shapes, a gable ridge for gabled/half-hipped/round (rectangular parts only), a single slope for skillion/shed; `flat`, `no`, `none`, `0` export no cap. Rise is `roof:height` metres, else `roof:angle` degrees over half the short span, else 30° clamped 0.4–15 m. |
+| `roof:direction`, `roof:orientation`, `roof:levels`, `building:min_level` | `roof:direction` (compass degrees of the ridge downhill direction) and `roof:orientation=across` choose the ridge axis; `roof:levels` supplies a rise when `roof:height` is absent; `building:min_level` raises the building base by `min_level × 3 m` when `min_height` is absent. |
 | `building:levels` vs `height` | `height` is primary; `levels` is used only when `height` is absent. |
 
 Processing in `OsmReader.Parse`:

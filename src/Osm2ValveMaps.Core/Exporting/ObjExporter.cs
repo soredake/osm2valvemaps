@@ -170,15 +170,15 @@ public static class ObjExporter
 			{
 				case VegetationType.Tree:
 					double height = RealisticDimensions.TreeHeightMeters(veg.Source.Height);
-					WritePrismObj(sw, RegularPolygonObj(veg.Position, RealisticDimensions.TreeTrunkRadiusMeters(height), 8), 0, height * RealisticDimensions.TreeTrunkHeightFraction, "trunk_mat", "trunk_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+					WritePrismObj(sw, RegularPolygonObj(veg.Position, RealisticDimensions.TreeTrunkRadiusMeters(height), 8), veg.GroundHeightMeters, veg.GroundHeightMeters + height * RealisticDimensions.TreeTrunkHeightFraction, "trunk_mat", "trunk_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 					// Same crown shape as the MAP exporter.
 					RealisticDimensions.TreeCrown crown = RealisticDimensions.TreeCrownFor(height);
 					WriteFrustumObj(
 						sw,
 						RegularPolygonObj(veg.Position, crown.BottomRadiusMeters, 8),
 						RegularPolygonObj(veg.Position, crown.TopRadiusMeters, 8),
-						crown.BottomMeters,
-						crown.TopMeters,
+						crown.BottomMeters + veg.GroundHeightMeters,
+						crown.TopMeters + veg.GroundHeightMeters,
 						"leaf_mat",
 						unitsPerMeter,
 						ref vertexCount,
@@ -187,16 +187,16 @@ public static class ObjExporter
 				case VegetationType.Forest:
 				case VegetationType.Wood:
 					if (veg.Footprint is not null)
-						WritePrismObj(sw, veg.Footprint, -0.05, 0.05, "leaf_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+						WritePrismObj(sw, veg.Footprint, veg.GroundHeightMeters - 0.05, veg.GroundHeightMeters + 0.05, "leaf_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 					break;
 				case VegetationType.Grass:
 				case VegetationType.Meadow:
 					if (veg.Footprint is not null)
-						WritePrismObj(sw, veg.Footprint, -0.05, 0.04, "grass_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+						WritePrismObj(sw, veg.Footprint, veg.GroundHeightMeters - 0.05, veg.GroundHeightMeters + 0.04, "grass_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 					break;
 				default:
 					if (veg.Footprint is not null)
-						WritePrismObj(sw, veg.Footprint, -0.05, 0.05, "grass_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+						WritePrismObj(sw, veg.Footprint, veg.GroundHeightMeters - 0.05, veg.GroundHeightMeters + 0.05, "grass_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 					break;
 			}
 		}
@@ -210,7 +210,7 @@ public static class ObjExporter
 		}
 
 		foreach (PlacedLanduse area in layout.Landuse)
-			WritePrismObj(sw, area.Footprint, -0.05, 0.04, "ground_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			WritePrismObj(sw, area.Footprint, area.GroundHeightMeters - 0.05, area.GroundHeightMeters + 0.04, "ground_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 
 		foreach (PlacedRailway railway in layout.Railways)
 		{

@@ -123,7 +123,7 @@ public static class MapExporter
 					sw.Write("}\n");
 
 					if (RoofGeometry.IsPitched(building.Source.RoofShape))
-						WriteRoofBrush(sw, part, topMeters, RoofGeometry.HeightMeters(building, part), palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+						WriteRoofBrush(sw, part, topMeters, RoofGeometry.HeightMeters(building, part), palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, RoofGeometry.Form(building.Source.RoofShape), RoofGeometry.RidgeAxis(building.Source, part));
 				}
 			}
 		}
@@ -581,10 +581,23 @@ public static class MapExporter
 		string material,
 		double unitsPerMeter,
 		ref int brushCount,
-		ref int planeDefinitions)
+		ref int planeDefinitions,
+		RoofGeometry.RoofForm form = RoofGeometry.RoofForm.Pyramid,
+		Vec3 ridgeAxis = default)
 	{
 		if (roofHeightMeters <= 0 || part.Count < 3)
 			return;
+		if (form == RoofGeometry.RoofForm.Ridge && part.Count == 4)
+		{
+			WriteRidgeBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions, ridgeAxis);
+			return;
+		}
+		if (form == RoofGeometry.RoofForm.Shed)
+		{
+			WriteShedBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions, ridgeAxis);
+			return;
+		}
+
 		var points = new Vec3[part.Count];
 		for (int i = 0; i < part.Count; i++)
 			points[i] = part.At(i);
@@ -606,6 +619,164 @@ public static class MapExporter
 		double h = topMeters * unitsPerMeter;
 		WriteFace(sw, new Vec3(0, 50, h), new Vec3(0, 0, h), new Vec3(50, 0, h), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
 		sw.Write("}\n");
+	}
+
+	/// <summary>
+	/// Gable roof: one convex brush whose top collapses to a ridge line. Handled for a
+	/// quadrilateral footprint whose edges are parallel to the ridge axis (the common
+	/// rectangular building); other footprints fall back to a pyramid cap.
+	/// </summary>
+	private static void WriteRidgeBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions,
+		Vec3 ridgeAxis)
+	{
+		if (part.Count != 4 || ridgeAxis.Length < 1e-9)
+		{
+			WritePyramidBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			return;
+		}
+
+		Vec3 axis = ridgeAxis.Normalized();
+		// Pair the base edges: edges parallel to the ridge form the two slopes, the other two
+		// become the gable ends. Ridge endpoints are the midpoints of the slope edges.
+		int parallelEdge = -1;
+		for (int j = 0; j < 4; j++)
+		{
+			Vec3 edge = part.At(j + 1) - part.At(j);
+			double cross = Math.Abs(edge.X * axis.Z - edge.Z * axis.X);
+			if (cross < 1e-6 && Math.Abs(edge.X) + Math.Abs(edge.Z) > 1e-6)
+			{
+				parallelEdge = j;
+				break;
+			}
+		}
+		if (parallelEdge < 0)
+		{
+			WritePyramidBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			return;
+		}
+
+		Vec3 e0a = part.At(parallelEdge);
+		Vec3 e0b = part.At(parallelEdge + 1);
+		Vec3 e1a = part.At(parallelEdge + 2);
+		Vec3 e1b = part.At(parallelEdge + 3);
+		Vec3 ridgeA = new((e0a.X + e0b.X) * 0.5, 0, (e0a.Z + e0b.Z) * 0.5);
+		Vec3 ridgeB = new((e1a.X + e1b.X) * 0.5, 0, (e1a.Z + e1b.Z) * 0.5);
+		Vec3 rA = ExportHelpers.ToMapCoordinates(ridgeA, topMeters + roofHeightMeters, unitsPerMeter);
+		Vec3 rB = ExportHelpers.ToMapCoordinates(ridgeB, topMeters + roofHeightMeters, unitsPerMeter);
+		Vec3 b0 = ExportHelpers.ToMapCoordinates(e0a, topMeters, unitsPerMeter);
+		Vec3 b1 = ExportHelpers.ToMapCoordinates(e0b, topMeters, unitsPerMeter);
+		Vec3 b2 = ExportHelpers.ToMapCoordinates(e1a, topMeters, unitsPerMeter);
+		Vec3 b3 = ExportHelpers.ToMapCoordinates(e1b, topMeters, unitsPerMeter);
+
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += 5;
+		// Two sloped planes, one per base edge.
+		WriteFace(sw, b0, rA, rB, material, Axis(b0, b1), new Vec3(0, 0, -1));
+		WriteFace(sw, b2, rB, rA, material, Axis(b2, b3), new Vec3(0, 0, -1));
+		// Gable ends: triangles from a base edge to the ridge point above it.
+		WriteFace(sw, b1, b0, rA, material, Axis(b1, b0), new Vec3(0, 0, -1));
+		WriteFace(sw, b3, b2, rB, material, Axis(b3, b2), new Vec3(0, 0, -1));
+		// Bottom quad (the headroom under the ridge) and the two gable walls close the brush.
+		WriteFace(sw, b0, b1, b2, material, Axis(b0, b1), new Vec3(0, 0, -1));
+		WriteFace(sw, b0, b2, b3, material, Axis(b0, b3), new Vec3(0, 0, -1));
+		sw.Write("}\n");
+	}
+
+	/// <summary>Shed roof: a single sloped plane rising from the lowest footprint edge to the highest.</summary>
+	private static void WriteShedBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions,
+		Vec3 ridgeAxis)
+	{
+		Vec3 axis = ridgeAxis.Length > 1e-9 ? ridgeAxis.Normalized() : new Vec3(1, 0, 0);
+		double min = double.PositiveInfinity, max = double.NegativeInfinity;
+		for (int i = 0; i < part.Count; i++)
+		{
+			double projection = part.At(i).X * axis.X + part.At(i).Z * axis.Z;
+			min = Math.Min(min, projection);
+			max = Math.Max(max, projection);
+		}
+		if (max - min < 1e-6)
+		{
+			WritePyramidBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			return;
+		}
+
+		Vec3[] raised = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+		{
+			Vec3 p = part.At(i);
+			double t = (p.X * axis.X + p.Z * axis.Z - min) / (max - min);
+			raised[i] = ExportHelpers.ToMapCoordinates(p, topMeters + roofHeightMeters * t, unitsPerMeter);
+		}
+
+		double floor = topMeters * unitsPerMeter;
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += part.Count + 1;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 next = raised[(j + 1) % part.Count];
+			Vec3 baseNext = new(next.X, next.Y, floor);
+			WriteFace(sw, raised[j], next, baseNext, material, Axis(raised[j], next), new Vec3(0, 0, -1));
+		}
+		WriteFace(sw, new Vec3(0, 50, (raised[0].Z + floor) * 0.5), new Vec3(0, 0, (raised[0].Z + floor) * 0.5), new Vec3(50, 0, (raised[0].Z + floor) * 0.5), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		sw.Write("}\n");
+	}
+
+	/// <summary>Original pyramidal cap: one convex brush from the footprint to a central apex.</summary>
+	private static void WritePyramidBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		var points = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			points[i] = part.At(i);
+		Vec3 apexLocal = RoofGeometry.Apex(points);
+		Vec3 apex = ExportHelpers.ToMapCoordinates(apexLocal, topMeters + roofHeightMeters, unitsPerMeter);
+
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += part.Count + 1;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 a = part.At(j + 1);
+			Vec3 b = part.At(j);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteFace(sw, v1, v2, apex, material, uaxis, new Vec3(0, 0, -1));
+		}
+		double h = topMeters * unitsPerMeter;
+		WriteFace(sw, new Vec3(0, 50, h), new Vec3(0, 0, h), new Vec3(50, 0, h), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		sw.Write("}\n");
+	}
+
+	private static Vec3 Axis(Vec3 a, Vec3 b)
+	{
+		double dx = b.X - a.X, dy = b.Y - a.Y;
+		return dx * dx + dy * dy > 1e-12 ? new Vec3(dx, dy, 0).Normalized() : new Vec3(1, 0, 0);
 	}
 
 	private static void WriteFace(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, string material, Vec3 uaxis, Vec3 vaxis)
@@ -1276,7 +1447,7 @@ public static class MapExporter
 		sp = planeDefinitions;
 		// Landuse ground patches.
 		foreach (PlacedLanduse area in layout.Landuse)
-			WritePrismFootprint(sw, area.Footprint, -0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WritePrismFootprint(sw, area.Footprint, area.GroundHeightMeters - 0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
 		sections.Add(new ExportSection("landuse", sb, brushCount - sb, planeDefinitions - sp, 0));
 
