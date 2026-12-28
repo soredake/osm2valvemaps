@@ -74,7 +74,7 @@ public static class RealisticDimensions
 		if (taggedWidthMeters is > 0 and <= MaxReasonableRoadWidthMeters)
 			return taggedWidthMeters.Value;
 
-		if (lanes is > 0 and <= 100)
+		if (lanes is > 0 and <= 100 && UsesLanes(highwayType))
 		{
 			int clamped = Math.Clamp(lanes.Value, 1, MaxLanesForRoadWidth);
 			return clamped * LaneWidthMeters(highwayType);
@@ -82,6 +82,12 @@ public static class RealisticDimensions
 
 		return DefaultRoadWidthMeters(highwayType);
 	}
+
+	private static bool UsesLanes(string highwayType) => highwayType.ToLowerInvariant() switch
+	{
+		"footway" or "cycleway" or "path" or "steps" or "pedestrian" or "bridleway" or "corridor" => false,
+		_ => true
+	};
 
 	/// <summary>Width of one sidewalk strip beside an urban road, in metres.</summary>
 	public const double SidewalkWidthMeters = 2.0;

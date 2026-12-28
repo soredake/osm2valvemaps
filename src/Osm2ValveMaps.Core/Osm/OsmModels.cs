@@ -164,6 +164,51 @@ public sealed class OsmRoad
 	/// <summary>Raw sidewalk:right=* value, overriding <see cref="Sidewalk"/> on the right side.</summary>
 	public string? SidewalkRight { get; init; }
 
+	/// <summary>Raw cycleway=* value ("lane", "track", "opposite", "no", ...), when present.</summary>
+	public string? Cycleway { get; init; }
+	public string? CyclewayLeft { get; init; }
+	public string? CyclewayRight { get; init; }
+
+	/// <summary>True when a cycleway runs beside the given side of the road.</summary>
+	public bool HasCyclewayLeft => ResolveCycleway(CyclewayLeft, left: true);
+	public bool HasCyclewayRight => ResolveCycleway(CyclewayRight, left: false);
+
+	/// <summary>Raw kerb=* value ("raised", "lowered", "flush", "no", ...), when present.</summary>
+	public string? Kerb { get; init; }
+
+	/// <summary>Raw crossing:markings=* value, when present.</summary>
+	public string? CrossingMarkings { get; init; }
+
+	/// <summary>True when a crossing has a refuge island (crossing:island=yes).</summary>
+	public bool CrossingIsland { get; init; }
+
+	/// <summary>True when the carriageway has painted lane markings.</summary>
+	public bool LaneMarkings { get; init; }
+
+	/// <summary>Raw area:highway=* value, when present.</summary>
+	public string? AreaHighway { get; init; }
+
+	/// <summary>Raw turn:lanes=* value, when present.</summary>
+	public string? TurnLanes { get; init; }
+
+	/// <summary>Lane count per direction from lanes:forward=* / lanes:backward=*.</summary>
+	public int? LanesForward { get; init; }
+	public int? LanesBackward { get; init; }
+
+	private bool ResolveCycleway(string? specific, bool left)
+	{
+		string? value = !string.IsNullOrWhiteSpace(specific) ? specific : Cycleway;
+		if (string.IsNullOrWhiteSpace(value))
+			return false;
+		return value.Trim().ToLowerInvariant() switch
+		{
+			"no" or "none" or "separate" => false,
+			"left" => left,
+			"right" => !left,
+			_ => true
+		};
+	}
+
 	/// <summary>Whether a raised sidewalk should run along the left (CCW) side of the centreline.</summary>
 	public bool HasSidewalkLeft => ResolveSidewalk(SidewalkLeft, left: true);
 

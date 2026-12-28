@@ -781,6 +781,17 @@ public static class OsmReader
 		string? sidewalk = null;
 		string? sidewalkLeft = null;
 		string? sidewalkRight = null;
+		int? lanesForward = null;
+		int? lanesBackward = null;
+		string? turnLanes = null;
+		string? cycleway = null;
+		string? cyclewayLeft = null;
+		string? cyclewayRight = null;
+		string? kerb = null;
+		string? crossingMarkings = null;
+		bool crossingIsland = false;
+		bool laneMarkings = false;
+		string? areaHighway = null;
 
 		foreach ((string key, string value) in tags)
 		{
@@ -912,6 +923,49 @@ public static class OsmReader
 					if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedLanes))
 						lanes = parsedLanes;
 					break;
+				case "lanes:forward":
+					lanesForward = ParseLaneCount(value);
+					break;
+				case "lanes:backward":
+					lanesBackward = ParseLaneCount(value);
+					break;
+				case "turn:lanes":
+				case "turn:lanes:forward":
+				case "turn:lanes:backward":
+					if (!string.IsNullOrWhiteSpace(value))
+						turnLanes = value;
+					break;
+				case "cycleway":
+					if (!string.IsNullOrWhiteSpace(value))
+						cycleway = value;
+					break;
+				case "cycleway:left":
+					if (!string.IsNullOrWhiteSpace(value))
+						cyclewayLeft = value;
+					break;
+				case "cycleway:right":
+					if (!string.IsNullOrWhiteSpace(value))
+						cyclewayRight = value;
+					break;
+				case "kerb":
+					if (!string.IsNullOrWhiteSpace(value))
+						kerb = value;
+					break;
+				case "crossing:markings":
+					if (!string.IsNullOrWhiteSpace(value))
+						crossingMarkings = value;
+					break;
+				case "crossing:island":
+					crossingIsland = IsYes(value);
+					break;
+				case "lane_markings":
+					laneMarkings = IsYes(value);
+					break;
+				case "area:highway":
+				case "area:highway:crossing":
+					if (!string.IsNullOrWhiteSpace(value))
+						areaHighway = value;
+					break;
 				case SidewalkTag:
 					if (!string.IsNullOrWhiteSpace(value))
 						sidewalk = value;
@@ -1015,7 +1069,7 @@ public static class OsmReader
 			Name = name,
 			AddressStreet = addressStreet,
 			HouseNumber = houseNumber,
-			RoofShape = roofShape ?? InferDefaultRoofShape(buildingKind, isBuildingPart, levels, height),
+			RoofShape = roofShape ?? InferDefaultRoofShape(id, buildingKind, isBuildingPart, levels, height),
 			RoofHeight = roofHeight,
 			RoofAngleDegrees = roofAngle,
 			RoofDirectionDegrees = roofDirectionDegrees,
@@ -1030,11 +1084,21 @@ public static class OsmReader
 
 		bool isBuildingPassage = string.Equals(tunnelValue, BuildingPassageValue, StringComparison.OrdinalIgnoreCase);
 
+		int? effectiveLanes = lanes;
+		if (effectiveLanes is null)
+		{
+			int combined = (lanesForward ?? 0) + (lanesBackward ?? 0);
+			if (combined > 0)
+				effectiveLanes = combined;
+			else if (!string.IsNullOrWhiteSpace(turnLanes))
+				effectiveLanes = turnLanes.Split('|', StringSplitOptions.RemoveEmptyEntries).Length;
+		}
+
 		// Build road if highway tag present (building passages become indoor corridors instead).
 		// Tunnels are kept and placed below ground by MapLayout using their layer/tunnel tags.
 		if (highwayType is not null && !isBuildingPassage && nodeIds.Length >= 2)
 		{
-			var road = new OsmRoad(id, nodeIds, highwayType, name, layer, isBridge, isTunnel, width, surface, oneway, lanes)
+			var road = new OsmRoad(id, nodeIds, highwayType, name, layer, isBridge, isTunnel, width, surface, oneway, effectiveLanes)
 			{
 				TunnelValue = tunnelValue,
 				Sidewalk = sidewalk,
@@ -1042,7 +1106,18 @@ public static class OsmReader
 				SidewalkRight = sidewalkRight,
 				IsEmbankment = isEmbankment,
 				FeatureHeight = featureHeight,
-				ElevationMeters = elevationMeters
+				ElevationMeters = elevationMeters,
+				Cycleway = cycleway,
+				CyclewayLeft = cyclewayLeft,
+				CyclewayRight = cyclewayRight,
+				Kerb = kerb,
+				CrossingMarkings = crossingMarkings,
+				CrossingIsland = crossingIsland,
+				LaneMarkings = laneMarkings,
+				AreaHighway = areaHighway,
+				TurnLanes = turnLanes,
+				LanesForward = lanesForward,
+				LanesBackward = lanesBackward
 			};
 			roads.Add(road);
 		}
@@ -1417,14 +1492,24 @@ public static class OsmReader
 		};
 	}
 
-	private static string? InferDefaultRoofShape(string? buildingKind, bool isBuildingPart, double? levels, double? height)
+	private static string? InferDefaultRoofShape(long id, string? buildingKind, bool isBuildingPart, double? levels, double? height)
 	{
 		if (isBuildingPart || string.IsNullOrWhiteSpace(buildingKind))
 			return null;
-		if (height is > 15.0 || levels is > 4.0)
+
+		string kind = buildingKind.Trim().ToLowerInvariant();
+		bool tall = height is > 15.0 || levels is > 4.0;
+		if (kind == "apartments" && tall)
+		{
+			// Arnis apartment roll: mostly flat, some hipped, a few mansard.
+			int roll = (int)(Math.Abs(id) % 100);
+			return roll < 45 ? null : roll < 80 ? "hipped" : "mansard";
+		}
+
+		if (tall)
 			return null;
 
-		return buildingKind.Trim().ToLowerInvariant() switch
+		return kind switch
 		{
 			"apartments" or "residential" or "house" or "detached" or "semidetached_house" or "terrace"
 				or "bungalow" or "villa" or "cabin" or "hut" or "farm" or "farm_auxiliary"
@@ -1562,6 +1647,14 @@ public static class OsmReader
 
 		result = new GeoBounds(minLat, maxLat, minLon, maxLon);
 		return true;
+	}
+
+	private static int? ParseLaneCount(string value)
+	{
+		if (int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)
+			&& count is > 0 and <= 100)
+			return count;
+		return null;
 	}
 
 	private static bool TryParseLong(string? text, out long value)
