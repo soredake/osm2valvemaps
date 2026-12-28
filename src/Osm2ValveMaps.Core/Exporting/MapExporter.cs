@@ -79,10 +79,9 @@ public static class MapExporter
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 			var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
-			double bottomMeters = extent.BottomMeters;
-			double topMeters = extent.TopMeters;
-			double h1 = bottomMeters * unitsPerMeter;
-			double h2 = topMeters * unitsPerMeter;
+			double bottomMeters = extent.BottomMeters + building.GroundHeightMeters;
+			double topMeters = extent.TopMeters + building.GroundHeightMeters;
+			bool pitched = RoofGeometry.IsPitched(building.Source.RoofShape);
 
 			foreach (Polygon sourcePart in building.Parts)
 			{
@@ -95,6 +94,13 @@ public static class MapExporter
 
 				foreach (Polygon part in parts)
 				{
+					double roofHeight = pitched ? RoofGeometry.HeightMeters(building, part) : 0;
+					double eaveMeters = pitched
+						? RoofGeometry.EaveTopMeters(building.Source, bottomMeters, topMeters, roofHeight)
+						: topMeters;
+					double h1 = bottomMeters * unitsPerMeter;
+					double h2 = eaveMeters * unitsPerMeter;
+
 					sw.Write("\n{\n");
 					brushCount++;
 					planeDefinitions += part.Count + 2;
@@ -107,7 +113,7 @@ public static class MapExporter
 						Vec3 b = part.At(j);
 						Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
 						Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
-						Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+						Vec3 v3 = ExportHelpers.ToMapCoordinates(b, eaveMeters, unitsPerMeter);
 						Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 						WriteFace(sw, v1, v2, v3, palette.Wall, uaxis, new Vec3(0, 0, -1));
 					}
@@ -121,6 +127,9 @@ public static class MapExporter
 						palette.Ceiling, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
 
 					sw.Write("}\n");
+
+					if (pitched)
+						WriteRoofBrush(sw, part, eaveMeters, roofHeight, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, RoofGeometry.Form(building.Source.RoofShape), RoofGeometry.RidgeAxis(building.Source, part));
 				}
 			}
 		}
@@ -167,7 +176,7 @@ public static class MapExporter
 		sw.Write("}\n");
 
 		Vec3 spawn = shell.SpawnPlanPosition;
-	double spawnHeight = profile.Family == EngineFamily.Source ? SourcePlayerSpawnHeight : GoldSrcPlayerSpawnHeight;
+		double spawnHeight = profile.Family == EngineFamily.Source ? SourcePlayerSpawnHeight : GoldSrcPlayerSpawnHeight;
 	sw.Write("\n{\n");
 		sw.Write($"\"classname\" \"{profile.SpawnClass}\"\n");
 		sw.Write($"\"origin\" \"{new Vec3(spawn.X, spawn.Y, spawnHeight)}\"\n");
@@ -569,6 +578,259 @@ public static class MapExporter
 		return snappedUnits / unitsPerMeter;
 	}
 
+	/// <summary>Writes a pitched roof cap as a convex pyramid brush over one convex footprint part.</summary>
+	private static void WriteRoofBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions,
+		RoofGeometry.RoofForm form = RoofGeometry.RoofForm.Pyramid,
+		Vec3 ridgeAxis = default)
+	{
+		if (roofHeightMeters <= 0 || part.Count < 3)
+			return;
+		if (form == RoofGeometry.RoofForm.Ridge && part.Count == 4)
+		{
+			WriteRidgeBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions, ridgeAxis);
+			return;
+		}
+		if (form == RoofGeometry.RoofForm.Shed)
+		{
+			WriteShedBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions, ridgeAxis);
+			return;
+		}
+		if (form == RoofGeometry.RoofForm.Mansard)
+		{
+			WriteMansardBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			return;
+		}
+
+		var points = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			points[i] = part.At(i);
+		Vec3 apexLocal = RoofGeometry.Apex(points);
+		Vec3 apex = ExportHelpers.ToMapCoordinates(apexLocal, topMeters + roofHeightMeters, unitsPerMeter);
+
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += part.Count + 1;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 a = part.At(j + 1);
+			Vec3 b = part.At(j);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteFace(sw, v1, v2, apex, material, uaxis, new Vec3(0, 0, -1));
+		}
+		double h = topMeters * unitsPerMeter;
+		WriteFace(sw, new Vec3(0, 50, h), new Vec3(0, 0, h), new Vec3(50, 0, h), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		sw.Write("}\n");
+	}
+
+	/// <summary>
+	/// Mansard roof: a convex frustum whose steep lower slope rises from the eave ring to
+	/// an inset flat upper deck. The inset is 35 % of the footprint toward the centroid.
+	/// </summary>
+	private static void WriteMansardBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		if (roofHeightMeters <= 0 || part.Count < 3)
+			return;
+		var points = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			points[i] = part.At(i);
+		Vec3[] topRing = RoofGeometry.Inset(points, 0.35);
+		double apexHeight = topMeters + roofHeightMeters;
+
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += part.Count + 1;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 a = part.At(j + 1);
+			Vec3 b = part.At(j);
+			Vec3 topA = topRing[(j + 1) % points.Length];
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+			Vec3 v3 = ExportHelpers.ToMapCoordinates(topA, apexHeight, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteFace(sw, v1, v2, v3, material, uaxis, new Vec3(0, 0, -1));
+		}
+		double h = apexHeight * unitsPerMeter;
+		WriteFace(sw, new Vec3(0, 50, h), new Vec3(0, 0, h), new Vec3(50, 0, h), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		sw.Write("}\n");
+	}
+
+	/// <summary>
+	/// Gable roof: one convex brush whose top collapses to a ridge line. Handled for a
+	/// quadrilateral footprint whose edges are parallel to the ridge axis (the common
+	/// rectangular building); other footprints fall back to a pyramid cap.
+	/// </summary>
+	private static void WriteRidgeBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions,
+		Vec3 ridgeAxis)
+	{
+		if (part.Count != 4 || ridgeAxis.Length < 1e-9)
+		{
+			WritePyramidBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			return;
+		}
+
+		Vec3 axis = ridgeAxis.Normalized();
+		// Pair the base edges: edges parallel to the ridge form the two slopes, the other two
+		// become the gable ends. Ridge endpoints are the midpoints of the slope edges.
+		int parallelEdge = -1;
+		for (int j = 0; j < 4; j++)
+		{
+			Vec3 edge = part.At(j + 1) - part.At(j);
+			double cross = Math.Abs(edge.X * axis.Z - edge.Z * axis.X);
+			if (cross < 1e-6 && Math.Abs(edge.X) + Math.Abs(edge.Z) > 1e-6)
+			{
+				parallelEdge = j;
+				break;
+			}
+		}
+		if (parallelEdge < 0)
+		{
+			WritePyramidBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			return;
+		}
+
+		Vec3 e0a = part.At(parallelEdge);
+		Vec3 e0b = part.At(parallelEdge + 1);
+		Vec3 e1a = part.At(parallelEdge + 2);
+		Vec3 e1b = part.At(parallelEdge + 3);
+		Vec3 ridgeA = new((e0a.X + e0b.X) * 0.5, 0, (e0a.Z + e0b.Z) * 0.5);
+		Vec3 ridgeB = new((e1a.X + e1b.X) * 0.5, 0, (e1a.Z + e1b.Z) * 0.5);
+		Vec3 rA = ExportHelpers.ToMapCoordinates(ridgeA, topMeters + roofHeightMeters, unitsPerMeter);
+		Vec3 rB = ExportHelpers.ToMapCoordinates(ridgeB, topMeters + roofHeightMeters, unitsPerMeter);
+		Vec3 b0 = ExportHelpers.ToMapCoordinates(e0a, topMeters, unitsPerMeter);
+		Vec3 b1 = ExportHelpers.ToMapCoordinates(e0b, topMeters, unitsPerMeter);
+		Vec3 b2 = ExportHelpers.ToMapCoordinates(e1a, topMeters, unitsPerMeter);
+		Vec3 b3 = ExportHelpers.ToMapCoordinates(e1b, topMeters, unitsPerMeter);
+
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += 5;
+		// Two sloped planes, one per base edge.
+		WriteFace(sw, b0, rA, rB, material, Axis(b0, b1), new Vec3(0, 0, -1));
+		WriteFace(sw, b2, rB, rA, material, Axis(b2, b3), new Vec3(0, 0, -1));
+		// Gable ends: triangles from a base edge to the ridge point above it.
+		WriteFace(sw, b1, b0, rA, material, Axis(b1, b0), new Vec3(0, 0, -1));
+		WriteFace(sw, b3, b2, rB, material, Axis(b3, b2), new Vec3(0, 0, -1));
+		// Bottom quad (the headroom under the ridge) and the two gable walls close the brush.
+		WriteFace(sw, b0, b1, b2, material, Axis(b0, b1), new Vec3(0, 0, -1));
+		WriteFace(sw, b0, b2, b3, material, Axis(b0, b3), new Vec3(0, 0, -1));
+		sw.Write("}\n");
+	}
+
+	/// <summary>Shed roof: a single sloped plane rising from the lowest footprint edge to the highest.</summary>
+	private static void WriteShedBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions,
+		Vec3 ridgeAxis)
+	{
+		Vec3 axis = ridgeAxis.Length > 1e-9 ? ridgeAxis.Normalized() : new Vec3(1, 0, 0);
+		double min = double.PositiveInfinity, max = double.NegativeInfinity;
+		for (int i = 0; i < part.Count; i++)
+		{
+			double projection = part.At(i).X * axis.X + part.At(i).Z * axis.Z;
+			min = Math.Min(min, projection);
+			max = Math.Max(max, projection);
+		}
+		if (max - min < 1e-6)
+		{
+			WritePyramidBrush(sw, part, topMeters, roofHeightMeters, material, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			return;
+		}
+
+		Vec3[] raised = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+		{
+			Vec3 p = part.At(i);
+			double t = (p.X * axis.X + p.Z * axis.Z - min) / (max - min);
+			raised[i] = ExportHelpers.ToMapCoordinates(p, topMeters + roofHeightMeters * t, unitsPerMeter);
+		}
+
+		double floor = topMeters * unitsPerMeter;
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += part.Count + 1;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 next = raised[(j + 1) % part.Count];
+			Vec3 baseNext = new(next.X, next.Y, floor);
+			WriteFace(sw, raised[j], next, baseNext, material, Axis(raised[j], next), new Vec3(0, 0, -1));
+		}
+		WriteFace(sw, new Vec3(0, 50, (raised[0].Z + floor) * 0.5), new Vec3(0, 0, (raised[0].Z + floor) * 0.5), new Vec3(50, 0, (raised[0].Z + floor) * 0.5), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		sw.Write("}\n");
+	}
+
+	/// <summary>Original pyramidal cap: one convex brush from the footprint to a central apex.</summary>
+	private static void WritePyramidBrush(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref int brushCount,
+		ref int planeDefinitions)
+	{
+		var points = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			points[i] = part.At(i);
+		Vec3 apexLocal = RoofGeometry.Apex(points);
+		Vec3 apex = ExportHelpers.ToMapCoordinates(apexLocal, topMeters + roofHeightMeters, unitsPerMeter);
+
+		sw.Write("\n{\n");
+		brushCount++;
+		planeDefinitions += part.Count + 1;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 a = part.At(j + 1);
+			Vec3 b = part.At(j);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteFace(sw, v1, v2, apex, material, uaxis, new Vec3(0, 0, -1));
+		}
+		double h = topMeters * unitsPerMeter;
+		WriteFace(sw, new Vec3(0, 50, h), new Vec3(0, 0, h), new Vec3(50, 0, h), material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		sw.Write("}\n");
+	}
+
+	private static Vec3 Axis(Vec3 a, Vec3 b)
+	{
+		double dx = b.X - a.X, dy = b.Y - a.Y;
+		return dx * dx + dy * dy > 1e-12 ? new Vec3(dx, dy, 0).Normalized() : new Vec3(1, 0, 0);
+	}
+
 	private static void WriteFace(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, string material, Vec3 uaxis, Vec3 vaxis)
 	{
 		(Vec3 u, Vec3 v) = TextureAxes(v1, v2, v3, uaxis, vaxis);
@@ -637,8 +899,7 @@ public static class MapExporter
 		WriteFace(sw, v1, v2, v3, material, uaxis, vaxis);
 	}
 
-	private static void ExportRoads(
-		StreamWriter sw,
+	private static void ExportRoads(		StreamWriter sw,
 		MapLayout layout,
 		MapOptions options,
 		TargetProfile profile,
@@ -652,13 +913,19 @@ public static class MapExporter
 		if (layout.Roads.Count == 0)
 			return;
 
-		double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters;
-		double bottomHeight = RealisticDimensions.RoadBottomHeightMeters;
-		double sidewalkTop = RealisticDimensions.SidewalkSurfaceHeightMeters;
-		double sidewalkWidth = RealisticDimensions.SidewalkWidthMeters;
-
 		foreach (PlacedRoad road in layout.Roads)
 		{
+			double sidewalkWidth = RealisticDimensions.SidewalkWidthFor(road.Source.HighwayType);
+			double verticalOffset = road.IsTunnel
+				? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadSurfaceHeightMeters
+				: road.VerticalOffsetMeters;
+			double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters + verticalOffset;
+			double bottomHeight = road.IsTunnel
+				? roadHeight - RealisticDimensions.RoadThicknessMeters
+				: RealisticDimensions.RoadBottomHeightMeters + verticalOffset;
+			double sidewalkTop = road.IsTunnel
+				? roadHeight
+				: RealisticDimensions.SidewalkSurfaceHeightMeters + verticalOffset;
 			Vec3[] centerline = SimplifyCenterline(road.Centerline, CenterlineToleranceMeters(road.Width));
 			double halfWidth = road.Width * 0.5;
 			bool leftSidewalk = road.Source.HasSidewalkLeft;
@@ -670,6 +937,14 @@ public static class MapExporter
 				Vec3 a = centerline[i];
 				Vec3 b = centerline[i + 1];
 
+				// Follow the sampled ele profile; SimplifyCenterline may have dropped points,
+				// so sample by position instead of trusting the original index.
+				double groundDelta = 0;
+				if (road.GroundProfileMeters.Count > 1)
+				{
+					groundDelta = (SampleProfile(road, a) + SampleProfile(road, b)) * 0.5;
+				}
+
 				Vec3 dir = new Vec3(b.X - a.X, 0, b.Z - a.Z);
 				double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
 				if (len * unitsPerMeter < 1.0)
@@ -679,6 +954,11 @@ public static class MapExporter
 				// Perpendicular vector (rotate 90 degrees CCW); positive offsets are the way's left side.
 				Vec3 perp = new Vec3(-dir.Z, 0, dir.X);
 
+				double segmentRoadHeight = (road.IsTunnel ? RealisticDimensions.TunnelRoadSurfaceDepthMeters : roadHeight) + groundDelta;
+				double segmentBottomHeight = (road.IsTunnel
+					? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadThicknessMeters
+					: bottomHeight) + groundDelta;
+				double segmentSidewalkTop = sidewalkTop + groundDelta;
 				// Four corners of the road segment in local map metres
 				Vec3 c1 = new(a.X + perp.X * halfWidth, 0, a.Z + perp.Z * halfWidth);
 				Vec3 c2 = new(a.X - perp.X * halfWidth, 0, a.Z - perp.Z * halfWidth);
@@ -690,17 +970,103 @@ public static class MapExporter
 					sw.Write("\n{\n");
 					brushCount++;
 					planeDefinitions += part.Count + 2;
-					WriteConvexPrismFaces(sw, part, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
+					WriteConvexPrismFaces(sw, part, segmentRoadHeight, segmentBottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
 					sw.Write("}\n");
 				}
 
+				// Tunnel shell: a ceiling slab at headroom height plus two side walls, so
+				// underground roads read as closed passages instead of open trenches.
+				if (road.IsTunnel)
+				{
+					const double wallThickness = 0.3;
+					double ceilingBottom = segmentRoadHeight + RealisticDimensions.TunnelHeadroomMeters;
+					double ceilingTop = ceilingBottom + RealisticDimensions.RoadThicknessMeters;
+					double outer = halfWidth + wallThickness;
+					Polygon ceiling = new Polygon(new[]
+					{
+						new Vec3(a.X + perp.X * outer, 0, a.Z + perp.Z * outer),
+						new Vec3(a.X - perp.X * outer, 0, a.Z - perp.Z * outer),
+						new Vec3(b.X - perp.X * outer, 0, b.Z - perp.Z * outer),
+						new Vec3(b.X + perp.X * outer, 0, b.Z + perp.Z * outer),
+					}).EnsureCcw();
+					foreach (Polygon part in PreparePrismParts(ceiling, unitsPerMeter))
+					{
+						sw.Write("\n{\n");
+						brushCount++;
+						planeDefinitions += part.Count + 2;
+						WriteConvexPrismFaces(sw, part, ceilingTop, ceilingBottom, palette.Wall, palette.Wall, palette.Wall, unitsPerMeter);
+						sw.Write("}\n");
+					}
+					WriteSidewalkSegment(sw, a, b, perp, halfWidth, outer, ceilingTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+					WriteSidewalkSegment(sw, a, b, perp, -outer, -halfWidth, ceilingTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				}
+
 				// Raised kerb-side sidewalk strips flank the carriageway above the road surface.
-				if (leftSidewalk)
-					WriteSidewalkSegment(sw, a, b, perp, halfWidth, halfWidth + sidewalkWidth, sidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
-				if (rightSidewalk)
-					WriteSidewalkSegment(sw, a, b, perp, -halfWidth - sidewalkWidth, -halfWidth, sidewalkTop, bottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				if (!road.IsTunnel && leftSidewalk)
+					WriteSidewalkSegment(sw, a, b, perp, halfWidth, halfWidth + sidewalkWidth, segmentSidewalkTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				if (!road.IsTunnel && rightSidewalk)
+					WriteSidewalkSegment(sw, a, b, perp, -halfWidth - sidewalkWidth, -halfWidth, segmentSidewalkTop, segmentBottomHeight, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			}
 		}
+
+		// Junction pads cover the seam where two carriageways overlap.
+		foreach (RoadJunction junction in RoadJunctions.Find(layout.Roads))
+		{
+			PlacedRoad? first = layout.Roads.FirstOrDefault(r => (int)r.Source.Id == junction.RoadAId);
+			double ground = first is not null && first.GroundProfileMeters.Count > 1
+				? SampleProfile(first, new Vec3(junction.X, 0, junction.Z))
+				: 0;
+			double top = RealisticDimensions.RoadSurfaceHeightMeters + 0.03 + ground;
+			double bottom = top - RealisticDimensions.RoadThicknessMeters;
+			Polygon pad = RegularPolygon(junction.X, junction.Z, junction.RadiusMeters, 8);
+			foreach (Polygon part in PreparePrismParts(pad, unitsPerMeter))
+			{
+				sw.Write("\n{\n");
+				brushCount++;
+				planeDefinitions += part.Count + 2;
+				WriteConvexPrismFaces(sw, part, top, bottom, palette.Road, palette.Wall, palette.Ground, unitsPerMeter);
+				sw.Write("}\n");
+			}
+		}
+	}
+
+	private static Polygon RegularPolygon(double x, double z, double radius, int sides)
+	{
+		var vertices = new Vec3[sides];
+		for (int i = 0; i < sides; i++)
+		{
+			double angle = 2 * Math.PI * i / sides;
+			vertices[i] = new Vec3(x + radius * Math.Cos(angle), 0, z + radius * Math.Sin(angle));
+		}
+		return new Polygon(vertices).EnsureCcw();
+	}
+
+	/// <summary>
+	/// Finds the profile entry nearest to a simplified centreline point; MapExporter drops
+	/// collinear nodes before meshing, so index no longer lines up with the raw profile.
+	/// </summary>
+	private static double SampleProfile(PlacedRoad road, Vec3 point)
+	{
+		IReadOnlyList<double> profile = road.GroundProfileMeters;
+		if (profile.Count == 0)
+			return 0;
+		if (profile.Count == 1)
+			return profile[0];
+		int nearest = 0;
+		double best = double.PositiveInfinity;
+		for (int i = 0; i < road.Centerline.Length && i < profile.Count; i++)
+		{
+			Vec3 candidate = road.Centerline[i];
+			double dx = candidate.X - point.X;
+			double dz = candidate.Z - point.Z;
+			double distance = dx * dx + dz * dz;
+			if (distance < best)
+			{
+				best = distance;
+				nearest = i;
+			}
+		}
+		return profile[nearest];
 	}
 
 	/// <summary>Writes one raised sidewalk prism between two lateral offsets alongside a road segment.</summary>
@@ -1072,24 +1438,48 @@ public static class MapExporter
 		string sideMaterial,
 		double unitsPerMeter,
 		ref int brushCount,
-		ref int planeDefinitions)
+		ref int planeDefinitions,
+		IReadOnlyList<double>? groundProfile = null)
 	{
 		if (centerline.Length < 2 || width <= 0)
 			return;
+		Vec3[] original = centerline;
 		centerline = SimplifyCenterline(centerline, CenterlineToleranceMeters(width));
 		double halfWidth = width * 0.5;
 		for (int i = 0; i < centerline.Length - 1; i++)
 		{
 			Polygon corners = RibbonCorners(centerline[i], centerline[i + 1], halfWidth, lateralOffset);
+			double ground = groundProfile is { Count: > 1 }
+				? (NearestProfile(original, groundProfile, centerline[i]) + NearestProfile(original, groundProfile, centerline[i + 1])) * 0.5
+				: 0;
 			foreach (Polygon part in PreparePrismParts(corners, unitsPerMeter))
 			{
 				sw.Write("\n{\n");
 				brushCount++;
 				planeDefinitions += part.Count + 2;
-				WriteConvexPrismFaces(sw, part, topHeight, bottomHeight, topMaterial, sideMaterial, sideMaterial, unitsPerMeter);
+				WriteConvexPrismFaces(sw, part, topHeight + ground, bottomHeight + ground, topMaterial, sideMaterial, sideMaterial, unitsPerMeter);
 				sw.Write("}\n");
 			}
 		}
+	}
+
+	/// <summary>Ground height at the point of <paramref name="source"/> nearest to <paramref name="probe"/>.</summary>
+	private static double NearestProfile(Vec3[] source, IReadOnlyList<double> profile, Vec3 probe)
+	{
+		int nearest = 0;
+		double best = double.PositiveInfinity;
+		for (int i = 0; i < source.Length && i < profile.Count; i++)
+		{
+			double dx = source[i].X - probe.X;
+			double dz = source[i].Z - probe.Z;
+			double distance = dx * dx + dz * dz;
+			if (distance < best)
+			{
+				best = distance;
+				nearest = i;
+			}
+		}
+		return profile[nearest];
 	}
 
 	/// <summary>Writes a box brush centred on a local-metre position, optionally yawed in the X/Z plane.</summary>
@@ -1112,13 +1502,13 @@ public static class MapExporter
 			double hz = sizeZMeters * 0.5;
 			double cos = Math.Cos(yawRadians);
 			double sin = Math.Sin(yawRadians);
-			Vec3 Corner(double x, double z) => new(center.X + x * cos - z * sin, 0, center.Z + x * sin + z * cos);
+			Vec3 Corner(double x, double z) => new(center.X + x * cos - z * sin, center.Y + bottomMeters, center.Z + x * sin + z * cos);
 			Polygon corners = new Polygon(new[]
 			{
 				Corner(hx, hz), Corner(-hx, hz), Corner(-hx, -hz), Corner(hx, -hz)
 			}).EnsureCcw();
 			sw.Write("\n{\n");
-			WriteConvexPrismFaces(sw, corners, bottomMeters + heightMeters, bottomMeters, material, material, material, unitsPerMeter);
+			WriteConvexPrismFaces(sw, corners, center.Y + bottomMeters + heightMeters, center.Y + bottomMeters, material, material, material, unitsPerMeter);
 			sw.Write("}\n");
 			brushCount++;
 			planeDefinitions += 6;
@@ -1126,10 +1516,11 @@ public static class MapExporter
 		}
 
 		Vec3 mapCenter = ExportHelpers.ToMapCoordinates(center, 0, unitsPerMeter);
+		double baseMeters = center.Y + bottomMeters;
 		double sx = sizeXMeters * unitsPerMeter * 0.5;
 		double sy = sizeZMeters * unitsPerMeter * 0.5;
-		var bbmin = new Vec3(mapCenter.X - sx, mapCenter.Y - sy, bottomMeters * unitsPerMeter);
-		var bbmax = new Vec3(mapCenter.X + sx, mapCenter.Y + sy, (bottomMeters + heightMeters) * unitsPerMeter);
+		var bbmin = new Vec3(mapCenter.X - sx, mapCenter.Y - sy, baseMeters * unitsPerMeter);
+		var bbmax = new Vec3(mapCenter.X + sx, mapCenter.Y + sy, (baseMeters + heightMeters) * unitsPerMeter);
 		WriteBoxSolid(sw, bbmin, bbmax, material);
 		brushCount++;
 		planeDefinitions += 6;
@@ -1154,9 +1545,9 @@ public static class MapExporter
 			// GoldSrc gives a brush the WATER content only when every face uses a water
 			// texture; mixing a solid texture causes CSG "mixed face contents".
 			if (water.Footprint is not null)
-				WritePrismFootprint(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WritePrismFootprint(sw, water.Footprint, water.GroundHeightMeters - 0.2, water.SurfaceHeightMeters, palette.Water, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
 			if (water.Centerline is not null)
-				WriteRibbon(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteRibbon(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref brushCount, ref planeDefinitions, water.GroundProfileMeters);
 		}
 
 		sections.Add(new ExportSection("water", sb, brushCount - sb, planeDefinitions - sp, 0));
@@ -1165,7 +1556,7 @@ public static class MapExporter
 		sp = planeDefinitions;
 		// Landuse ground patches.
 		foreach (PlacedLanduse area in layout.Landuse)
-			WritePrismFootprint(sw, area.Footprint, -0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WritePrismFootprint(sw, area.Footprint, area.GroundHeightMeters - 0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
 		sections.Add(new ExportSection("landuse", sb, brushCount - sb, planeDefinitions - sp, 0));
 
@@ -1176,10 +1567,10 @@ public static class MapExporter
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
 			if (HasTrackBed(railway.Source.RailwayType))
-				WriteRibbon(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions);
+				WriteRibbon(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, railway.GroundProfileMeters);
 			// Reference: rail Р65 height 0.18 m above ballast top (0.06 m).
-			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
-			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions, railway.GroundProfileMeters);
+			WriteRibbon(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref brushCount, ref planeDefinitions, railway.GroundProfileMeters);
 		}
 
 		sections.Add(new ExportSection("railways", sb, brushCount - sb, planeDefinitions - sp, 0));
@@ -1188,7 +1579,7 @@ public static class MapExporter
 		sp = planeDefinitions;
 		// Barriers as low walls.
 		foreach (PlacedBarrier barrier in layout.Barriers)
-			WriteRibbon(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref brushCount, ref planeDefinitions, barrier.GroundProfileMeters);
 
 		sections.Add(new ExportSection("barriers", sb, brushCount - sb, planeDefinitions - sp, 0));
 
@@ -1196,7 +1587,7 @@ public static class MapExporter
 		sp = planeDefinitions;
 		// Power lines as suspended ribbons.
 		foreach (PlacedPowerLine line in layout.PowerLines)
-			WriteRibbon(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			WriteRibbon(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, line.GroundProfileMeters);
 
 		sections.Add(new ExportSection("power lines", sb, brushCount - sb, planeDefinitions - sp, 0));
 
@@ -1247,11 +1638,11 @@ public static class MapExporter
 		foreach (PlacedPoint point in layout.Points)
 		{
 			double? direction = ResolvePointDirection(point, layout);
-			ExportPointProp(sw, point.Source, point.Position, direction, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			ExportPointProp(sw, point.Source, point.Position with { Y = point.GroundHeightMeters }, direction, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 		}
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
-			ExportSignPost(sw, restriction.Position, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
+			ExportSignPost(sw, restriction.Position with { Y = restriction.GroundHeightMeters }, palette, unitsPerMeter, ref brushCount, ref planeDefinitions);
 
 		sections.Add(new ExportSection("points", sb, brushCount - sb, planeDefinitions - sp, 0));
 	}
@@ -1355,6 +1746,7 @@ public static class MapExporter
 	{
 		// Signs, signals, barrier arms and zebra stripes are built across the road, so their
 		// local X axis is perpendicular to the way. Shelters run parallel to the way.
+		double ground = pos.Y;
 		double acrossYaw = direction is null ? 0 : direction.Value - Math.PI * 0.5;
 		double alongYaw = direction ?? 0;
 		switch (point.Kind)

@@ -4,10 +4,8 @@ namespace Osm2ValveMaps.Core;
 /// Real-world sizes (in metres) used when OSM data does not carry an explicit measurement
 /// for a feature. Everything in the layout/export pipeline is metres first and scaled to
 /// Hammer units by <see cref="MapOptions.UnitsPerMeter"/> afterwards, so every value here is
-/// a physical size as built in real life, not an engine-unit guess. Default conversion
-/// uses 39.37 hu/m (GoldSrc: 1 foot = 12 hu ≈ 2.5 cm per hammer unit); for Source
-/// world geometry use 52.49 hu/m (1 foot = 16 hu). GoldSrc geometry values from
-/// sections 2‑4 are ×0.75 of the Source values when converted through the 39.37 hu/m scale.
+/// a physical size as built in real life, not an engine-unit guess. Source world geometry
+/// uses 52.49 HU/m (1 foot = 16 hu); GoldSrc profiles apply the reference's ×0.75 factor.
 /// </summary>
 public static class RealisticDimensions
 {
@@ -40,15 +38,15 @@ public static class RealisticDimensions
 	/// </summary>
 	public static double DefaultRoadWidthMeters(string highwayType) => highwayType switch
 	{
-		"motorway" => 16.0,        // 4 lanes + divider (reference: 16 m)
-		"trunk" => 11.5,           // 2×2 lanes × 3.5 m, narrower median/shoulder allowance
-		"primary" => 9.5,          // 2 lanes × 3.5 m + shoulders
-		"secondary" => 7.0,        // 2 lanes × 3.5 m (reference: 7 m)
-		"tertiary" => 7.0,         // 2 lanes × 3.25 m + kerbs
+		"motorway" => 11.0,        // Arnis default: 11 m
+		"trunk" => 11.0,           // Arnis default: 11 m
+		"primary" => 8.0,          // Arnis default: 8 m
+		"secondary" => 7.0,        // Arnis default: 7 m
+		"tertiary" => 6.5,         // Arnis default: 6.5 m
 		"motorway_link" or "trunk_link" => 5.0,
 		"primary_link" or "secondary_link" or "tertiary_link" => 4.0,
-		"residential" => 6.5,      // typical urban residential carriageway (two 3.0–3.25 m lanes)
-		"service" => 3.5,
+		"residential" => 5.0,      // Arnis default: 5 m
+		"service" => 5.0,          // Arnis default: 5 m
 		"unclassified" or "road" => 6.0,
 		"footway" => 2.5,
 		"cycleway" => 2.0,
@@ -60,10 +58,67 @@ public static class RealisticDimensions
 		_ => 5.0
 	};
 
+	/// <summary>Largest plausible <c>width</c> tag (metres); absurd values are ignored.</summary>
+	public const double MaxReasonableRoadWidthMeters = 100.0;
+
+	/// <summary>Highest lane count honoured when deriving a width from <c>lanes</c>.</summary>
+	public const int MaxLanesForRoadWidth = 8;
+
+	/// <summary>
+	/// Resolves a road's carriageway width from a plausible explicit <c>width</c> tag, then
+	/// <c>lanes × LaneWidthMeters</c> (clamped to <see cref="MaxLanesForRoadWidth"/>),
+	/// then <see cref="DefaultRoadWidthMeters"/>.
+	/// </summary>
+	public static double ResolveRoadWidth(string highwayType, double? taggedWidthMeters, int? lanes)
+	{
+		if (taggedWidthMeters is > 0 and <= MaxReasonableRoadWidthMeters)
+			return taggedWidthMeters.Value;
+
+		if (lanes is > 0 and <= 100 && UsesLanes(highwayType))
+		{
+			int clamped = Math.Clamp(lanes.Value, 1, MaxLanesForRoadWidth);
+			return clamped * LaneWidthMeters(highwayType);
+		}
+
+		return DefaultRoadWidthMeters(highwayType);
+	}
+
+	private static bool UsesLanes(string highwayType) => highwayType.ToLowerInvariant() switch
+	{
+		"footway" or "cycleway" or "path" or "steps" or "pedestrian" or "bridleway" or "corridor" => false,
+		_ => true
+	};
+
 	/// <summary>Width of one sidewalk strip beside an urban road, in metres.</summary>
 	public const double SidewalkWidthMeters = 2.0;
 
-	/// <summary>Top of the carriageway above ground level, in metres.</summary>
+	/// <summary>Sidewalk width by road class: wider footways beside busy streets.</summary>
+	public static double SidewalkWidthFor(string highwayType) => highwayType.ToLowerInvariant() switch
+	{
+		"motorway" or "trunk" or "primary" => 3.0,
+		"secondary" or "tertiary" => 2.5,
+		"residential" or "unclassified" or "living_street" or "road" => 2.0,
+		"service" => 1.5,
+		_ => SidewalkWidthMeters
+	};
+
+	/// <summary>Vertical offset applied to each OSM <c>layer</c> step for roads and bridges.</summary>
+	/// <summary>Height applied to an embankment=yes or cutting=yes road when height=* is absent.</summary>
+	public const double DefaultEmbankmentHeightMeters = 1.0;
+
+	public const double RoadVerticalOffsetPerLayerMeters = 4.0;
+	public const double TunnelRoadSurfaceDepthMeters = -2.0;
+
+	/// <summary>Minimum deck-to-ground clearance under a road bridge without an explicit layer, in metres.</summary>
+	public const double BridgeClearanceMeters = 5.5;
+
+	/// <summary>Minimum deck clearance for a railway bridge, in metres.</summary>
+	public const double RailwayBridgeClearanceMeters = 7.5;
+
+	/// <summary>Headroom above a road surface inside a tunnel, in metres (Arnis uses 5 m).</summary>
+	public const double TunnelHeadroomMeters = 5.0;
+
+	/// <summary>Top of the carriageway above ground level before OSM layer/bridge adjustment, in metres.</summary>
 	public const double RoadSurfaceHeightMeters = 0.1;
 
 	/// <summary>Thickness of a road slab from surface to underside, in metres.</summary>

@@ -14,7 +14,19 @@ Also, `height=*` conventionally describes total building height above ground to 
 
 The OSM reader already parses `height`, `min_height`, and `building:levels` for building ways, with a fallback height based on a project default per-level height. `OsmBuilding` retains height, min-height, levels, and building-part status. Both MAP and OBJ exporters use height/min-height for extrusion, while the current GUI preview is a top-down 2D custom drawing that colors footprints by height bucket. The conversion preview read model already carries building footprints and heights, so these data can support a future 3D preview without changing the OSM model first.
 
-Current gap: roof tags such as `roof:shape`, `roof:height`, `roof:levels`, and `roof:direction` are not presently represented in the building model or used to create roof geometry. Relations/building parts and invalid or incomplete height metadata also require careful precedence rules before extending geometry.
+`roof:shape` and `roof:height` are now represented on the building model and drive a pitched roof cap in MAP, VMF and OBJ. `roof:shape` selects the form: pyramid for hipped/pyramidal/cone/dome, a gable ridge for gabled/half-hipped/round, and a single slope for skillion/shed. `roof:angle` sets the rise from the footprint span when `roof:height` is absent, `roof:levels` feeds the same fallback, `roof:direction` and `roof:orientation` choose the ridge axis, and `building:min_level` raises the building base. The cap is always built from convex footprint parts, so irregular footprints fall back to a pyramid rather than a ridge.
+
+Terrain is now modelled from explicit `ele` samples: `TerrainElevation` blends the nearest elevations by inverse distance with a least-squares drift plane, and every placed feature carries a sampled ground height and a per-node ground profile. Buildings, roads, railways, water, barriers, power lines and point props are offset by that ground, so a relief map is no longer flat. The model is a thin-plate-free interpolation of sparse OSM `ele` values, not a licensed DEM; dense elevation coverage still needs an external DEM input.
+
+## Terrain from OSM elevations
+
+`ele` tags (on nodes and ways) feed `TerrainElevation`. The sampler interpolates sparse
+samples and a least-squares drift plane, so a tile with surveyed elevations gains relief
+without an external DEM. `embankment` and `cutting` raise or lower the road ribbon by
+`height` (1 m when absent). Bridges and tunnels still use the layer heuristic
+(`RoadVerticalOffsetPerLayerMeters`, `TunnelRoadSurfaceDepthMeters`), not a surveyed grade.
+A real DEM (SRTM/Copernicus) is not bundled: add it as an opt-in input before claiming
+survey-grade terrain.
 
 ## Terrain is separate
 

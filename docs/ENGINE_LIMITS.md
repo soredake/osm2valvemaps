@@ -9,20 +9,17 @@ Last checked: 2026-12-21.
 
 ## Quick comparison
 
-| Target | World geometry bounds (per axis) | Side length at 30 u/m | Default edicts | Hard entity ceiling | Entities in BSP lump | Textures | Map models |
+| Target | World geometry bounds (per axis) | Side length at profile default | Default edicts | Hard entity ceiling | Entities in BSP lump | Textures | Map models |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Half-Life 1** (vanilla GoldSrc) | ±4,096 | 273 m | 1,200 (900 before Nov 2023) | 2,048 | 1,024 (legacy tools) | 512 | 512 (legacy tools: 400) |
-| **Counter-Strike 1.6** (vanilla GoldSrc) | ±4,096 | 273 m | 1,800 | 2,048 | 1,024 (legacy tools) | 512 | 512 (legacy tools: 400) |
-| **Sven Co-op 5.x** (Svengine) | ±131,072 with `largemap_aware` | 8.74 km | 8,192 (unstable past ~2,500) | 8,192 | n/a (8,192-edict cap) | 2,048 | 4,096 |
-| **Xash3D FWGS** | ±4,096 default; Big World can carry roughly ±16k–±32k | 273 m default | 1,200 default | 8,192 | 8,192 (network limit) | 2,048 | 2,048 |
-| **Half-Life 2** (Source SDK 2013) | ±16,384 | 1.09 km | 4,096 total (2,048 networked + 2,048 non-networked) | 4,096 in the HL2 branch | 8,192 (`MAX_MAP_ENTITIES`) | 1,024 | 1,024 |
+| **Half-Life 1** (vanilla GoldSrc) | ±4,096 | 208 m | 1,200 (900 before Nov 2023) | 2,048 | 1,024 (legacy tools) | 512 | 512 (legacy tools: 400) |
+| **Counter-Strike 1.6** (vanilla GoldSrc) | ±4,096 | 208 m | 1,800 | 2,048 | 1,024 (legacy tools) | 512 | 512 (legacy tools: 400) |
+| **Sven Co-op 5.x** (Svengine) | ±131,072 with `largemap_aware` | 6.66 km | 8,192 (unstable past ~2,500) | 8,192 | n/a (8,192-edict cap) | 2,048 | 4,096 |
+| **Xash3D FWGS** | ±4,096 default; Big World can carry roughly ±16k–±32k | 208 m default | 1,200 default | 8,192 | 8,192 (network limit) | 2,048 | 2,048 |
+| **Half-Life 2** (Source SDK 2013) | ±16,384 | 625 m | 4,096 total (2,048 networked + 2,048 non-networked) | 4,096 in the HL2 branch | 8,192 (`MAX_MAP_ENTITIES`) | 1,024 | 1,024 |
 
 Notes:
 
-- "Side length at 30 u/m" divides the full span (two times the bound) by
-  the default scale of 30 units per metre used by `osm2valvemaps`. 30 u/m is a
-  tool default, not an engine constant. At 39.37 u/m (exactly 1 inch per unit)
-  the same spans are about 208 m, 832 m, 6.66 km, and 1.66 km.
+- Side lengths use each profile's default conversion: GoldSrc targets use 39.37 HU/m (52.49 × 0.75); Source uses 52.49 HU/m. The optional `--scale` multiplier changes these values proportionally. For comparison, at the old 30 HU/m scale the same spans were larger; at 39.37 HU/m they are about 208 m, 416 m, 6.66 km, and 1.66 km for the targets above.
 - Edicts are runtime entity slots, not the number of entity blocks in the
   `.map`. Lights, spawn points, brush entities, and entities spawned by the
   game all share the same pool.
@@ -57,7 +54,7 @@ project setting rather than an engine fact. For reference:
   by 8 (`value * 8`), which is where the ±4,096-unit limit comes from.
 - The stock delta rules allow **players** to move out to about ±8,192 units;
   this is a special case for the player entity, not usable map space.
-- With 30 units per metre the usable span is only about **273 m** per axis.
+- With the 39.37 HU/m GoldSrc profile default the usable span is about **208 m** per axis.
   A 1 km × 1 km city area cannot fit without either rescaling, splitting into
   several maps, or targeting an engine with extended coordinates.
 
@@ -196,7 +193,7 @@ Compiler side (Sven Co-op SDK):
   custom compiler's `largemap_aware` flag is what tells the engine to use the
   wider coordinate types.
 
-For a generator, `±131,072` units at 30 u/m gives about 8.7 km per axis, and
+For a generator, `±131,072` units at the GoldSrc profile default of 39.37 HU/m gives about 6.66 km per axis, and
 32,767 brushes is roughly 5,460 plain six-sided building boxes before leaf,
 node, and plane budgets are considered. The edict warning matters: plan for
 at most ~2,500 active entities even though the hard cap is 8,192.
@@ -306,8 +303,7 @@ constants apply to HL2 maps.
   positions.
 - `worldsize.h` warns that increasing the bound beyond 16,384 would stop disk
   nodes and leaves from storing their bounds in 16-bit values.
-- At 30 u/m the 32,768-unit span is about **1.09 km** per axis (about 832 m
-  if you use the 1-unit-per-inch convention). Hammer's grid also stops at
+- At the Source profile default of 52.49 HU/m, the 32,768-unit span is about **625 m** per axis (about 832 m at the GoldSrc 39.37 HU/m scale). Hammer's grid also stops at
   ±16,384.
 - The standard player collision hull is again 32 × 32 × 72 units.
 

@@ -71,18 +71,18 @@ public class OsmReaderTests
 		OsmMap map = OsmReader.LoadXml(xml);
 
 		Assert.Equal(15.0, map.Buildings.Single(building => building.Id == 10).Height);
-		Assert.Equal(6.0, map.Buildings.Single(building => building.Id == 11).Height);
+		Assert.Equal(7.0, map.Buildings.Single(building => building.Id == 11).Height);
 	}
 
 	[Fact]
-	public void LoadXml_SkipsTunnelHighwaysAtGroundLevel()
+	public void LoadXml_KeepsTunnelHighwaysForUndergroundPlacement()
 	{
 		string xml = Osm(Bounds + SquareNodes
 			+ """<way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="tunnel" v="yes"/></way>""");
 
 		OsmMap map = OsmReader.LoadXml(xml);
 
-		Assert.Empty(map.Roads);
+		Assert.True(Assert.Single(map.Roads).IsTunnel);
 	}
 
 	[Fact]

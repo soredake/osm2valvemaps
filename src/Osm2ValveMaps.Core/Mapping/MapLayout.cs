@@ -15,21 +15,38 @@ public sealed class PlacedBuilding
 	public IReadOnlyList<Polygon> Parts { get; }
 	public double Height => Source.Height;
 	public double MinHeight => Source.MinHeight;
+
+	/// <summary>
+	/// Ground level under the footprint in metres, sampled from OSM <c>ele</c> data. Zero when
+	/// the extract has no height samples, which keeps every building on the flat ground plane.
+	/// </summary>
+	public double GroundHeightMeters { get; init; }
 }
 
-/// <summary>A road centreline projected to local map metres with computed width.</summary>
+/// <summary>A road centreline projected to local map metres with width and vertical offset.</summary>
 public sealed class PlacedRoad
 {
-	public PlacedRoad(OsmRoad source, Vec3[] centerline, double width)
+	public PlacedRoad(OsmRoad source, Vec3[] centerline, double width, double verticalOffsetMeters = 0, bool isTunnel = false)
 	{
 		Source = source;
 		Centerline = centerline;
 		Width = width;
+		VerticalOffsetMeters = verticalOffsetMeters;
+		IsTunnel = isTunnel;
 	}
 
 	public OsmRoad Source { get; }
 	public Vec3[] Centerline { get; }
 	public double Width { get; }
+	public double VerticalOffsetMeters { get; }
+	public bool IsTunnel { get; }
+
+	/// <summary>
+	/// Sampled ground height in metres under the carriageway, one value per centreline point.
+	/// Empty when the extract carried no <c>ele</c> data, in which case roads stay on the
+	/// flat zero plane and <see cref="VerticalOffsetMeters"/> alone decides the surface.
+	/// </summary>
+	public IReadOnlyList<double> GroundProfileMeters { get; init; } = Array.Empty<double>();
 }
 
 /// <summary>Vegetation feature projected to local map metres (point or polygon).</summary>
@@ -47,6 +64,9 @@ public sealed class PlacedVegetation
 	public Vec3 Position { get; }
 	public Polygon? Footprint { get; } // null for point features (trees)
 	public VegetationType Type { get; }
+
+	/// <summary>Ground level under the feature in metres, from OSM <c>ele</c> samples.</summary>
+	public double GroundHeightMeters { get; init; }
 }
 
 /// <summary>Water body projected to local metres: a polygon footprint or a linear centreline.</summary>
@@ -64,6 +84,21 @@ public sealed class PlacedWaterBody
 	public Polygon? Footprint { get; }
 	public Vec3[]? Centerline { get; }
 	public double Width { get; }
+
+	/// <summary>
+	/// Isolated courtyard-style holes cut out of <see cref="Footprint"/>. They stay separate so
+	/// every exporter can cut them where its own terrain/shore rules need it.
+	/// </summary>
+	public IReadOnlyList<Polygon> Holes { get; init; } = Array.Empty<Polygon>();
+
+	/// <summary>Ground level under this water surface in metres, from OSM <c>ele</c> samples.</summary>
+	public double GroundHeightMeters { get; init; }
+
+	/// <summary>Water surface height in metres: the lowest sampled point plus the 0.05 m waterline.</summary>
+	public double SurfaceHeightMeters => GroundHeightMeters + 0.05;
+
+	/// <summary>Ground height under each centreline point for linear water, from OSM <c>ele</c> samples.</summary>
+	public IReadOnlyList<double> GroundProfileMeters { get; init; } = Array.Empty<double>();
 }
 
 /// <summary>Landuse polygon projected to local metres.</summary>
@@ -79,6 +114,9 @@ public sealed class PlacedLanduse
 	public OsmLandusePolygon Source { get; }
 	public Polygon Footprint { get; }
 	public Vec3 Centroid { get; }
+
+	/// <summary>Ground level under the patch centroid in metres, from OSM <c>ele</c> samples.</summary>
+	public double GroundHeightMeters { get; init; }
 }
 
 /// <summary>Railway/tram centreline projected to local metres with resolved gauge.</summary>
@@ -94,6 +132,9 @@ public sealed class PlacedRailway
 	public OsmRailway Source { get; }
 	public Vec3[] Centerline { get; }
 	public double GaugeMeters { get; }
+
+	/// <summary>Ground height under each sleeper position in metres, from OSM <c>ele</c> samples.</summary>
+	public IReadOnlyList<double> GroundProfileMeters { get; init; } = Array.Empty<double>();
 }
 
 /// <summary>Linear barrier projected to local metres with resolved height.</summary>
@@ -109,6 +150,9 @@ public sealed class PlacedBarrier
 	public OsmBarrier Source { get; }
 	public Vec3[] Centerline { get; }
 	public double HeightMeters { get; }
+
+	/// <summary>Ground height under each barrier point in metres, from OSM <c>ele</c> samples.</summary>
+	public IReadOnlyList<double> GroundProfileMeters { get; init; } = Array.Empty<double>();
 }
 
 /// <summary>Point feature projected to local metres.</summary>
@@ -122,6 +166,9 @@ public sealed class PlacedPoint
 
 	public OsmPointFeature Source { get; }
 	public Vec3 Position { get; }
+
+	/// <summary>Ground level under the point in metres, from OSM <c>ele</c> samples.</summary>
+	public double GroundHeightMeters { get; init; }
 }
 
 /// <summary>Power line centreline projected to local metres.</summary>
@@ -137,6 +184,9 @@ public sealed class PlacedPowerLine
 	public OsmPowerLine Source { get; }
 	public Vec3[] Centerline { get; }
 	public double HeightMeters { get; }
+
+	/// <summary>Ground height under each pylon/span point in metres, from OSM <c>ele</c> samples.</summary>
+	public IReadOnlyList<double> GroundProfileMeters { get; init; } = Array.Empty<double>();
 }
 
 /// <summary>Boundary centreline projected to local metres.</summary>
@@ -176,6 +226,9 @@ public sealed class PlacedRestriction
 
 	public OsmRestriction Source { get; }
 	public Vec3 Position { get; }
+
+	/// <summary>Ground level under the restriction sign in metres, from OSM <c>ele</c> samples.</summary>
+	public double GroundHeightMeters { get; init; }
 }
 
 /// <summary>Indoor passage centreline projected to local metres.</summary>
@@ -362,7 +415,7 @@ public sealed class MapLayout
 
 	public IReadOnlyList<PlacedBuilding> Buildings { get; }
 	public IReadOnlyList<PlacedRoad> Roads { get; }
-	public IReadOnlyList<PlacedVegetation> Vegetation { get; }
+	public IReadOnlyList<PlacedVegetation> Vegetation { get; private set; }
 	public IReadOnlyList<string> Warnings { get; }
 	public int SkippedBuildings { get; }
 	public int SkippedRoads { get; }
@@ -379,6 +432,12 @@ public sealed class MapLayout
 	public IReadOnlyList<PlacedIndoorPassage> IndoorPassages { get; }
 	public IReadOnlyList<PlacedIndoorArea> IndoorAreas { get; }
 	public int SkippedLayerFeatures { get; }
+
+	/// <summary>Ground surface sampled from OSM <c>ele</c> tags; flat when the extract has none.</summary>
+	public TerrainElevation Terrain { get; private set; } = TerrainElevation.Flat;
+
+	/// <summary>True when any feature or the ground itself carries a non-zero height.</summary>
+	public bool HasRelief => !Terrain.IsFlat;
 	public double MinX { get; private set; }
 	public double MaxX { get; private set; }
 	public double MinZ { get; private set; }
@@ -426,6 +485,20 @@ public sealed class MapLayout
 		int skippedRoads = 0;
 		int skippedVegetation = 0;
 		int skippedLayerFeatures = 0;
+
+		// Terrain comes first: every footprint below is anchored to this surface, so the
+		// sampled heights are consistent between buildings, roads and water.
+		TerrainElevation terrain = TerrainElevation.FromNodes(map.Nodes.Values, projection);
+
+		double[] SampleGroundProfile(Vec3[] line)
+		{
+			if (terrain.IsFlat)
+				return Array.Empty<double>();
+			var heights = new double[line.Length];
+			for (int i = 0; i < line.Length; i++)
+				heights[i] = terrain.HeightAt(line[i].X, line[i].Z);
+			return heights;
+		}
 
 		foreach (OsmBuilding building in map.Buildings)
 		{
@@ -515,13 +588,19 @@ public sealed class MapLayout
 				}
 			}
 
-			placedBuildings.Add(new PlacedBuilding(building, footprint, parts));
+			placedBuildings.Add(new PlacedBuilding(building, footprint, parts)
+			{
+				// Level the building on the lowest terrain point under its footprint so it
+				// never floats over a downhill slope (Arnis flattens a platform under footprints).
+				GroundHeightMeters = footprint.Vertices.Min(v => terrain.HeightAt(v.X, v.Z))
+			});
 		}
 
 		// Process roads
 		IEnumerable<OsmRoad> roadsToProcess = roadsEnabled ? map.Roads : Array.Empty<OsmRoad>();
 		foreach (OsmRoad road in roadsToProcess)
 		{
+			bool isTunnel = road.IsTunnel;
 			Vec3[]? clipped = ProjectLineClipped(road.NodeIds, "road", road.Id);
 			if (clipped is null)
 			{
@@ -531,7 +610,24 @@ public sealed class MapLayout
 			}
 
 			double width = GetRoadWidth(road);
-			placedRoads.Add(new PlacedRoad(road, clipped, width));
+			double verticalOffset = road.Layer.HasValue
+				? road.Layer.Value * RealisticDimensions.RoadVerticalOffsetPerLayerMeters
+				: road.IsTunnel
+					? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadSurfaceHeightMeters
+					: road.IsBridge
+						? Math.Max(RealisticDimensions.RoadVerticalOffsetPerLayerMeters, RealisticDimensions.BridgeClearanceMeters)
+						: 0.0;
+			if (road.IsEmbankment.HasValue)
+			{
+				double relief = road.FeatureHeight is > 0 and double explicitHeight
+					? explicitHeight
+					: RealisticDimensions.DefaultEmbankmentHeightMeters;
+				verticalOffset += road.IsEmbankment.Value ? relief : -relief;
+			}
+			placedRoads.Add(new PlacedRoad(road, clipped, width, verticalOffset, isTunnel)
+			{
+				GroundProfileMeters = RoadProfile.Smooth(clipped, SampleGroundProfile(clipped))
+			});
 		}
 
 		// Process vegetation
@@ -555,7 +651,10 @@ public sealed class MapLayout
 					continue;
 
 				Vec3 position = projection.Project(node);
-				placedVegetation.Add(new PlacedVegetation(veg, position, null, veg.Type));
+				placedVegetation.Add(new PlacedVegetation(veg, position, null, veg.Type)
+				{
+					GroundHeightMeters = terrain.HeightAt(position.X, position.Z)
+				});
 			}
 			else if (veg.NodeIds.Length >= 3)
 			{
@@ -599,7 +698,10 @@ public sealed class MapLayout
 
 				Polygon footprint = new Polygon(projected.ToArray()).EnsureCcw();
 				Vec3 centroid = footprint.Centroid();
-				placedVegetation.Add(new PlacedVegetation(veg, centroid, footprint, veg.Type));
+				placedVegetation.Add(new PlacedVegetation(veg, centroid, footprint, veg.Type)
+				{
+					GroundHeightMeters = terrain.HeightAt(centroid.X, centroid.Z)
+				});
 
 				// A flat ground patch alone is barely visible, so wooded areas also get
 				// individual trees scattered deterministically across their footprint.
@@ -807,7 +909,10 @@ public sealed class MapLayout
 				{
 					Vec3[]? line = ProjectLineClipped(water.NodeIds, "waterway", water.Id);
 					if (line is not null)
-						placedWaterBodies.Add(new PlacedWaterBody(water, null, line, Math.Clamp(water.WidthMeters, 0.5, 60)));
+						placedWaterBodies.Add(new PlacedWaterBody(water, null, line, Math.Clamp(water.WidthMeters, 0.5, 60))
+						{
+							GroundProfileMeters = WaterSurface.Level(SampleGroundProfile(line))
+						});
 				}
 				else
 				{
@@ -815,7 +920,31 @@ public sealed class MapLayout
 						continue;
 					Polygon? footprint = ProjectPolygon(water.NodeIds, "water body", water.Id);
 					if (footprint is not null)
-						placedWaterBodies.Add(new PlacedWaterBody(water, footprint, null, 0));
+					{
+						var waterHoles = new List<Polygon>();
+						if (water.InnerNodeIds.Count > 0)
+						{
+							foreach (long[] inner in water.InnerNodeIds)
+							{
+								Polygon? hole = ProjectPolygon(inner, "water body island", water.Id);
+								if (hole is not null)
+									waterHoles.Add(hole);
+							}
+							if (waterHoles.Count > 0)
+								footprint = PolygonHoles.Cut(footprint, waterHoles) ?? footprint;
+						}
+
+						// Shore sits at the sampled ground; a matching basin is carved from the lowest
+						// point so the surface never floats above a slope.
+						double groundHeight = Math.Min(
+							terrain.HeightAt(footprint.Centroid().X, footprint.Centroid().Z),
+							footprint.Vertices.Min(v => terrain.HeightAt(v.X, v.Z)));
+						placedWaterBodies.Add(new PlacedWaterBody(water, footprint, null, 0)
+						{
+							GroundHeightMeters = groundHeight,
+							Holes = waterHoles
+						});
+					}
 				}
 			}
 		}
@@ -829,7 +958,13 @@ public sealed class MapLayout
 					continue;
 				Polygon? footprint = ProjectPolygon(area.NodeIds, "landuse area", area.Id);
 				if (footprint is not null)
-					placedLanduse.Add(new PlacedLanduse(area, footprint, footprint.Centroid()));
+				{
+					Vec3 centroid = footprint.Centroid();
+					placedLanduse.Add(new PlacedLanduse(area, footprint, centroid)
+					{
+						GroundHeightMeters = terrain.HeightAt(centroid.X, centroid.Z)
+					});
+				}
 			}
 		}
 
@@ -843,7 +978,10 @@ public sealed class MapLayout
 					continue;
 				// Reference: RF/CIS tram gauge 1.520 m, European standard gauge 1.435 m.
 				double gauge = railway.GaugeMeters ?? (string.Equals(railway.RailwayType, "tram", StringComparison.OrdinalIgnoreCase) ? 1.520 : 1.435);
-				placedRailways.Add(new PlacedRailway(railway, line, Math.Clamp(gauge, 0.6, 3.0)));
+				placedRailways.Add(new PlacedRailway(railway, line, Math.Clamp(gauge, 0.6, 3.0))
+				{
+					GroundProfileMeters = SampleGroundProfile(line)
+				});
 			}
 		}
 
@@ -863,7 +1001,10 @@ public sealed class MapLayout
 					_ => 1.8
 				};
 				double height = barrier.HeightMeters is > 0 ? barrier.HeightMeters.Value : defaultHeight;
-				placedBarriers.Add(new PlacedBarrier(barrier, line, Math.Clamp(height, 0.3, 8)));
+				placedBarriers.Add(new PlacedBarrier(barrier, line, Math.Clamp(height, 0.3, 8))
+				{
+					GroundProfileMeters = SampleGroundProfile(line)
+				});
 			}
 		}
 
@@ -880,7 +1021,11 @@ public sealed class MapLayout
 				}
 				if (regionBounds is GeoBounds region && !region.Contains(node.Lat, node.Lon))
 					continue;
-				placedPoints.Add(new PlacedPoint(point, projection.Project(node)));
+				Vec3 pointPosition = projection.Project(node);
+				placedPoints.Add(new PlacedPoint(point, pointPosition)
+				{
+					GroundHeightMeters = terrain.HeightAt(pointPosition.X, pointPosition.Z)
+				});
 			}
 		}
 
@@ -891,7 +1036,10 @@ public sealed class MapLayout
 			{
 				Vec3[]? projected = ProjectLineClipped(line.NodeIds, "power line", line.Id);
 				if (projected is not null)
-					placedPowerLines.Add(new PlacedPowerLine(line, projected, Math.Clamp(line.HeightMeters, 2, 30)));
+					placedPowerLines.Add(new PlacedPowerLine(line, projected, Math.Clamp(line.HeightMeters, 2, 30))
+					{
+						GroundProfileMeters = SampleGroundProfile(projected)
+					});
 			}
 		}
 
@@ -948,7 +1096,11 @@ public sealed class MapLayout
 				}
 				if (regionBounds is GeoBounds region && !region.Contains(node.Lat, node.Lon))
 					continue;
-				placedRestrictions.Add(new PlacedRestriction(restriction, projection.Project(node)));
+				Vec3 restrictionPosition = projection.Project(node);
+				placedRestrictions.Add(new PlacedRestriction(restriction, restrictionPosition)
+				{
+					GroundHeightMeters = terrain.HeightAt(restrictionPosition.X, restrictionPosition.Z)
+				});
 			}
 		}
 
@@ -972,13 +1124,18 @@ public sealed class MapLayout
 			}
 		}
 
-		return new MapLayout(
+		MapLayout layout = new MapLayout(
 			placedBuildings, placedRoads, placedVegetation, warnings,
 			skippedBuildings, skippedRoads, skippedVegetation,
 			placedWaterBodies, placedLanduse, placedRailways, placedBarriers,
 			placedPoints, placedPowerLines, placedBoundaries, placedRoutes,
 			placedRestrictions, placedIndoorPassages, placedIndoorAreas,
-			skippedLayerFeatures);
+			skippedLayerFeatures)
+		{
+			Terrain = terrain
+		};
+		layout.GroundTrees(terrain);
+		return layout;
 	}
 
 	/// <summary>
@@ -1057,6 +1214,22 @@ public sealed class MapLayout
 		return added;
 	}
 
+	/// <summary>Placed trees inside a wooded patch, each grounded on the sampled terrain.</summary>
+	private void GroundTrees(TerrainElevation terrain)
+	{
+		var grounded = new List<PlacedVegetation>(Vegetation.Count);
+		foreach (PlacedVegetation veg in Vegetation)
+		{
+			grounded.Add(veg.Type == VegetationType.Tree && veg.GroundHeightMeters == 0
+				? new PlacedVegetation(veg.Source, veg.Position, veg.Footprint, veg.Type)
+				{
+					GroundHeightMeters = terrain.HeightAt(veg.Position.X, veg.Position.Z)
+				}
+				: veg);
+		}
+		Vegetation = grounded;
+	}
+
 	/// <summary>Deterministic pseudo-random value in [-1, 1].</summary>
 	private static double Jitter(int seed)
 	{
@@ -1087,17 +1260,6 @@ public sealed class MapLayout
 		return inside;
 	}
 
-	private static double GetRoadWidth(OsmRoad road)
-	{
-		// Explicit width tag takes precedence
-		if (road.Width.HasValue)
-			return road.Width.Value;
-
-		// Estimate from lanes using real lane widths for the road class
-		if (road.Lanes.HasValue && road.Lanes.Value > 0)
-			return road.Lanes.Value * RealisticDimensions.LaneWidthMeters(road.HighwayType);
-
-		// Default carriageway/path widths by highway type (metres, see RealisticDimensions)
-		return RealisticDimensions.DefaultRoadWidthMeters(road.HighwayType);
-	}
+	private static double GetRoadWidth(OsmRoad road) =>
+		RealisticDimensions.ResolveRoadWidth(road.HighwayType, road.Width, road.Lanes);
 }

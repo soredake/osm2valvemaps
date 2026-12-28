@@ -1,6 +1,10 @@
 namespace Osm2ValveMaps.Core;
 
-public sealed record OsmNode(long Id, double Lat, double Lon);
+public sealed record OsmNode(long Id, double Lat, double Lon)
+{
+	/// <summary>Ground elevation from ele=, in metres above sea level.</summary>
+	public double? ElevationMeters { get; init; }
+}
 
 public readonly record struct GeoBounds(double MinLat, double MaxLat, double MinLon, double MaxLon)
 {
@@ -62,6 +66,24 @@ public sealed class OsmBuilding
 
 	/// <summary>Value of the addr:housenumber=* tag, when present.</summary>
 	public string? HouseNumber { get; init; }
+
+	/// <summary>Roof form from roof:shape= (flat, gabled, pyramidal, ...).</summary>
+	public string? RoofShape { get; init; }
+
+	/// <summary>Roof height in metres from roof:height=.</summary>
+	public double? RoofHeight { get; init; }
+
+	/// <summary>Roof slope in degrees from roof:angle=; used when roof:height is absent.</summary>
+	public double? RoofAngleDegrees { get; init; }
+
+	/// <summary>Compass degrees the roof ridge descends toward, roof:direction=.</summary>
+	public double? RoofDirectionDegrees { get; init; }
+
+	/// <summary>Ridge alignment from roof:orientation= ("along" or "across").</summary>
+	public string? RoofOrientation { get; init; }
+
+	/// <summary>Lowest building level from building:min_level=; a floor offset above ground.</summary>
+	public double? MinLevel { get; init; }
 }
 
 /// <summary>A road or highway centreline in WGS84 coordinates.</summary>
@@ -124,6 +146,15 @@ public sealed class OsmRoad
 	/// <summary>Raw tunnel=* value (e.g. "building_passage"), when present.</summary>
 	public string? TunnelValue { get; init; }
 
+	/// <summary>True for embankment=yes, false for cutting=yes, null when neither tag applies.</summary>
+	public bool? IsEmbankment { get; init; }
+
+	/// <summary>Height of an embankment or cutting in metres, from height=* or a default.</summary>
+	public double? FeatureHeight { get; init; }
+
+	/// <summary>Absolute elevation from ele=* in metres, when present on the road way.</summary>
+	public double? ElevationMeters { get; init; }
+
 	/// <summary>Raw sidewalk=* value ("both", "left", "right", "no", "separate", ...), when present.</summary>
 	public string? Sidewalk { get; init; }
 
@@ -132,6 +163,51 @@ public sealed class OsmRoad
 
 	/// <summary>Raw sidewalk:right=* value, overriding <see cref="Sidewalk"/> on the right side.</summary>
 	public string? SidewalkRight { get; init; }
+
+	/// <summary>Raw cycleway=* value ("lane", "track", "opposite", "no", ...), when present.</summary>
+	public string? Cycleway { get; init; }
+	public string? CyclewayLeft { get; init; }
+	public string? CyclewayRight { get; init; }
+
+	/// <summary>True when a cycleway runs beside the given side of the road.</summary>
+	public bool HasCyclewayLeft => ResolveCycleway(CyclewayLeft, left: true);
+	public bool HasCyclewayRight => ResolveCycleway(CyclewayRight, left: false);
+
+	/// <summary>Raw kerb=* value ("raised", "lowered", "flush", "no", ...), when present.</summary>
+	public string? Kerb { get; init; }
+
+	/// <summary>Raw crossing:markings=* value, when present.</summary>
+	public string? CrossingMarkings { get; init; }
+
+	/// <summary>True when a crossing has a refuge island (crossing:island=yes).</summary>
+	public bool CrossingIsland { get; init; }
+
+	/// <summary>True when the carriageway has painted lane markings.</summary>
+	public bool LaneMarkings { get; init; }
+
+	/// <summary>Raw area:highway=* value, when present.</summary>
+	public string? AreaHighway { get; init; }
+
+	/// <summary>Raw turn:lanes=* value, when present.</summary>
+	public string? TurnLanes { get; init; }
+
+	/// <summary>Lane count per direction from lanes:forward=* / lanes:backward=*.</summary>
+	public int? LanesForward { get; init; }
+	public int? LanesBackward { get; init; }
+
+	private bool ResolveCycleway(string? specific, bool left)
+	{
+		string? value = !string.IsNullOrWhiteSpace(specific) ? specific : Cycleway;
+		if (string.IsNullOrWhiteSpace(value))
+			return false;
+		return value.Trim().ToLowerInvariant() switch
+		{
+			"no" or "none" or "separate" => false,
+			"left" => left,
+			"right" => !left,
+			_ => true
+		};
+	}
 
 	/// <summary>Whether a raised sidewalk should run along the left (CCW) side of the centreline.</summary>
 	public bool HasSidewalkLeft => ResolveSidewalk(SidewalkLeft, left: true);
@@ -416,8 +492,10 @@ public sealed class OsmWaterBody
 	public bool IsLinear { get; }
 	/// <summary>Surface width for linear waterways; ignored for polygons.</summary>
 	public double WidthMeters { get; }
-}
 
+	/// <summary>Inner rings (islands) for a multipolygon water body, as open node-id rings.</summary>
+	public IReadOnlyList<long[]> InnerNodeIds { get; init; } = Array.Empty<long[]>();
+}
 /// <summary>A landuse or leisure polygon rendered as a ground patch.</summary>
 public sealed class OsmLandusePolygon
 {

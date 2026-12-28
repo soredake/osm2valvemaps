@@ -11,16 +11,16 @@ public class OdesaExportTests
 {
 	private static readonly Dictionary<string, int> ExpectedFacesPerTexture = new(StringComparer.Ordinal)
 	{
-		["OUT_WALL1A"] = 5638,     // building walls, road/sidewalk sides, poles, signs
-		["OUT_GALV1"] = 588,      // rails
-		["OUT_SHRB1"] = 290,      // one crown cone per tree
-		["OUT_ROOF4"] = 1085,      // roofs, signal heads, wire
-		["TRRM_WOOD"] = 290,      // tree trunks
-		["C1A0_LABFLRB"] = 1127,   // building bottoms, zebra stripes, indoor slabs
-		["OUT_GRAVEL"] = 578,      // ground patches, road and sidewalk undersides
-		["OUT_WALL8"] = 204,       // barriers and fences
-		["OUT_PAVE2"] = 139,       // road surfaces
-		["OUT_PAVE1"] = 324,       // route ribbons (78) and raised sidewalk tops (288)
+		["OUT_WALL1A"] = 6523,     // building walls, road/sidewalk sides, poles, signs
+		["OUT_GALV1"] = 1608,      // rails
+		["OUT_SHRB1"] = 1610,     // one crown cone per tree
+		["OUT_ROOF4"] = 3124,     // roofs, pitched roof caps, signal heads, wire
+		["TRRM_WOOD"] = 1610,      // tree trunks
+		["C1A0_LABFLRB"] = 1370,  // building bottoms, zebra stripes, indoor slabs
+		["OUT_GRAVEL"] = 734,      // ground patches, road and sidewalk undersides
+		["OUT_WALL8"] = 258,      // barriers and fences
+		["OUT_PAVE2"] = 159,      // road surfaces
+		["OUT_PAVE1"] = 368,      // route ribbons and raised sidewalk tops
 		["SKY"] = 30,              // six shell boxes
 		["OUT_GRND1"] = 1,         // grass patch
 	};
@@ -37,9 +37,9 @@ public class OdesaExportTests
 			layout,
 			new MapOptions { Target = MapTarget.Sven });
 
-		Assert.Equal(1669, result.Brushes);
-		Assert.Equal(10294, result.PlaneDefinitions);
-		Assert.Equal(64, result.HiddenBrushesRemoved);
+		Assert.Equal(2720, result.Brushes);
+		Assert.Equal(17395, result.PlaneDefinitions);
+		Assert.Equal(68, result.HiddenBrushesRemoved);
 		Assert.Equal(5, result.DiscardedDegenerateParts);
 		Assert.Equal(result.Brushes, MapExporter.CountSledgeSolids(mapPath));
 

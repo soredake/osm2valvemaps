@@ -47,7 +47,7 @@ public class SpawnSafetyTests
 
 		Vec3 spawn = SpawnOrigin(File.ReadAllLines(path), "info_player_start");
 		Assert.Equal(-64.0, Math.Round(spawn.X, 3));
-		Assert.Equal(150.0, Math.Round(spawn.Y, 3));
+		Assert.Equal(Math.Round(5 * MapOptions.GoldSrcUnitsPerMeter, 3), Math.Round(spawn.Y, 3));
 	}
 
 	private static Vec3 SpawnOrigin(string[] lines, string spawnClass)

@@ -55,6 +55,15 @@ public static class MeasurementParser
 		return double.IsFinite(meters) ? meters : null;
 	}
 
+	/// <summary>Parses a slope in degrees from tags such as <c>30</c>, <c>30°</c> or <c>30 deg</c>.</summary>
+	public static double? ParseAngleDegrees(string? text)
+	{
+		double? levelsLike = ParseLevels(text);
+		if (levelsLike is not double degrees || !double.IsFinite(degrees) || degrees <= 0 || degrees >= 90)
+			return null;
+		return degrees;
+	}
+
 	/// <summary>Parses the leading number of a building:levels tag (for example <c>13</c>, <c>13.5</c> or <c>13C</c>).</summary>
 	public static double? ParseLevels(string? text)
 	{

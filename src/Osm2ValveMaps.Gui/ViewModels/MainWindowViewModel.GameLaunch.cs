@@ -11,13 +11,15 @@ public partial class MainWindowViewModel
 
 	public bool HasCompiledMap => Results.Any(result => result.IsBsp);
 	public string LaunchButtonHint => HasCompiledMap
-		? $"Launch the compiled map in {Results.Last(result => result.IsBsp).Target?.ToString().ToLowerInvariant() ?? SelectedProfile.Name}."
+		? $"Launch the first compiled map tile in {Results.First(result => result.IsBsp).Target?.ToString().ToLowerInvariant() ?? SelectedProfile.Name}."
 		: "Compile a map to BSP first.";
 
 	[RelayCommand]
 	private void LaunchCompiledMap()
 	{
-		ResultItem? compiledMap = Results.LastOrDefault(result => result.IsBsp);
+		// Launches the first tile so a multi-tile campaign starts at its entrance tile
+		// rather than the last tile exported.
+		ResultItem? compiledMap = Results.FirstOrDefault(result => result.IsBsp);
 		if (compiledMap is null)
 		{
 			StatusMessage = "Compile a map to BSP before launching a game.";

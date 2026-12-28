@@ -256,7 +256,10 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 /// <summary>Options controlling projection, export scale and target-specific behaviour.</summary>
 public sealed class MapOptions
 {
-	public const double BaseUnitsPerMeter = 39.37; // 1 foot = 12 hu (GoldSrc scale: 39.37 hu/m = 2.54 cm/hu ≈ 2.5 cm/hu); for Source world geometry use 52.49 hu/m (1 foot = 16 hu). GoldSrc geometry values from sections 2‑4 are ×0.75 of the Source values.
+	/// <summary>World geometry scale for Source: 16 Hammer units per foot (52.49 HU/m).</summary>
+	public const double BaseUnitsPerMeter = 52.49;
+	public const double GoldSrcUnitsPerMeter = BaseUnitsPerMeter * 0.75;
+	private const double GoldSrcScaleFactor = 0.75;
 
 	public double Scale { get; set; } = 1.0;
 	public double RotationDegrees { get; set; } = 0.0;
@@ -282,7 +285,7 @@ public sealed class MapOptions
 	/// </summary>
 	public bool FuncDetail { get; set; } = true;
 
-	public double UnitsPerMeter => BaseUnitsPerMeter * Scale;
+	public double UnitsPerMeter => BaseUnitsPerMeter * (TargetProfile.Family == EngineFamily.GoldSrc ? GoldSrcScaleFactor : 1.0) * Scale;
 	public TargetProfile TargetProfile => TargetProfile.From(Target);
 
 	/// <summary>Returns a copy of these options that exports against another profile.</summary>

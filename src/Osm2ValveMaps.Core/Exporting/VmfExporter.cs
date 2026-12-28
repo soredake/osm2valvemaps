@@ -119,13 +119,19 @@ public static class VmfExporter
 		ref int solidCount)
 	{
 		var extent = BuildingVerticalExtent.Resolve(building.Height, building.MinHeight);
-		double bottomMeters = extent.BottomMeters;
-		double topMeters = extent.TopMeters;
+		double bottomMeters = extent.BottomMeters + building.GroundHeightMeters;
+		double topMeters = extent.TopMeters + building.GroundHeightMeters;
+		bool pitched = RoofGeometry.IsPitched(building.Source.RoofShape);
 		double h1 = bottomMeters * unitsPerMeter;
-		double h2 = topMeters * unitsPerMeter;
 
 		foreach (Polygon part in building.Parts)
 		{
+			double roofHeight = pitched ? RoofGeometry.HeightMeters(building, part) : 0;
+			double eaveMeters = pitched
+				? RoofGeometry.EaveTopMeters(building.Source, bottomMeters, topMeters, roofHeight)
+				: topMeters;
+			double h2 = eaveMeters * unitsPerMeter;
+
 			sw.Write("solid\n{\n");
 			sw.Write($"\t\"id\" \"{nextId++}\"\n");
 			solidCount++;
@@ -138,7 +144,7 @@ public static class VmfExporter
 				// Wall plane: two points at the bottom edge, one at the top of the next edge.
 				Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
 				Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomMeters, unitsPerMeter);
-				Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+				Vec3 v3 = ExportHelpers.ToMapCoordinates(b, eaveMeters, unitsPerMeter);
 				Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 
 				WriteBuildingSide(sw, v1, v2, v3, uaxis, palette.Wall);
@@ -162,7 +168,52 @@ public static class VmfExporter
 			sw.Write("\t}\n");
 
 			sw.Write("}\n");
+
+			if (pitched)
+				WriteRoofSolid(sw, part, eaveMeters, roofHeight, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 		}
+	}
+
+	/// <summary>Writes one pitched roof cap (pyramid) as a solid over a convex footprint part.</summary>
+	private static void WriteRoofSolid(
+		StreamWriter sw,
+		Polygon part,
+		double topMeters,
+		double roofHeightMeters,
+		string material,
+		double unitsPerMeter,
+		ref long nextId,
+		ref int solidCount)
+	{
+		if (roofHeightMeters <= 0 || part.Count < 3)
+			return;
+		var points = new Vec3[part.Count];
+		for (int i = 0; i < part.Count; i++)
+			points[i] = part.At(i);
+		Vec3 apexLocal = RoofGeometry.Apex(points);
+		Vec3 apex = ExportHelpers.ToMapCoordinates(apexLocal, topMeters + roofHeightMeters, unitsPerMeter);
+
+		sw.Write("solid\n{\n");
+		sw.Write($"\t\"id\" \"{nextId++}\"\n");
+		solidCount++;
+		for (int j = 0; j < part.Count; j++)
+		{
+			Vec3 a = part.At(j);
+			Vec3 b = part.At(j + 1);
+			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
+			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
+			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
+			WriteBuildingSide(sw, v1, v2, apex, uaxis, material);
+		}
+		double h = topMeters * unitsPerMeter;
+		sw.Write("\tside\n\t{\n");
+		sw.Write($"\t\t\"plane\" \"({new Vec3(0, 0, h)}) ({new Vec3(50, 0, h)}) ({new Vec3(50, 50, h)})\"\n");
+		sw.Write($"\t\t\"material\" \"{material}\"\n");
+		sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
+		sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
+		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
+		sw.Write("\t}\n");
+		sw.Write("}\n");
 	}
 
 	private static void WriteBuildingSide(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, Vec3 uaxis, string material)
@@ -238,13 +289,12 @@ public static class VmfExporter
 		if (layout.Roads.Count == 0)
 			return;
 
-		double roadHeight = RealisticDimensions.RoadSurfaceHeightMeters;
-		double bottomHeight = RealisticDimensions.RoadBottomHeightMeters;
-		double sidewalkTop = RealisticDimensions.SidewalkSurfaceHeightMeters;
-		double sidewalkWidth = RealisticDimensions.SidewalkWidthMeters;
-
 		foreach (PlacedRoad road in layout.Roads)
 		{
+			double sidewalkWidth = RealisticDimensions.SidewalkWidthFor(road.Source.HighwayType);
+			double verticalOffset = road.IsTunnel
+				? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadSurfaceHeightMeters
+				: road.VerticalOffsetMeters;
 			Vec3[] centerline = road.Centerline;
 			double halfWidth = road.Width * 0.5;
 
@@ -253,6 +303,18 @@ public static class VmfExporter
 			{
 				Vec3 a = centerline[i];
 				Vec3 b = centerline[i + 1];
+
+				// Ground profile from ele samples; without it the whole ribbon stays on the flat plane.
+				double segmentOffset = verticalOffset;
+				if (road.GroundProfileMeters.Count > i + 1)
+					segmentOffset += (road.GroundProfileMeters[i] + road.GroundProfileMeters[i + 1]) * 0.5;
+				double segmentRoadHeight = RealisticDimensions.RoadSurfaceHeightMeters + segmentOffset;
+				double segmentBottomHeight = road.IsTunnel
+					? segmentRoadHeight - RealisticDimensions.RoadThicknessMeters
+					: RealisticDimensions.RoadBottomHeightMeters + segmentOffset;
+				double segmentSidewalkTop = road.IsTunnel
+					? segmentRoadHeight
+					: RealisticDimensions.SidewalkSurfaceHeightMeters + segmentOffset;
 
 				Vec3 dir = new Vec3(b.X - a.X, 0, b.Z - a.Z);
 				double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
@@ -268,9 +330,41 @@ public static class VmfExporter
 				Vec3 c4 = new(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth);
 				Polygon corners = new Polygon(new[] { c1, c2, c3, c4 }).EnsureCcw();
 
-				WritePrismSolid(sw, nextId++, corners, roadHeight, bottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+				WritePrismSolid(sw, nextId++, corners, segmentRoadHeight, segmentBottomHeight, palette.Road, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
 
-				if (road.Source.HasSidewalkLeft)
+				if (road.IsTunnel)
+				{
+					const double wallThickness = 0.3;
+					double ceilingBottom = segmentRoadHeight + RealisticDimensions.TunnelHeadroomMeters;
+					double ceilingTop = ceilingBottom + RealisticDimensions.RoadThicknessMeters;
+					double outer = halfWidth + wallThickness;
+					Polygon ceiling = new Polygon(new[]
+					{
+						new Vec3(a.X + perp.X * outer, 0, a.Z + perp.Z * outer),
+						new Vec3(a.X - perp.X * outer, 0, a.Z - perp.Z * outer),
+						new Vec3(b.X - perp.X * outer, 0, b.Z - perp.Z * outer),
+						new Vec3(b.X + perp.X * outer, 0, b.Z + perp.Z * outer),
+					}).EnsureCcw();
+					WritePrismSolid(sw, nextId++, ceiling, ceilingTop, ceilingBottom, palette.Wall, palette.Wall, palette.Wall, unitsPerMeter, ref solidCount);
+					Polygon leftWall = new Polygon(new[]
+					{
+						new Vec3(a.X + perp.X * halfWidth, 0, a.Z + perp.Z * halfWidth),
+						new Vec3(a.X + perp.X * outer, 0, a.Z + perp.Z * outer),
+						new Vec3(b.X + perp.X * outer, 0, b.Z + perp.Z * outer),
+						new Vec3(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth),
+					}).EnsureCcw();
+					WritePrismSolid(sw, nextId++, leftWall, ceilingTop, segmentBottomHeight, palette.Wall, palette.Wall, palette.Wall, unitsPerMeter, ref solidCount);
+					Polygon rightWall = new Polygon(new[]
+					{
+						new Vec3(a.X - perp.X * outer, 0, a.Z - perp.Z * outer),
+						new Vec3(a.X - perp.X * halfWidth, 0, a.Z - perp.Z * halfWidth),
+						new Vec3(b.X - perp.X * halfWidth, 0, b.Z - perp.Z * halfWidth),
+						new Vec3(b.X - perp.X * outer, 0, b.Z - perp.Z * outer),
+					}).EnsureCcw();
+					WritePrismSolid(sw, nextId++, rightWall, ceilingTop, segmentBottomHeight, palette.Wall, palette.Wall, palette.Wall, unitsPerMeter, ref solidCount);
+				}
+
+				if (!road.IsTunnel && road.Source.HasSidewalkLeft)
 				{
 					Polygon left = new Polygon(new[]
 					{
@@ -279,10 +373,10 @@ public static class VmfExporter
 						new Vec3(b.X + perp.X * (halfWidth + sidewalkWidth), 0, b.Z + perp.Z * (halfWidth + sidewalkWidth)),
 						new Vec3(b.X + perp.X * halfWidth, 0, b.Z + perp.Z * halfWidth),
 					}).EnsureCcw();
-					WritePrismSolid(sw, nextId++, left, sidewalkTop, bottomHeight, palette.Wall, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+					WritePrismSolid(sw, nextId++, left, segmentSidewalkTop, segmentBottomHeight, palette.Wall, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
 				}
 
-				if (road.Source.HasSidewalkRight)
+				if (!road.IsTunnel && road.Source.HasSidewalkRight)
 				{
 					Polygon right = new Polygon(new[]
 					{
@@ -291,7 +385,7 @@ public static class VmfExporter
 						new Vec3(b.X - perp.X * halfWidth, 0, b.Z - perp.Z * halfWidth),
 						new Vec3(b.X - perp.X * (halfWidth + sidewalkWidth), 0, b.Z - perp.Z * (halfWidth + sidewalkWidth)),
 					}).EnsureCcw();
-					WritePrismSolid(sw, nextId++, right, sidewalkTop, bottomHeight, palette.Wall, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
+					WritePrismSolid(sw, nextId++, right, segmentSidewalkTop, segmentBottomHeight, palette.Wall, palette.Wall, palette.Ground, unitsPerMeter, ref solidCount);
 				}
 			}
 		}
@@ -409,7 +503,7 @@ public static class VmfExporter
 	{
 		// Use a standard Source tree model
 		string model = "models/props_foliage/tree_deciduous_01a.mdl";
-		Vec3 origin = ExportHelpers.ToMapCoordinates(veg.Position, 0, unitsPerMeter);
+		Vec3 origin = ExportHelpers.ToMapCoordinates(veg.Position, veg.GroundHeightMeters, unitsPerMeter);
 
 		sw.Write("entity\n{\n");
 		sw.Write($"\t\"id\" \"{entityId}\"\n");
@@ -463,7 +557,8 @@ public static class VmfExporter
 		string sideMaterial,
 		double unitsPerMeter,
 		ref long nextId,
-		ref int solidCount)
+		ref int solidCount,
+		IReadOnlyList<double>? groundProfile = null)
 	{
 		if (centerline.Length < 2 || width <= 0)
 			return;
@@ -471,7 +566,12 @@ public static class VmfExporter
 		for (int i = 0; i < centerline.Length - 1; i++)
 		{
 			Polygon corners = RibbonCorners(centerline[i], centerline[i + 1], halfWidth, lateralOffset);
-			WritePrismSolid(sw, nextId++, corners, topHeight, bottomHeight, topMaterial, sideMaterial, sideMaterial, unitsPerMeter, ref solidCount);
+			// One ground height per span keeps a rail/wall ribbon following the sampled slope
+			// without splitting the brush into four mismatched planes.
+			double ground = groundProfile is not null && groundProfile.Count > i + 1
+				? (groundProfile[i] + groundProfile[i + 1]) * 0.5
+				: 0;
+			WritePrismSolid(sw, nextId++, corners, topHeight + ground, bottomHeight + ground, topMaterial, sideMaterial, sideMaterial, unitsPerMeter, ref solidCount);
 		}
 	}
 
@@ -506,10 +606,11 @@ public static class VmfExporter
 		ref int solidCount)
 	{
 		Vec3 mapCenter = ExportHelpers.ToMapCoordinates(center, 0, unitsPerMeter);
+		double baseMeters = center.Y + bottomMeters;
 		double hx = sizeXMeters * unitsPerMeter * 0.5;
 		double hy = sizeZMeters * unitsPerMeter * 0.5;
-		var bbmin = new Vec3(mapCenter.X - hx, mapCenter.Y - hy, bottomMeters * unitsPerMeter);
-		var bbmax = new Vec3(mapCenter.X + hx, mapCenter.Y + hy, (bottomMeters + heightMeters) * unitsPerMeter);
+		var bbmin = new Vec3(mapCenter.X - hx, mapCenter.Y - hy, baseMeters * unitsPerMeter);
+		var bbmax = new Vec3(mapCenter.X + hx, mapCenter.Y + hy, (baseMeters + heightMeters) * unitsPerMeter);
 		WriteBoxSolid(sw, nextId++, bbmin, bbmax, material);
 		solidCount++;
 	}
@@ -527,9 +628,9 @@ public static class VmfExporter
 		{
 			// Source treats a solid as water only when all its faces use the water material.
 			if (water.Footprint is not null)
-				WritePrismFootprintSolid(sw, water.Footprint, -0.2, 0.02, palette.Water, palette.Water, palette.Water, unitsPerMeter, ref nextId, ref solidCount);
+				WritePrismFootprintSolid(sw, water.Footprint, water.GroundHeightMeters - 0.2, water.SurfaceHeightMeters, palette.Water, palette.Water, palette.Water, unitsPerMeter, ref nextId, ref solidCount);
 			if (water.Centerline is not null)
-				WriteRibbonSolid(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref nextId, ref solidCount);
+				WriteRibbonSolid(sw, water.Centerline, water.Width, 0, -0.2, 0.02, palette.Water, palette.Water, unitsPerMeter, ref nextId, ref solidCount, water.GroundProfileMeters);
 		}
 
 		foreach (PlacedLanduse area in layout.Landuse)
@@ -538,17 +639,17 @@ public static class VmfExporter
 		foreach (PlacedRailway railway in layout.Railways)
 		{
 			double halfGauge = railway.GaugeMeters * 0.5;
-			WriteRibbonSolid(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, railway.Centerline, RealisticDimensions.RailwayBallastWidthMeters(railway.GaugeMeters, railway.Source.RailwayType), 0, -0.14, 0.06, palette.RailBed, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, railway.GroundProfileMeters);
 			// Reference: rail Р65 height 0.18 m above ballast top (0.06 m).
-			WriteRibbonSolid(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
-			WriteRibbonSolid(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, railway.Centerline, 0.12, halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount, railway.GroundProfileMeters);
+			WriteRibbonSolid(sw, railway.Centerline, 0.12, -halfGauge, 0.06, 0.24, palette.RailSteel, palette.RailSteel, unitsPerMeter, ref nextId, ref solidCount, railway.GroundProfileMeters);
 		}
 
 		foreach (PlacedBarrier barrier in layout.Barriers)
-			WriteRibbonSolid(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, barrier.Centerline, 0.3, 0, 0, barrier.HeightMeters, palette.Fence, palette.Fence, unitsPerMeter, ref nextId, ref solidCount, barrier.GroundProfileMeters);
 
 		foreach (PlacedPowerLine line in layout.PowerLines)
-			WriteRibbonSolid(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+			WriteRibbonSolid(sw, line.Centerline, 0.08, 0, line.HeightMeters - 0.08, line.HeightMeters, palette.Roof, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, line.GroundProfileMeters);
 
 		foreach (PlacedBoundary boundary in layout.Boundaries)
 			// Administrative boundaries are painted lines on the ground, not walls.
@@ -570,34 +671,38 @@ public static class VmfExporter
 			WritePrismFootprintSolid(sw, area.Footprint, area.LevelMeters - 0.1, area.LevelMeters + 0.06, palette.Ceiling, palette.Wall, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
 
 		foreach (PlacedPoint point in layout.Points)
-			ExportPointPropSolid(sw, point.Source, point.Position, palette, unitsPerMeter, ref nextId, ref solidCount);
+			ExportPointPropSolid(sw, point.Source, point.Position, point.GroundHeightMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
 
 		foreach (PlacedRestriction restriction in layout.Restrictions)
-			ExportSignPostSolid(sw, restriction.Position, palette, unitsPerMeter, ref nextId, ref solidCount);
+			ExportSignPostSolid(sw, restriction.Position, restriction.GroundHeightMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
 	}
 
 	private static void ExportSignPostSolid(
 		StreamWriter sw,
 		Vec3 position,
+		double groundMeters,
 		MaterialPalette palette,
 		double unitsPerMeter,
 		ref long nextId,
 		ref int solidCount)
 	{
 		// Reference: sign pole 3.5 m, sign bottom edge 2.2 m above road, type II plate 0.7 m.
-		WriteLocalBoxSolid(sw, position, 0, 0.12, 0.12, 3.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
-		WriteLocalBoxSolid(sw, position, 2.2, 0.7, 0.08, 0.7, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+		var pos = new Vec3(position.X, groundMeters, position.Z);
+		WriteLocalBoxSolid(sw, pos, 0, 0.12, 0.12, 3.5, palette.Wall, unitsPerMeter, ref nextId, ref solidCount);
+		WriteLocalBoxSolid(sw, pos, 2.2, 0.7, 0.08, 0.7, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 	}
 
 	private static void ExportPointPropSolid(
 		StreamWriter sw,
 		OsmPointFeature point,
 		Vec3 pos,
+		double groundMeters,
 		MaterialPalette palette,
 		double unitsPerMeter,
 		ref long nextId,
 		ref int solidCount)
 	{
+		pos = new Vec3(pos.X, groundMeters, pos.Z);
 		switch (point.Kind)
 		{
 			case OsmPointKind.TrafficSignals:
@@ -616,7 +721,7 @@ public static class VmfExporter
 			case OsmPointKind.GiveWay:
 			case OsmPointKind.StopSign:
 			case OsmPointKind.RestrictionSign:
-				ExportSignPostSolid(sw, pos, palette, unitsPerMeter, ref nextId, ref solidCount);
+				ExportSignPostSolid(sw, pos, groundMeters, palette, unitsPerMeter, ref nextId, ref solidCount);
 				break;
 			case OsmPointKind.BusStop:
 			case OsmPointKind.TramStop:
@@ -668,9 +773,10 @@ public static class VmfExporter
 		string sideMaterial = grassLike ? palette.Ground : palette.Wall;
 		Polygon footprint = veg.Footprint.EnsureCcw();
 		IReadOnlyList<Polygon> parts = footprint.IsConvex() ? [footprint] : ConvexPartitioner.Partition(footprint);
+		double ground = veg.GroundHeightMeters;
 		foreach (Polygon part in parts)
 		{
-			WritePrismSolid(sw, nextId++, part, topOffset, topOffset - thickness, topMaterial, sideMaterial, palette.Ground, unitsPerMeter, ref solidCount);
+			WritePrismSolid(sw, nextId++, part, ground + topOffset, ground + topOffset - thickness, topMaterial, sideMaterial, palette.Ground, unitsPerMeter, ref solidCount);
 		}
 	}
 }

@@ -16,6 +16,43 @@ public class ConversionServiceTests
 		Directory.GetFiles(temp.Path).Where(path => !string.Equals(path, input, StringComparison.OrdinalIgnoreCase)).ToArray();
 
 	[Fact]
+	public void UnitsPerMeter_UsesSourceScaleAndGoldSrcFactor()
+	{
+		var source = new MapOptions { Target = MapTarget.Hl2 };
+		var goldSrc = new MapOptions { Target = MapTarget.Hl1 };
+		var goldSrcWithMultiplier = new MapOptions { Target = MapTarget.Cs16, Scale = 2 };
+
+		Assert.Equal(52.49, source.UnitsPerMeter, 2);
+		Assert.Equal(MapOptions.GoldSrcUnitsPerMeter, goldSrc.UnitsPerMeter, 4);
+		Assert.Equal(MapOptions.GoldSrcUnitsPerMeter * 2, goldSrcWithMultiplier.UnitsPerMeter, 3);
+	}
+
+	[Fact]
+	public void WithTarget_RecalculatesUnitsPerMeterWithoutChangingUserScale()
+	{
+		var source = new MapOptions { Target = MapTarget.Hl2, Scale = 1.5 };
+
+		MapOptions goldSrc = source.WithTarget(MapTarget.Sven);
+		MapOptions backToSource = goldSrc.WithTarget(MapTarget.Hl2);
+
+		Assert.Equal(1.5, goldSrc.Scale);
+		Assert.Equal(MapOptions.GoldSrcUnitsPerMeter * 1.5, goldSrc.UnitsPerMeter, 4);
+		Assert.Equal(52.49 * 1.5, backToSource.UnitsPerMeter, 4);
+	}
+
+	[Fact]
+	public void Analyze_InvalidGoldSrcScale_EmptyPreviewKeepsProfileScale()
+	{
+		using var temp = new TempDirectory();
+		(ConversionService service, LoadedMap map, _) = LoadSimple(temp);
+
+		ConversionAnalysis analysis = service.Analyze(map, new MapOptions { Target = MapTarget.Hl1, Scale = 0 });
+
+		Assert.True(analysis.HasErrors);
+		Assert.Equal(MapOptions.GoldSrcUnitsPerMeter, analysis.Preview.UnitsPerMeter, 4);
+	}
+
+	[Fact]
 	public void Load_ParsesInputAndBuildsLayoutOnce()
 	{
 		using var temp = new TempDirectory();
@@ -106,7 +143,7 @@ public class ConversionServiceTests
 
 		ConversionIssue issue = Assert.Single(analysis.Issues);
 		Assert.Equal("world.limit", issue.Code);
-		Assert.Equal(41.127, issue.SuggestedScale!.Value, 6);
+		Assert.Equal(30.847, issue.SuggestedScale!.Value, 6);
 		Assert.Equal(16384, analysis.Preview.WorldLimit);
 		Assert.True(analysis.Preview.Shell.HasBuildings);
 		Assert.True(analysis.Preview.Shell.OuterMaxX > 16384);

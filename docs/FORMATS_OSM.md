@@ -66,18 +66,30 @@ order; use a current extract.
 
 ## 3. Coordinate projection
 
-`MapProjection` is a local tangent plane centred on the requested bounds (or the
-file bounds):
+`MapProjection` projects WGS84 onto a UTM zone (Transverse Mercator, WGS84
+ellipsoid) whose central meridian comes from the requested bounds (or the file
+bounds), then offsets every point by the projected centre:
 
-- `x = (lon - centerLon) * (R * π/180) * cos(centerLat)`, east positive.
-- `z = (lat - centerLat) * (R * π/180)`, north positive.
-- `R = 6,371,000 m`; optional `--rotation` rotates X/Z counter-clockwise
-  (east toward north) as an XZ rotation.
-- Layout coordinates are metres. Exporters multiply by `MapOptions.UnitsPerMeter`
-  (default 30 units per metre).
+- The zone is `floor((centerLon + 180) / 6) + 1` (1–60), central meridian
+  `-180 + (zone - 1) * 6 + 3`; scale factor 0.9996 and 500,000 m false easting.
+- `x` is UTM easting minus the centre's easting, so east is positive at the
+  centre; `z` is UTM northing minus the centre's northing, north positive in
+  both hemispheres (the false northing of 10,000,000 m is applied south of the
+  equator and subtracted again when offsetting).
+- Grid bearings differ from true bearings by the meridian convergence, up to
+  about 2° at the edge of a zone; over a city extract this is sub-metre and does
+  not move geometry visibly.
+- Latitude beyond ±84° has no UTM zone: `MapProjection` falls back to the local
+  tangent plane, `x = (lon - centerLon) * (R * π/180) * cos(centerLat)` and
+  `z = (lat - centerLat) * (R * π/180)` with `R = 6,371,000 m`.
+- Optional `--rotation` rotates X/Z counter-clockwise (east toward north) as an
+  XZ rotation after the projection.
+- Layout coordinates are metres. Exporters multiply by `MapOptions.UnitsPerMeter`:
+  52.49 HU/m for Source profiles and 39.3675 HU/m for GoldSrc profiles at the
+  default `--scale 1.0`; `--scale` is an additional multiplier.
 
-`Unproject` inverts the transform and is used to cut scattered-tree forests at
-tile boundaries.
+`Unproject` runs the UTM inverse transform and is used to cut scattered-tree
+forests at tile boundaries.
 
 ## 4. Buildings (always imported)
 
@@ -91,6 +103,8 @@ Buildings are not a layer toggle. Classification comes from tags on ways:
 | `min_height` | Bottom of the extrusion in metres. If `min_height >= height`, it is reset to 0 with a warning. |
 | `building:levels` | Leading number of the tag (accepts `13`, `13.5`, `13C`) × 3.0 m. A `height` tag wins over levels. With neither tag the height is 3.0 m (`OsmReader.DefaultLevelHeight`, `BuildingVerticalExtent`). |
 | `addr:street`, `addr:housenumber`, `name` | Carried on the building for addresses and previews. |
+| `roof:shape`, `roof:height`, `roof:angle` | Stored on the building. `roof:shape` picks the cap: pyramid for hipped/pyramidal/cone/dome and unknown shapes, a gable ridge for gabled/half-hipped/round (rectangular parts only), a single slope for skillion/shed; `flat`, `no`, `none`, `0` export no cap. Rise is `roof:height` metres, else `roof:angle` degrees over half the short span, else 30° clamped 0.4–15 m. |
+| `roof:direction`, `roof:orientation`, `roof:levels`, `building:min_level` | `roof:direction` (compass degrees of the ridge downhill direction) and `roof:orientation=across` choose the ridge axis; `roof:levels` supplies a rise when `roof:height` is absent; `building:min_level` raises the building base by `min_level × 3 m` when `min_height` is absent. |
 | `building:levels` vs `height` | `height` is primary; `levels` is used only when `height` is absent. |
 
 Processing in `OsmReader.Parse`:
@@ -100,8 +114,11 @@ Processing in `OsmReader.Parse`:
      and parts. When at least one valid part exists, the parts are extruded and
      the outline is skipped; `building:part=no` excludes a part.
    - A `type=multipolygon` relation with a `building` tag copies its tags and
-     height to every `outer` member way; `inner` member ways are skipped. Holes
-     are not cut out yet; the converter emits a relation warning.
+     height to every `outer` member way; `inner` member ways are skipped as
+     outer geometry and recorded as courtyard rings. `MapLayout` projects and
+     cuts those rings out with `PolygonHoles.Cut`. Water multipolygons
+     (`natural=water`, `water=*` or `waterway=*bank`) join `outer` and `inner`
+     ways into rings, and the same cut is applied to the water footprint.
 2. A way is included when it is a building, a building part, or a relation part.
 3. Footprints are projected, consecutive duplicate vertices removed, the closing
    vertex removed, checked for at least three distinct points and non-zero area,
@@ -124,8 +141,9 @@ the five `*_link` values, `residential`, `service`, `unclassified`, `road`,
 | `width` | Parsed length in metres. |
 | `lanes` | Integer; width = lanes × lane width for the road class (`RealisticDimensions.LaneWidthMeters`: 3.75 motorway/trunk, 3.5 primary/secondary, 3.25 tertiary, 3.0 local). |
 | `name` | Stored on the road. |
-| `layer`, `bridge`, `tunnel` | Parsed and stored; `tunnel=yes` / `bridge=yes` flags and `layer` are recorded. |
+| `layer`, `bridge`, `tunnel` | Parsed and stored. Roads use a 4 m vertical step per `layer`; `bridge=yes` adds one 4 m step when no layer is specified. Tunnels without `layer` are placed at the configured underground depth; `layer` specifies the vertical level and overrides that default. This is a simple placement model, not terrain or tunnel portal reconstruction. |
 | `surface`, `oneway` | Parsed and stored (`oneway=yes` or `-1`). |
+| `ele`, `embankment`, `cutting` | `ele` is parsed in metres and stored on nodes/ways. `embankment=yes` raises the road ribbon by `height` (or 1.0 m by default); `cutting=yes` lowers it by the same amount. Absolute `ele` is not yet applied as terrain. |
 
 Default carriageway width by type is in `RealisticDimensions.DefaultRoadWidthMeters`
 (15 m motorway down to 1.8 m path). A road needs at least two distinct projected
@@ -143,9 +161,10 @@ its middle node and exported as one ribbon of box segments.
 | `landuse=meadow` | `Meadow` | `grass` |
 | `natural=scrub`, `natural=heath` | `Scrub`/`Heath` | `vegetation` |
 
-A polygon needs at least three distinct nodes. Tree height defaults to 10 m
-(`RealisticDimensions.DefaultTreeHeightMeters`), clamped to 1–40 m; trunk radius
-and canopy radius are derived from height. Wooded areas (`Tree` scatter is
+A polygon needs at least three distinct nodes. Tree height defaults to 12 m
+(`RealisticDimensions.DefaultTreeHeightMeters`), clamped to 1–40 m. Trunk radius
+scales at 1.7% of height and is clamped to 0.05–0.45 m; canopy radius scales at
+25% of height and is clamped to 0.7–6.5 m. Wooded areas (`Tree` scatter is
 enabled and type is `Forest`/`Wood`) also receive a deterministic grid of trees
 spaced 7.5 m, jittered by a hash, and capped at 200 per polygon. When a tile
 region is exported, only trees inside that region are kept so forests do not
@@ -157,7 +176,7 @@ is off, even if `vegetation` is on.
 | Layer (`--layers` name) | Input | Notes |
 | --- | --- | --- |
 | `roads` | Highways and linear railways | Railways: `railway` in `rail`, `tram`, `subway`, `light_rail`, `narrow_gauge`, `monorail`, `funicular`; `gauge` metres (default 1.435, tram 1.524), clamped 0.6–3.0 m. `electrified`, `trolley_wire` parsed. |
-| `water bodies` | `natural=water`, `water=*` polygons; `waterway` in `river`, `stream`, `canal`, `ditch`, `drain` | Linear width from `width` (clamped 0.5–60 m). Empty inner holes are not cut. |
+| `water bodies` | `natural=water`, `water=*` polygons; `waterway` in `river`, `stream`, `canal`, `ditch`, `drain` | Linear width from `width` (clamped 0.5–60 m). Multipolygon `inner` rings are cut out as islands. |
 | `landuse` | `landuse` in `residential`, `commercial`, `industrial`, `retail`, `construction`, `cemetery`, `garages`, `quarry`, `landfill`, `brownfield` | Ground patches. |
 | `trees` | `natural=tree` nodes | Tree brushes in `.map`, `prop_static` models in `.vmf`. |
 | `vegetation` | `natural=wood`/`scrub`/`heath`, `landuse=forest` | Patch plus scattered trees. |
@@ -179,11 +198,16 @@ filtered by individual value).
 - Only ways and node-referenced relations are used. Route members are projected
   from their referenced way's own nodes; if a way is not in the extract, it is
   skipped.
-- Multipolygon inner rings (building courtyards, water islands) are not subtracted.
+- Multipolygon inner rings for buildings and water bodies are subtracted;
+  other relation types still skip `inner` geometry (a warning is emitted).
 - Relations other than `building`, `multipolygon`, `route`, `restriction`, and
   `boundary` are ignored (`site`, `military`, etc.).
-- Terrain elevation (`ele`), roof shapes, `roof:height`, 3D building details and
-  textures are not imported.
+- Node/way `ele` is parsed and kept per node, and road `embankment`/`cutting`
+  raise or lower the road ribbon by a metre. `ele` is not yet used as a ground
+  surface: there is no DEM sampling or terrain mesh, and every footprint sits
+  on the flat zero plane. Roof shapes are approximated with one pyramid per
+  convex part; ridge and hip forms, `roof:levels`, `roof:direction` and
+  `roof:orientation` are not reconstructed. Textures are not imported.
 - An extract may contain objects outside the `<bounds>` element (API map calls
   return complete ways that cross the box). Only `--bounds` filters the layout;
   the file's own `<bounds>` is the projection centre when `--bounds` is absent.

@@ -509,8 +509,8 @@ internal static class OsmPbfDecoder
 			return;
 		}
 
-		parsed.Nodes[id] = new OsmNode(id, lat, lon);
-		OsmReader.AddNodeTags(id, tags, true, parsed.NodeVegetation, parsed.PointFeatures);
+		double? elevation = OsmReader.AddNodeTags(id, tags, true, parsed.NodeVegetation, parsed.PointFeatures);
+		parsed.Nodes[id] = new OsmNode(id, lat, lon) { ElevationMeters = elevation };
 	}
 
 	private static (double Lat, double Lon) FromPbfOffset(long rawLat, long rawLon, BlockSettings settings)

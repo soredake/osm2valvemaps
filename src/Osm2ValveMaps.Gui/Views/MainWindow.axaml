@@ -207,7 +207,7 @@
                                 <TextBox Text="{Binding RotationText, Mode=TwoWay}" PlaceholderText="0" />
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="Scale 1 = 30 units per metre. Rotation turns the map counter-clockwise."
+                        <TextBlock Text="Extra scale multiplier (1 = profile default). Rotation turns the map counter-clockwise."
                                    FontSize="11"
                                    Foreground="{StaticResource MutedBrush}"
                                    TextWrapping="Wrap" />
@@ -511,7 +511,8 @@
                         Padding="10,6"
                         IsVisible="{Binding HasPreview}"
                         IsHitTestVisible="False">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
+                    <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding Show2DLegend}">
                         <TextBlock Text="■ Building" Foreground="#38A3C9" FontSize="12" />
                         <TextBlock Text="■ Outer shell" Foreground="#4A90D9" FontSize="12" />
                         <TextBlock Text="■ Clear area" Foreground="#7F9EB5" FontSize="12" />
@@ -521,6 +522,33 @@
                         <TextBlock Text="● Spawn" Foreground="#4ADE80" FontSize="12" />
                         <TextBlock Text="● Light" Foreground="#FACC15" FontSize="12" />
                         <TextBlock Text="Drag to pan · Wheel to zoom · Double-click to fit" Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Vertical" Spacing="4" IsVisible="{Binding Show3DLegend}">
+                        <WrapPanel Orientation="Horizontal" MaxWidth="680">
+                            <TextBlock Text="■ Buildings" Foreground="#38A3C9" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="— Road" Foreground="#B4B4B4" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="■ Water" Foreground="#3B82F6" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="■ Landuse" Foreground="#8A9A5B" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="● Tree" Foreground="#34A853" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="■ Forest / grass" Foreground="#2F7A3B" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="— Railway" Foreground="#9CA3AF" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="■ Barrier" Foreground="#A16207" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="— Power line" Foreground="#FBBF24" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="— Boundary" Foreground="#E879F9" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="— Route" Foreground="#FB7185" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="■ Indoor" Foreground="#C084FC" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="● Amenity" Foreground="#F59E0B" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="● Node" Foreground="#A3E635" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="● Restriction" Foreground="#EF4444" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="□ Outer shell" Foreground="#4A90D9" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="● Spawn" Foreground="#4ADE80" FontSize="11" Margin="0,0,10,0" />
+                            <TextBlock Text="● Light" Foreground="#FACC15" FontSize="11" Margin="0,0,10,0" />
+                        </WrapPanel>
+                        <TextBlock Text="Drag to orbit 360° · Shift/right-drag to pan · Wheel to zoom · Double-click to reset"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   FontSize="11" />
+                    </StackPanel>
                     </StackPanel>
                 </Border>
             </Grid>

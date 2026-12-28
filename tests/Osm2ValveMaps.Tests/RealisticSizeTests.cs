@@ -17,11 +17,14 @@ public class RealisticSizeTests
 		Assert.Equal(3.0, RealisticDimensions.LaneWidthMeters("residential"));
 		Assert.Equal(3.0, RealisticDimensions.LaneWidthMeters("service"));
 
-		Assert.Equal(15.0, RealisticDimensions.DefaultRoadWidthMeters("motorway"));
-		Assert.Equal(9.5, RealisticDimensions.DefaultRoadWidthMeters("primary"));
-		Assert.Equal(7.5, RealisticDimensions.DefaultRoadWidthMeters("secondary"));
-		Assert.Equal(6.5, RealisticDimensions.DefaultRoadWidthMeters("residential"));
-		Assert.Equal(3.5, RealisticDimensions.DefaultRoadWidthMeters("service"));
+		Assert.Equal(11.0, RealisticDimensions.DefaultRoadWidthMeters("motorway"));
+		Assert.Equal(8.0, RealisticDimensions.DefaultRoadWidthMeters("primary"));
+		Assert.Equal(7.0, RealisticDimensions.DefaultRoadWidthMeters("secondary"));
+		Assert.Equal(5.0, RealisticDimensions.DefaultRoadWidthMeters("residential"));
+		Assert.Equal(5.0, RealisticDimensions.DefaultRoadWidthMeters("service"));
+		Assert.Equal(3.0, RealisticDimensions.SidewalkWidthFor("primary"));
+		Assert.Equal(2.5, RealisticDimensions.SidewalkWidthFor("secondary"));
+		Assert.Equal(2.0, RealisticDimensions.SidewalkWidthFor("residential"));
 		Assert.Equal(2.5, RealisticDimensions.DefaultRoadWidthMeters("footway"));
 		Assert.Equal(2.0, RealisticDimensions.DefaultRoadWidthMeters("cycleway"));
 	}
@@ -29,16 +32,16 @@ public class RealisticSizeTests
 	[Fact]
 	public void TreeDimensions_ScaleWithHeightAndClamp()
 	{
-		Assert.Equal(10.0, RealisticDimensions.TreeHeightMeters(null));
+		Assert.Equal(12.0, RealisticDimensions.TreeHeightMeters(null));
 		Assert.Equal(3.0, RealisticDimensions.TreeHeightMeters(3));
 		Assert.Equal(1.0, RealisticDimensions.TreeHeightMeters(0.2));
 		Assert.Equal(40.0, RealisticDimensions.TreeHeightMeters(90));
 
 		// Sapling: thin trunk, narrow crown. Mature tree: both scale up roughly linearly.
-		Assert.Equal(0.096, RealisticDimensions.TreeTrunkRadiusMeters(3), precision: 6);
-		Assert.Equal(0.81, RealisticDimensions.TreeCanopyRadiusMeters(3), precision: 6);
-		Assert.Equal(0.32, RealisticDimensions.TreeTrunkRadiusMeters(10), precision: 6);
-		Assert.Equal(2.7, RealisticDimensions.TreeCanopyRadiusMeters(10), precision: 6);
+		Assert.Equal(0.051, RealisticDimensions.TreeTrunkRadiusMeters(3), precision: 6);
+		Assert.Equal(0.75, RealisticDimensions.TreeCanopyRadiusMeters(3), precision: 6);
+		Assert.Equal(0.17, RealisticDimensions.TreeTrunkRadiusMeters(10), precision: 6);
+		Assert.Equal(2.5, RealisticDimensions.TreeCanopyRadiusMeters(10), precision: 6);
 		Assert.Equal(0.45, RealisticDimensions.TreeTrunkRadiusMeters(30));
 		Assert.Equal(6.5, RealisticDimensions.TreeCanopyRadiusMeters(30));
 		Assert.True(RealisticDimensions.TreeCanopyRadiusMeters(20) > RealisticDimensions.TreeCanopyRadiusMeters(5));
@@ -106,8 +109,8 @@ public class RealisticSizeTests
 		Assert.Equal(7.0, Assert.Single(LayoutForRoad("primary", """<tag k="lanes" v="2"/>""").Roads).Width);
 		Assert.Equal(15.0, Assert.Single(LayoutForRoad("motorway", """<tag k="lanes" v="4"/>""").Roads).Width);
 		// No tags: realistic default carriageway widths.
-		Assert.Equal(6.5, Assert.Single(LayoutForRoad("residential", "").Roads).Width);
-		Assert.Equal(15.0, Assert.Single(LayoutForRoad("motorway", "").Roads).Width);
+		Assert.Equal(5.0, Assert.Single(LayoutForRoad("residential", "").Roads).Width);
+		Assert.Equal(11.0, Assert.Single(LayoutForRoad("motorway", "").Roads).Width);
 		Assert.Equal(2.0, Assert.Single(LayoutForRoad("cycleway", "").Roads).Width);
 	}
 
@@ -124,7 +127,7 @@ public class RealisticSizeTests
 			double radiusUnits = Math.Sqrt((x * x) + (z * z));
 			max = Math.Max(max, radiusUnits);
 		}
-		// OBJ vertices are written in Hammer units at the default 30 units per metre.
+		// OBJ vertices use the source profile's Hammer scale; profile selection changes HU/m.
 		return max / MapOptions.BaseUnitsPerMeter;
 	}
 
@@ -153,11 +156,11 @@ public class RealisticSizeTests
 	{
 		(string saplingPath, TempDirectory saplingTemp) = ExportSingleTreeObj(3);
 		using (saplingTemp)
-			Assert.Equal(0.81, ObjMaxRadiusMeters(saplingPath), precision: 1);
+			Assert.Equal(0.75, ObjMaxRadiusMeters(saplingPath), precision: 1);
 
 		(string maturePath, TempDirectory matureTemp) = ExportSingleTreeObj(24);
 		using (matureTemp)
-			Assert.Equal(6.48, ObjMaxRadiusMeters(maturePath), precision: 1);
+			Assert.Equal(6.0, ObjMaxRadiusMeters(maturePath), precision: 1);
 	}
 
 	/// <summary>Vertices of a one-feature OSM export in metres (OBJ keeps map units: 30 per metre).</summary>
@@ -250,15 +253,15 @@ public class RealisticSizeTests
 	}
 
 	[Fact]
-	public void StopSign_PostTwoPointFourMetres_PlateAtHeadHeight()
+	public void StopSign_UsesReferencePostAndPlateDimensions()
 	{
-		// A road sign post is 2-3 m tall with the plate starting about 1.9 m up.
+		// Reference: 3.5 m pole, 0.7 m plate with bottom 2.2 m above the road.
 		List<Vec3> sign = ExportLayerVertices("""
 			  <node id="1" lat="0.0005" lon="0.0005"><tag k="highway" v="stop"/></node>
 			""");
-		Assert.Equal(2.65, sign.Max(v => v.Y), precision: 2);
-		Assert.Equal(0.12, XExtent(Band(sign, 0, 1.85)), precision: 2);
-		Assert.Equal(0.75, XExtent(Band(sign, 1.9, 2.65)), precision: 2);
+		Assert.Equal(3.5, sign.Max(v => v.Y), precision: 2);
+		Assert.Equal(0.12, XExtent(Band(sign, 0, 2.1)), precision: 2);
+		Assert.Equal(0.7, XExtent(Band(sign, 2.2, 2.9)), precision: 2);
 	}
 
 	[Fact]

@@ -88,4 +88,59 @@ public class GuiHeadlessTests
 			window.Close();
 		}, CancellationToken.None);
 	}
+
+	[Fact]
+	public async Task Building3DPreviewControl_RendersLayersAndHandlesOrbit()
+	{
+		using var temp = new TempDirectory();
+		string input = temp.File("layers.osm");
+		File.WriteAllText(input, TestHelpers.LayeredOsm);
+		var service = new ConversionService();
+		LoadedMap map = service.Load(input);
+		ConversionPreview preview = service.Analyze(map, new MapOptions()).Preview;
+
+		await _fixture.Session.Dispatch(() =>
+		{
+			var control = new Building3DPreviewControl
+			{
+				Preview = preview,
+				Width = 800,
+				Height = 600
+			};
+			var window = new Window
+			{
+				Content = control,
+				Width = 800,
+				Height = 600
+			};
+			window.Show();
+
+			Assert.NotNull(window.CaptureRenderedFrame());
+
+			// Every imported layer reaches the 3D scene.
+			Assert.True(control.GroundFaceCount > 0, "landuse/vegetation/water/indoor ground faces");
+			Assert.True(control.GroundLineCount > 0, "road/waterway/railway ground lines");
+			Assert.True(control.SolidFaceCount > 0, "building/barrier solid faces");
+			Assert.True(control.ElevatedLineCount > 0, "power line/boundary/route/indoor passage lines");
+			Assert.True(control.MarkerCount > 0, "tree/amenity/node/restriction/spawn/light markers");
+
+			// Orbit yaw and pitch.
+			window.MouseDown(new Point(400, 300), MouseButton.Left);
+			window.MouseMove(new Point(520, 240));
+			window.MouseUp(new Point(520, 240), MouseButton.Left);
+			Assert.NotNull(window.CaptureRenderedFrame());
+
+			// Pan with Shift + left drag, then zoom and reset.
+			window.MouseDown(new Point(400, 300), MouseButton.Left, RawInputModifiers.Shift);
+			window.MouseMove(new Point(340, 330));
+			window.MouseUp(new Point(340, 330), MouseButton.Left);
+			window.MouseWheel(new Point(400, 300), new Vector(0, 1));
+			window.MouseWheel(new Point(400, 300), new Vector(0, -1));
+			Assert.NotNull(window.CaptureRenderedFrame());
+
+			control.ResetView();
+			Assert.NotNull(window.CaptureRenderedFrame());
+			window.Close();
+		}, CancellationToken.None);
+	}
 }

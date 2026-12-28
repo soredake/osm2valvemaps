@@ -149,7 +149,8 @@ the same layout differently:
 ## 5. Inspecting textures
 
 - `bspinfo map.bsp` lists every texture referenced by world faces with its
-  embedded pixel size, size in metres at 30 u/m, face count, surface area,
+  embedded pixel size, an estimated size in metres using the conventional
+  30 HU/m assumption (the BSP does not store export profile or scale), face count, surface area,
   ground footprint and Z range.
 - `bspinfo --json` gives the same numbers for scripts.
 - Independent tools: `wadmaker` (`pwitvoet/wadmaker`), `gchimp`, J.A.C.K.'s

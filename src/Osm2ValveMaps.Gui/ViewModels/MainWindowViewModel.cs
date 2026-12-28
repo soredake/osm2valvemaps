@@ -216,7 +216,15 @@ public partial class MainWindowViewModel : ObservableObject
 
 	public bool Is2DPreview => !Is3DPreview;
 
-	partial void OnIs3DPreviewChanged(bool value) => OnPropertyChanged(nameof(Is2DPreview));
+	partial void OnIs3DPreviewChanged(bool value)
+	{
+		OnPropertyChanged(nameof(Is2DPreview));
+		OnPropertyChanged(nameof(Show2DLegend));
+		OnPropertyChanged(nameof(Show3DLegend));
+	}
+
+	public bool Show2DLegend => !Is3DPreview;
+	public bool Show3DLegend => Is3DPreview;
 
 	public bool IsBusy => IsLoading || IsAnalyzing || IsExporting || IsCompiling;
 	public bool CanOpen => !IsLoading && !IsExporting && !IsCompiling;

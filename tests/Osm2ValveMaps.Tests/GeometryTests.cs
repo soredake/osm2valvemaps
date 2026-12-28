@@ -191,23 +191,63 @@ public class GeometryTests
 		Vec3 north = projection.Project(10.0, 50.001);
 
 		Assert.True(east.X > 0);
-		Assert.Equal(0, east.Z, 9);
+		// UTM grid north differs from true north by the meridian convergence
+		// (about 0.95 m drift per 71 m east at 50°N, 1° from the central meridian).
+		Assert.InRange(east.Z, -2.0, 2.0);
 		Assert.True(north.Z > 0);
-		Assert.Equal(0, north.X, 9);
-		// One degree of latitude is EarthRadius * pi / 180 metres.
-		Vec3 oneDegreeNorth = new MapProjection(0, 0, 0).Project(0, 1);
-		Assert.Equal(MapProjection.EarthRadiusMeters * Math.PI / 180.0, oneDegreeNorth.Z, 6);
+		Assert.InRange(north.X, -2.0, 2.0);
+		// 0.001 degrees of latitude is about 111.2 m on the WGS84 ellipsoid.
+		Assert.InRange(north.Z, 110.9, 111.4);
 	}
 
 	[Fact]
-	public void MapProjection_AtLatitude60_CompressesLongitudeByCosine()
+	public void MapProjection_UsesUtmZoneFromCenterLongitude()
 	{
-		var projection = new MapProjection(60.0, 0.0, 0.0);
+		Assert.Equal(33, new MapProjection(50.0, 15.0, 0.0).UtmZone);
+		Assert.Equal(37, new MapProjection(50.0, 37.0, 0.0).UtmZone);
+		Assert.Equal(60, new MapProjection(50.0, 179.9, 0.0).UtmZone);
+		Assert.Equal(1, new MapProjection(50.0, -179.9, 0.0).UtmZone);
+	}
 
-		Vec3 east = projection.Project(1.0, 60.0);
-		Vec3 north = projection.Project(0.0, 61.0);
+	[Fact]
+	public void MapProjection_UtmDistancesMatchKnownGroundOffsets()
+	{
+		// 0.01 degrees of latitude is about 1111 m anywhere on the ellipsoid.
+		Vec3 north = new MapProjection(50.0, 30.0, 0.0).Project(30.0, 50.01);
+		Assert.InRange(north.Z, 1110.0, 1113.0);
 
-		Assert.Equal(0.5, east.X / north.Z, 3);
+		// 0.01 degrees of longitude at latitude 50 is about 715 m.
+		Vec3 east = new MapProjection(50.0, 30.0, 0.0).Project(30.01, 50.0);
+		Assert.InRange(east.X, 713.0, 718.0);
+	}
+
+	[Fact]
+	public void MapProjection_UtmRoundTripsThroughUnproject()
+	{
+		var projection = new MapProjection(52.2297, 21.0122, 17.0);
+
+		Vec3 point = projection.Project(21.045, 52.199);
+		(double lon, double lat) = projection.Unproject(point);
+
+		Assert.Equal(21.045, lon, 8);
+		Assert.Equal(52.199, lat, 8);
+	}
+
+	[Fact]
+	public void MapProjection_SouthernHemisphereKeepsNorthPositive()
+	{
+		Vec3 north = new MapProjection(-33.86, 151.2, 0.0).Project(151.2, -33.85);
+
+		Assert.True(north.Z > 0);
+	}
+
+	[Fact]
+	public void MapProjection_PolarLatitudesFallBackToTangentPlane()
+	{
+		var projection = new MapProjection(89.0, 0.0, 0.0);
+
+		Assert.Equal(0, projection.UtmZone);
+		Assert.Equal(Vec3.Zero, projection.Project(0.0, 89.0));
 	}
 
 	[Fact]

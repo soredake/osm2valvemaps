@@ -239,6 +239,51 @@ public class RoadVegetationTests
 	}
 
 	[Fact]
+	public void RoadLayerAndStructureTags_OffsetRoadGeometryVertically()
+	{
+		const string xml = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+				<bounds minlat="0" maxlat="0.001" minlon="0" maxlon="0.001"/>
+				<node id="1" lat="0.0001" lon="0.0001"/>
+				<node id="2" lat="0.0001" lon="0.0005"/>
+				<node id="3" lat="0.0003" lon="0.0001"/>
+				<node id="4" lat="0.0003" lon="0.0005"/>
+				<node id="5" lat="0.0005" lon="0.0001"/>
+				<node id="6" lat="0.0005" lon="0.0005"/>
+				<way id="20">
+					<nd ref="1"/><nd ref="2"/>
+					<tag k="highway" v="residential"/><tag k="width" v="6"/><tag k="bridge" v="yes"/><tag k="layer" v="1"/>
+				</way>
+				<way id="21">
+					<nd ref="3"/><nd ref="4"/>
+					<tag k="highway" v="residential"/><tag k="width" v="6"/><tag k="layer" v="2"/>
+				</way>
+				<way id="22">
+					<nd ref="5"/><nd ref="6"/>
+					<tag k="highway" v="residential"/><tag k="width" v="6"/><tag k="tunnel" v="yes"/><tag k="layer" v="-1"/>
+				</way>
+			</osm>
+			""";
+		OsmMap map = OsmReader.LoadXml(xml);
+		Assert.Equal(3, map.Roads.Count);
+		Assert.Contains(map.Roads, road => road.IsTunnel);
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		MapLayout layout = MapLayout.Build(map, projection);
+		using var temp = new TempDirectory();
+		string path = temp.File("layered-roads.map");
+		MapExporter.Export(path, layout, new MapOptions { Target = MapTarget.Hl1, Wad = "halflife.wad" });
+		string mapText = File.ReadAllText(path);
+
+		double expectedBridgeTop = RealisticDimensions.RoadSurfaceHeightMeters
+			+ 2 * RealisticDimensions.RoadVerticalOffsetPerLayerMeters;
+		Assert.Equal(expectedBridgeTop,
+			HighestFaceZ(mapText, "OUT_PAVE2") / MapOptions.GoldSrcUnitsPerMeter, precision: 3);
+		double tunnelTop = LowestFaceZ(mapText, "OUT_PAVE2") / MapOptions.GoldSrcUnitsPerMeter;
+		Assert.Equal(RealisticDimensions.TunnelRoadSurfaceDepthMeters, tunnelTop, precision: 3);
+	}
+
+	[Fact]
 	public void SidewalkTopIsHigherThanRoadSurface()
 	{
 		const string xml = """
@@ -295,6 +340,24 @@ public class RoadVegetationTests
 
 		// One carriageway slab plus two raised sidewalk slabs.
 		Assert.Equal(baseline.Solids + 3, withSidewalks.Solids);
+	}
+
+	private static double LowestFaceZ(string mapText, string material)
+	{
+		double lowest = double.PositiveInfinity;
+		foreach (string rawLine in mapText.Split('\n'))
+		{
+			string line = rawLine.Trim();
+			if (!line.Contains(material, StringComparison.Ordinal))
+				continue;
+			foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(line, @"\(\s*([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)\s*\)"))
+			{
+				if (double.TryParse(match.Groups[3].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double z))
+					lowest = Math.Min(lowest, z);
+			}
+		}
+
+		return lowest;
 	}
 
 	private static double HighestFaceZ(string mapText, string material)

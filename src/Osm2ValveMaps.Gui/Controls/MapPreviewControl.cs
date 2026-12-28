@@ -170,11 +170,11 @@ public sealed class MapPreviewControl : Control
 
 	private Point WorldToScreen(double worldX, double worldY, Size size) =>
 		new((worldX - _centerWorld.X) * _pixelsPerUnit + size.Width * 0.5,
-			(worldY - _centerWorld.Y) * _pixelsPerUnit + size.Height * 0.5);
+			-(worldY - _centerWorld.Y) * _pixelsPerUnit + size.Height * 0.5);
 
 	private Point ScreenToWorld(Point screen, Size size) =>
 		new(_centerWorld.X + (screen.X - size.Width * 0.5) / _pixelsPerUnit,
-			_centerWorld.Y + (screen.Y - size.Height * 0.5) / _pixelsPerUnit);
+			_centerWorld.Y - (screen.Y - size.Height * 0.5) / _pixelsPerUnit);
 
 	private void DrawGrid(DrawingContext context, Size size, double minX, double maxX, double minY, double maxY)
 	{
@@ -204,12 +204,14 @@ public sealed class MapPreviewControl : Control
 	{
 		Point outerA = WorldToScreen(shell.OuterMinX, shell.OuterMinY, size);
 		Point outerB = WorldToScreen(shell.OuterMaxX, shell.OuterMaxY, size);
-		var outerRect = new Rect(outerA.X, outerA.Y, Math.Max(outerB.X - outerA.X, 0), Math.Max(outerB.Y - outerA.Y, 0));
+		var outerRect = new Rect(Math.Min(outerA.X, outerB.X), Math.Min(outerA.Y, outerB.Y),
+			Math.Abs(outerB.X - outerA.X), Math.Abs(outerB.Y - outerA.Y));
 		context.DrawRectangle(OuterShellBrush, OuterShellPen, outerRect);
 
 		Point innerA = WorldToScreen(shell.InnerMinX, shell.InnerMinY, size);
 		Point innerB = WorldToScreen(shell.InnerMaxX, shell.InnerMaxY, size);
-		var innerRect = new Rect(innerA.X, innerA.Y, Math.Max(innerB.X - innerA.X, 0), Math.Max(innerB.Y - innerA.Y, 0));
+		var innerRect = new Rect(Math.Min(innerA.X, innerB.X), Math.Min(innerA.Y, innerB.Y),
+			Math.Abs(innerB.X - innerA.X), Math.Abs(innerB.Y - innerA.Y));
 		context.DrawRectangle(InnerAreaBrush, InnerShellPen, innerRect);
 	}
 
@@ -220,7 +222,7 @@ public sealed class MapPreviewControl : Control
 
 		Point a = WorldToScreen(-preview.WorldLimit, -preview.WorldLimit, size);
 		Point b = WorldToScreen(preview.WorldLimit, preview.WorldLimit, size);
-		var rect = new Rect(a.X, a.Y, Math.Max(b.X - a.X, 0), Math.Max(b.Y - a.Y, 0));
+		var rect = new Rect(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
 		if (rect.Intersects(new Rect(0, 0, size.Width, size.Height)))
 			context.DrawRectangle(null, LimitPen, rect);
 	}

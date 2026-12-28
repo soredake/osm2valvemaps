@@ -89,7 +89,7 @@ its name hash. The console prints the legend for the textures in the image.
 
 | Source layer | Brush shape | Materials |
 | --- | --- | --- |
-| Building part | Extruded convex footprint from `min_height` to `height` | sides `--wall`, top `--roof`, bottom `--ceiling` |
+| Building part | Extruded convex footprint from `min_height` to `height`; non-flat `roof:shape` adds a pyramid cap brush per convex part | sides `--wall`, top `--roof`, bottom `--ceiling` |
 | Shell | Six axis-aligned boxes: four sky side walls, roof, ground slab | `--sky`, ground `--ground` |
 | Road / path | One box prism per centreline segment, width from `width`/`lanes`/type | top `--road`, sides `--wall`, bottom `--ground` (road colour from `--road`) |
 | Railway | Ballast ribbon plus two steel rail ribbons at half gauge | `--rail-bed`, `--rail-steel` |
@@ -163,15 +163,15 @@ not allowed for `hl2`. The GUI enforces the same rule.
 
 ## 3. Scale, bounds and profiles
 
-- `--scale <factor>` multiplies 30 Hammer units per metre (`MapOptions.UnitsPerMeter`).
+- `--scale <factor>` multiplies the profile default: 52.49 HU/m for Source and 39.3675 HU/m for GoldSrc (`MapOptions.UnitsPerMeter`, before applying the multiplier).
   A feature tagged `width=7` metres becomes `7 × 30 × scale` units.
 - Coordinates are validated against the profile's world limit before writing:
   `hl1`/`cs16` ±4096, `sven` ±131072 (needs `largemap_aware`), `xash` ±16384
   (Big World), `hl2` ±16384. An error suggests a smaller `--scale`.
 - Real-world defaults live in `RealisticDimensions` (lane widths 3.0–3.75 m,
-  carriageways 1.8–15 m, tree height 10 m default / 1–40 m, trunk radius
-  6 cm per metre of height clamped 0.06–0.45 m, crown radius 27% of height
-  clamped 0.7–6.5 m, ballast gauge + 1.2 m for tram/subway or + 2.8 m for rail).
+  carriageways 1.8–16 m, tree height 12 m default / 1–40 m, trunk radius
+  1.7% of height clamped to 0.05–0.45 m, canopy radius 25% of height
+  clamped to 0.7–6.5 m, ballast gauge + 1.2 m for tram/subway or + 2.8 m for rail).
 - `--bounds minLat,minLon,maxLat,maxLon` crops before projection and recentres
   the projection on the crop. Tile exports use each tile's bounds as their
   projection centre, so every tile map is centred near `(0,0,0)`.
@@ -265,6 +265,6 @@ game folder's `maps` directory, or next to the source.
 
 After compile, run `bspinfo <map.bsp>` (see `docs/FORMATS_BSP.md`). It lists the
 world dimensions in units and metres, entity counts and positions, texture
-names with pixel size in metres at 30 u/m, per-texture face counts and area,
+names with pixel size in metres estimated at the conventional 30 HU/m, per-texture face counts and area,
 and a top-down ASCII view. Use it to check that roads, water, trees, rails and
 signs appear at realistic sizes and with the expected materials.
