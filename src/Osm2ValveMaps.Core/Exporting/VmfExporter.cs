@@ -289,10 +289,9 @@ public static class VmfExporter
 		if (layout.Roads.Count == 0)
 			return;
 
-		double sidewalkWidth = RealisticDimensions.SidewalkWidthMeters;
-
 		foreach (PlacedRoad road in layout.Roads)
 		{
+			double sidewalkWidth = RealisticDimensions.SidewalkWidthFor(road.Source.HighwayType);
 			double verticalOffset = road.IsTunnel
 				? RealisticDimensions.TunnelRoadSurfaceDepthMeters - RealisticDimensions.RoadSurfaceHeightMeters
 				: road.VerticalOffsetMeters;

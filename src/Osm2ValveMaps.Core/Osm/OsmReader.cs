@@ -1015,7 +1015,7 @@ public static class OsmReader
 			Name = name,
 			AddressStreet = addressStreet,
 			HouseNumber = houseNumber,
-			RoofShape = roofShape,
+			RoofShape = roofShape ?? InferDefaultRoofShape(buildingKind, isBuildingPart, levels, height),
 			RoofHeight = roofHeight,
 			RoofAngleDegrees = roofAngle,
 			RoofDirectionDegrees = roofDirectionDegrees,
@@ -1414,6 +1414,22 @@ public static class OsmReader
 			RoofDirectionDegrees = way.RoofDirectionDegrees,
 			RoofOrientation = way.RoofOrientation,
 			MinLevel = way.MinLevel
+		};
+	}
+
+	private static string? InferDefaultRoofShape(string? buildingKind, bool isBuildingPart, double? levels, double? height)
+	{
+		if (isBuildingPart || string.IsNullOrWhiteSpace(buildingKind))
+			return null;
+		if (height is > 15.0 || levels is > 4.0)
+			return null;
+
+		return buildingKind.Trim().ToLowerInvariant() switch
+		{
+			"apartments" or "residential" or "house" or "detached" or "semidetached_house" or "terrace"
+				or "bungalow" or "villa" or "cabin" or "hut" or "farm" or "farm_auxiliary"
+				or "barn" or "stable" or "cowshed" or "sty" or "sheepfold" => "gabled",
+			_ => null
 		};
 	}
 

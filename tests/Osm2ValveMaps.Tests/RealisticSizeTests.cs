@@ -17,11 +17,14 @@ public class RealisticSizeTests
 		Assert.Equal(3.0, RealisticDimensions.LaneWidthMeters("residential"));
 		Assert.Equal(3.0, RealisticDimensions.LaneWidthMeters("service"));
 
-		Assert.Equal(16.0, RealisticDimensions.DefaultRoadWidthMeters("motorway"));
-		Assert.Equal(9.5, RealisticDimensions.DefaultRoadWidthMeters("primary"));
+		Assert.Equal(11.0, RealisticDimensions.DefaultRoadWidthMeters("motorway"));
+		Assert.Equal(8.0, RealisticDimensions.DefaultRoadWidthMeters("primary"));
 		Assert.Equal(7.0, RealisticDimensions.DefaultRoadWidthMeters("secondary"));
-		Assert.Equal(6.5, RealisticDimensions.DefaultRoadWidthMeters("residential"));
-		Assert.Equal(3.5, RealisticDimensions.DefaultRoadWidthMeters("service"));
+		Assert.Equal(5.0, RealisticDimensions.DefaultRoadWidthMeters("residential"));
+		Assert.Equal(5.0, RealisticDimensions.DefaultRoadWidthMeters("service"));
+		Assert.Equal(3.0, RealisticDimensions.SidewalkWidthFor("primary"));
+		Assert.Equal(2.5, RealisticDimensions.SidewalkWidthFor("secondary"));
+		Assert.Equal(2.0, RealisticDimensions.SidewalkWidthFor("residential"));
 		Assert.Equal(2.5, RealisticDimensions.DefaultRoadWidthMeters("footway"));
 		Assert.Equal(2.0, RealisticDimensions.DefaultRoadWidthMeters("cycleway"));
 	}
@@ -106,8 +109,8 @@ public class RealisticSizeTests
 		Assert.Equal(7.0, Assert.Single(LayoutForRoad("primary", """<tag k="lanes" v="2"/>""").Roads).Width);
 		Assert.Equal(15.0, Assert.Single(LayoutForRoad("motorway", """<tag k="lanes" v="4"/>""").Roads).Width);
 		// No tags: realistic default carriageway widths.
-		Assert.Equal(6.5, Assert.Single(LayoutForRoad("residential", "").Roads).Width);
-		Assert.Equal(16.0, Assert.Single(LayoutForRoad("motorway", "").Roads).Width);
+		Assert.Equal(5.0, Assert.Single(LayoutForRoad("residential", "").Roads).Width);
+		Assert.Equal(11.0, Assert.Single(LayoutForRoad("motorway", "").Roads).Width);
 		Assert.Equal(2.0, Assert.Single(LayoutForRoad("cycleway", "").Roads).Width);
 	}
 

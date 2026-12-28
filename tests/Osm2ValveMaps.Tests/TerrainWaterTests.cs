@@ -38,7 +38,7 @@ public class TerrainWaterTests
 		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
 		MapLayout layout = MapLayout.Build(map, projection);
 		RoadJunction junction = Assert.Single(RoadJunctions.Find(layout.Roads));
-		Assert.True(junction.RadiusMeters >= 4.0);
+		Assert.True(junction.RadiusMeters >= 3.0);
 
 		const string tee = """
 			<?xml version="1.0" encoding="UTF-8"?>

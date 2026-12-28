@@ -41,7 +41,7 @@ public class RoadProfileTests
 	public void ResolveRoadWidth_PrefersExplicitPlausibleWidth()
 	{
 		Assert.Equal(8.5, RealisticDimensions.ResolveRoadWidth("primary", 8.5, 4));
-		Assert.Equal(9.5, RealisticDimensions.ResolveRoadWidth("primary", 500, null));
+		Assert.Equal(8.0, RealisticDimensions.ResolveRoadWidth("primary", 500, null));
 	}
 
 	[Fact]
@@ -55,7 +55,7 @@ public class RoadProfileTests
 	[Fact]
 	public void ResolveRoadWidth_FallsBackToRoadClassDefault()
 	{
-		Assert.Equal(6.5, RealisticDimensions.ResolveRoadWidth("residential", null, null));
-		Assert.Equal(6.5, RealisticDimensions.ResolveRoadWidth("residential", -1, 0));
+		Assert.Equal(5.0, RealisticDimensions.ResolveRoadWidth("residential", null, null));
+		Assert.Equal(5.0, RealisticDimensions.ResolveRoadWidth("residential", -1, 0));
 	}
 }

@@ -38,15 +38,15 @@ public static class RealisticDimensions
 	/// </summary>
 	public static double DefaultRoadWidthMeters(string highwayType) => highwayType switch
 	{
-		"motorway" => 16.0,        // 4 lanes + divider (reference: 16 m)
-		"trunk" => 11.5,           // 2×2 lanes × 3.5 m, narrower median/shoulder allowance
-		"primary" => 9.5,          // 2 lanes × 3.5 m + shoulders
-		"secondary" => 7.0,        // 2 lanes × 3.5 m (reference: 7 m)
-		"tertiary" => 7.0,         // 2 lanes × 3.25 m + kerbs
+		"motorway" => 11.0,        // Arnis default: 11 m
+		"trunk" => 11.0,           // Arnis default: 11 m
+		"primary" => 8.0,          // Arnis default: 8 m
+		"secondary" => 7.0,        // Arnis default: 7 m
+		"tertiary" => 6.5,         // Arnis default: 6.5 m
 		"motorway_link" or "trunk_link" => 5.0,
 		"primary_link" or "secondary_link" or "tertiary_link" => 4.0,
-		"residential" => 6.5,      // typical urban residential carriageway (two 3.0–3.25 m lanes)
-		"service" => 3.5,
+		"residential" => 5.0,      // Arnis default: 5 m
+		"service" => 5.0,          // Arnis default: 5 m
 		"unclassified" or "road" => 6.0,
 		"footway" => 2.5,
 		"cycleway" => 2.0,
@@ -85,6 +85,16 @@ public static class RealisticDimensions
 
 	/// <summary>Width of one sidewalk strip beside an urban road, in metres.</summary>
 	public const double SidewalkWidthMeters = 2.0;
+
+	/// <summary>Sidewalk width by road class: wider footways beside busy streets.</summary>
+	public static double SidewalkWidthFor(string highwayType) => highwayType.ToLowerInvariant() switch
+	{
+		"motorway" or "trunk" or "primary" => 3.0,
+		"secondary" or "tertiary" => 2.5,
+		"residential" or "unclassified" or "living_street" or "road" => 2.0,
+		"service" => 1.5,
+		_ => SidewalkWidthMeters
+	};
 
 	/// <summary>Vertical offset applied to each OSM <c>layer</c> step for roads and bridges.</summary>
 	/// <summary>Height applied to an embankment=yes or cutting=yes road when height=* is absent.</summary>

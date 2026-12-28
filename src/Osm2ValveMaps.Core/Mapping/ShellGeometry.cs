@@ -126,7 +126,7 @@ public sealed class ShellGeometry
 		{
 			double halfWidth = road.Width * 0.5;
 			if (road.Source.HasSidewalkLeft || road.Source.HasSidewalkRight)
-				halfWidth += RealisticDimensions.SidewalkWidthMeters;
+				halfWidth += RealisticDimensions.SidewalkWidthFor(road.Source.HighwayType);
 			IncludeLine(road.Centerline, halfWidth, roadTop);
 		}
 
