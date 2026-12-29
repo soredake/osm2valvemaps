@@ -40,8 +40,7 @@ public partial class MainWindowViewModel : ObservableObject
 	private List<ConversionIssue> _exportIssues = [];
 	private List<ConversionIssue> _compileIssues = [];
 	private bool _suppressSettings;
-	private bool _syncingLayers;
-	private bool _layersReady;
+	private bool _updatingLayers;
 	private Task _currentAnalysisTask = Task.CompletedTask;
 
 	public ObservableCollection<LayerToggleItem> LayerToggles { get; } = [];
@@ -58,12 +57,6 @@ public partial class MainWindowViewModel : ObservableObject
 
 	[ObservableProperty]
 	public partial bool ExportObj { get; set; }
-
-	[ObservableProperty]
-	public partial bool ImportRoads { get; set; } = true;
-
-	[ObservableProperty]
-	public partial bool ImportVegetation { get; set; } = true;
 
 	[ObservableProperty]
 	public partial ProfileOption SelectedProfile { get; set; } = AllProfiles[0];
@@ -315,18 +308,15 @@ public partial class MainWindowViewModel : ObservableObject
 			ExportVmf = _settings.ExportVmf;
 			ExportMap = _settings.ExportMap;
 			ExportObj = _settings.ExportObj;
-			ImportRoads = _settings.ImportRoads;
-			ImportVegetation = _settings.ImportVegetation;
-			OsmLayerSet initialLayers = new OsmLayerSet(_settings.LayersMask);
+			// Older settings stored road and vegetation switches beside the layer mask.
+			// Fold them into the mask so the layer list is the only live selection state.
+			OsmLayerSet initialLayers = new(_settings.LayersMask);
 			if (!_settings.ImportRoads)
 				initialLayers = initialLayers.With(OsmLayer.Roads, false);
 			if (!_settings.ImportVegetation)
 				initialLayers = initialLayers.With(OsmLayer.Trees, false).With(OsmLayer.Vegetation, false).With(OsmLayer.Grass, false);
 			foreach (OsmLayer layer in OsmLayers.AllInOrder)
-				LayerToggles.Add(new LayerToggleItem(layer, OsmLayers.DisplayName(layer), initialLayers.Contains(layer), OnLayerToggleChanged));
-			ImportRoads = initialLayers.Contains(OsmLayer.Roads);
-			ImportVegetation = initialLayers.Contains(OsmLayer.Trees) || initialLayers.Contains(OsmLayer.Vegetation) || initialLayers.Contains(OsmLayer.Grass);
-			_layersReady = true;
+				LayerToggles.Add(new LayerToggleItem(layer, OsmLayers.DisplayName(layer), OsmLayers.Description(layer), initialLayers.Contains(layer), OnLayerToggleChanged));
 			ScaleText = _settings.ScaleText ?? "1";
 			RotationText = _settings.RotationText ?? "0";
 			Wad = _settings.Wad ?? string.Empty;
@@ -410,48 +400,8 @@ public partial class MainWindowViewModel : ObservableObject
 	}
 
 	partial void OnExportObjChanged(bool value) => OnFormatChanged();
-	partial void OnImportRoadsChanged(bool value)
-	{
-		if (!_syncingLayers && _layersReady)
-		{
-			_syncingLayers = true;
-			try
-			{
-				if (LayerItem(OsmLayer.Roads) is LayerToggleItem roads)
-					roads.IsChecked = value;
-			}
-			finally
-			{
-				_syncingLayers = false;
-			}
-		}
-		OnSettingChanged();
-	}
 
-	partial void OnImportVegetationChanged(bool value)
-	{
-		if (!_syncingLayers && _layersReady)
-		{
-			_syncingLayers = true;
-			try
-			{
-				foreach (OsmLayer layer in new[] { OsmLayer.Trees, OsmLayer.Vegetation, OsmLayer.Grass })
-				{
-					if (LayerItem(layer) is LayerToggleItem item)
-						item.IsChecked = value;
-				}
-			}
-			finally
-			{
-				_syncingLayers = false;
-			}
-		}
-		OnSettingChanged();
-	}
-
-	private LayerToggleItem? LayerItem(OsmLayer layer) => LayerToggles.FirstOrDefault(item => item.Layer == layer);
-
-	/// <summary>Current layer selection folded from the toggle items (buildings are always imported).</summary>
+	/// <summary>Current layer selection (buildings are always imported).</summary>
 	public OsmLayerSet CurrentLayers()
 	{
 		OsmLayerSet set = OsmLayerSet.None;
@@ -462,21 +412,8 @@ public partial class MainWindowViewModel : ObservableObject
 
 	private void OnLayerToggleChanged(LayerToggleItem item)
 	{
-		if (!_layersReady || _syncingLayers)
+		if (_updatingLayers)
 			return;
-
-		_syncingLayers = true;
-		try
-		{
-			ImportRoads = LayerItem(OsmLayer.Roads)?.IsChecked ?? ImportRoads;
-			ImportVegetation = (LayerItem(OsmLayer.Trees)?.IsChecked ?? false)
-				|| (LayerItem(OsmLayer.Vegetation)?.IsChecked ?? false)
-				|| (LayerItem(OsmLayer.Grass)?.IsChecked ?? false);
-		}
-		finally
-		{
-			_syncingLayers = false;
-		}
 
 		SaveSettings();
 		if (!_suppressSettings)
@@ -492,20 +429,15 @@ public partial class MainWindowViewModel : ObservableObject
 
 	private void SetAllLayers(bool enabled)
 	{
-		if (!_layersReady)
-			return;
-
-		_syncingLayers = true;
+		_updatingLayers = true;
 		try
 		{
 			foreach (LayerToggleItem item in LayerToggles)
 				item.IsChecked = enabled;
-			ImportRoads = enabled;
-			ImportVegetation = enabled;
 		}
 		finally
 		{
-			_syncingLayers = false;
+			_updatingLayers = false;
 		}
 
 		SaveSettings();
@@ -712,10 +644,12 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.Profile = SelectedProfile.Target;
 		_settings.ExportVmf = ExportVmf;
 		_settings.ExportMap = ExportMap;
+		OsmLayerSet layers = CurrentLayers();
 		_settings.ExportObj = ExportObj;
-		_settings.ImportRoads = ImportRoads;
-		_settings.ImportVegetation = ImportVegetation;
-		_settings.LayersMask = CurrentLayers().Mask;
+		// Keep the legacy switches in sync for older builds reading the same settings file.
+		_settings.ImportRoads = layers.Contains(OsmLayer.Roads);
+		_settings.ImportVegetation = layers.Contains(OsmLayer.Trees) || layers.Contains(OsmLayer.Vegetation) || layers.Contains(OsmLayer.Grass);
+		_settings.LayersMask = layers.Mask;
 		_settings.ScaleText = ScaleText ?? string.Empty;
 		_settings.RotationText = RotationText ?? string.Empty;
 		_settings.Wad = NormalizeOptional(Wad);
@@ -1253,14 +1187,15 @@ public partial class MainWindowViewModel : ObservableObject
 	private MapOptions BuildOptions()
 	{
 		bool objOnly = IsObjOnly;
+		OsmLayerSet layers = CurrentLayers();
 		return new MapOptions
 		{
 			Scale = ParseNumber(ScaleText),
 			RotationDegrees = ParseNumber(RotationText),
 			Target = SelectedProfile.Target,
-			ImportRoads = ImportRoads,
-			ImportVegetation = ImportVegetation,
-			Layers = CurrentLayers(),
+			ImportRoads = layers.Contains(OsmLayer.Roads),
+			ImportVegetation = layers.Contains(OsmLayer.Trees) || layers.Contains(OsmLayer.Vegetation) || layers.Contains(OsmLayer.Grass),
+			Layers = layers,
 			Wad = objOnly ? null : NormalizeOptional(Wad),
 			Materials = new MaterialOverrides
 			{

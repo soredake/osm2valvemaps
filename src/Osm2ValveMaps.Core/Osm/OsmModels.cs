@@ -429,38 +429,76 @@ public static class OsmLayers
 {
 	public static IReadOnlyList<OsmLayer> AllInOrder { get; } = Enum.GetValues<OsmLayer>();
 
+	/// <summary>Human-friendly layer name shown in the GUI.</summary>
 	public static string DisplayName(OsmLayer layer) => layer switch
 	{
+		OsmLayer.Roads => "Roads & Railways",
+		OsmLayer.WaterBodies => "Water Bodies",
+		OsmLayer.Landuse => "Land Use",
+		OsmLayer.Trees => "Trees",
+		OsmLayer.Vegetation => "Woodland & Scrub",
+		OsmLayer.Amenities => "Amenities & Transit",
+		OsmLayer.PowerLines => "Power Lines",
+		OsmLayer.Boundaries => "Boundaries & Barriers",
+		OsmLayer.Addresses => "Addresses",
+		OsmLayer.IndoorMapping => "Indoor Mapping",
+		OsmLayer.Relations => "Routes & Restrictions",
+		OsmLayer.Nodes => "Road Signs & Crossings",
+		OsmLayer.Grass => "Grass & Meadows",
+		_ => layer.ToString()
+	};
+
+	/// <summary>Short description of what a layer imports, shown under its name in the GUI.</summary>
+	public static string Description(OsmLayer layer) => layer switch
+	{
+		OsmLayer.Roads => "Streets, paths, tram and rail tracks.",
+		OsmLayer.WaterBodies => "Lakes, ponds, rivers and streams.",
+		OsmLayer.Landuse => "Residential, commercial and industrial ground.",
+		OsmLayer.Trees => "Single trees and trees scattered through woods.",
+		OsmLayer.Vegetation => "Woods, scrub and natural ground cover.",
+		OsmLayer.Amenities => "Services, attractions and transit stops.",
+		OsmLayer.PowerLines => "Overhead lines, trolley wires and poles.",
+		OsmLayer.Boundaries => "Administrative lines, walls, fences and gates.",
+		OsmLayer.Addresses => "Street numbers and names on buildings.",
+		OsmLayer.IndoorMapping => "Indoor areas, passages and entrances.",
+		OsmLayer.Relations => "Bus and tram routes and turn restrictions.",
+		OsmLayer.Nodes => "Traffic signs, crossings and railway switches.",
+		OsmLayer.Grass => "Grass-textured ground patches.",
+		_ => string.Empty
+	};
+
+	/// <summary>Stable CLI layer name; also accepted by <see cref="TryParse"/> along with the display name.</summary>
+	public static string MachineName(OsmLayer layer) => layer switch
+	{
 		OsmLayer.Roads => "roads",
-		OsmLayer.WaterBodies => "water bodies",
+		OsmLayer.WaterBodies => "water-bodies",
 		OsmLayer.Landuse => "landuse",
 		OsmLayer.Trees => "trees",
 		OsmLayer.Vegetation => "vegetation",
 		OsmLayer.Amenities => "amenities",
-		OsmLayer.PowerLines => "power lines",
+		OsmLayer.PowerLines => "power-lines",
 		OsmLayer.Boundaries => "boundaries",
 		OsmLayer.Addresses => "addresses",
-		OsmLayer.IndoorMapping => "indoor mapping",
+		OsmLayer.IndoorMapping => "indoor-mapping",
 		OsmLayer.Relations => "relations",
 		OsmLayer.Nodes => "nodes",
 		OsmLayer.Grass => "grass",
 		_ => layer.ToString()
 	};
 
-	public static string MachineName(OsmLayer layer) => DisplayName(layer).Replace(' ', '-');
+	private static string NormalizeName(string text) => text.Trim().ToLowerInvariant().Replace(" ", string.Empty).Replace("_", string.Empty).Replace("-", string.Empty);
 
-	/// <summary>Parses a layer name ignoring case, spaces, underscores and hyphens (e.g. "water bodies", "water_bodies").</summary>
+	/// <summary>Parses a machine name or display name ignoring case, spaces, underscores and hyphens (e.g. "water bodies", "water_bodies").</summary>
 	public static bool TryParse(string? text, out OsmLayer layer)
 	{
 		layer = default;
 		if (string.IsNullOrWhiteSpace(text))
 			return false;
 
-		string normalized = text.Trim().ToLowerInvariant().Replace(" ", string.Empty).Replace("_", string.Empty).Replace("-", string.Empty);
+		string normalized = NormalizeName(text);
 		foreach (OsmLayer candidate in AllInOrder)
 		{
-			string candidateName = DisplayName(candidate).Replace(" ", string.Empty);
-			if (normalized == candidateName)
+			if (normalized == NormalizeName(MachineName(candidate)) || normalized == NormalizeName(DisplayName(candidate)))
 			{
 				layer = candidate;
 				return true;

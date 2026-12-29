@@ -93,16 +93,18 @@ public partial class LayerToggleItem : ObservableObject
 {
 	private readonly Action<LayerToggleItem>? _changed;
 
-	public LayerToggleItem(OsmLayer layer, string name, bool isChecked, Action<LayerToggleItem>? changed)
+	public LayerToggleItem(OsmLayer layer, string name, string description, bool isChecked, Action<LayerToggleItem>? changed)
 	{
 		Layer = layer;
 		Name = name;
+		Description = description;
 		_isChecked = isChecked;
 		_changed = changed;
 	}
 
 	public OsmLayer Layer { get; }
 	public string Name { get; }
+	public string Description { get; }
 
 	[ObservableProperty]
 	private bool _isChecked;

@@ -174,24 +174,6 @@
                                 CornerRadius="8"
                                 Padding="12,8">
                             <StackPanel Spacing="2">
-                                <CheckBox Content="Import roads and paths"
-                                          IsChecked="{Binding ImportRoads, Mode=TwoWay}" />
-                                <CheckBox Content="Import vegetation and trees"
-                                          IsChecked="{Binding ImportVegetation, Mode=TwoWay}" />
-                                <TextBlock Text="Includes OSM highway, tree, forest and grass features."
-                                           Margin="0,4,0,2"
-                                           FontSize="11"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Background="{StaticResource CardBrush}"
-                                BorderBrush="{StaticResource BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="12,8">
-                            <StackPanel Spacing="2">
                                 <Grid ColumnDefinitions="*,Auto,Auto">
                                     <TextBlock Grid.Column="0" Text="Import layers" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     <Button Grid.Column="1" Content="All" Margin="0,0,4,0"
@@ -202,8 +184,22 @@
                                 <ItemsControl ItemsSource="{Binding LayerToggles}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <CheckBox Content="{Binding Name}"
-                                                      IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                                            <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                      AutomationProperties.Name="{Binding Name}"
+                                                      AutomationProperties.HelpText="{Binding Description}"
+                                                      Padding="8,4,0,4"
+                                                      HorizontalAlignment="Stretch"
+                                                      HorizontalContentAlignment="Stretch">
+                                                <StackPanel Spacing="1" Margin="2,0,0,0">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontWeight="SemiBold"
+                                                               TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Description}"
+                                                               FontSize="11"
+                                                               Foreground="{StaticResource MutedBrush}"
+                                                               TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </CheckBox>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

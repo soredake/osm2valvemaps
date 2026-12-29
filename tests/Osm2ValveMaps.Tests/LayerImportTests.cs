@@ -167,10 +167,23 @@ public class LayerImportTests
 		// Machine names are unique and round-trip through TryParse.
 		var names = OsmLayers.AllInOrder.Select(OsmLayers.MachineName).ToArray();
 		Assert.Equal(names.Length, names.Distinct(StringComparer.Ordinal).Count());
+		// Machine names stay lowercase and stable for scripts and the CLI.
+		Assert.Equal(
+			new[]
+			{
+				"roads", "water-bodies", "landuse", "trees", "vegetation", "amenities", "power-lines",
+				"boundaries", "addresses", "indoor-mapping", "relations", "nodes", "grass"
+			},
+			OsmLayers.AllInOrder.Select(OsmLayers.MachineName));
 		foreach (OsmLayer layer in OsmLayers.AllInOrder)
 		{
 			Assert.True(OsmLayers.TryParse(OsmLayers.MachineName(layer), out OsmLayer parsed));
 			Assert.Equal(layer, parsed);
+			Assert.True(OsmLayers.TryParse(OsmLayers.DisplayName(layer), out OsmLayer byDisplay));
+			Assert.Equal(layer, byDisplay);
+			Assert.False(string.IsNullOrWhiteSpace(OsmLayers.DisplayName(layer)));
+			Assert.False(string.IsNullOrWhiteSpace(OsmLayers.Description(layer)));
+			Assert.EndsWith(".", OsmLayers.Description(layer));
 		}
 	}
 
@@ -379,21 +392,67 @@ public class LayerImportTests
 		Assert.All(viewModel.LayerToggles, item => Assert.True(item.IsChecked));
 		Assert.Equal(OsmLayerSet.All, viewModel.CurrentLayers());
 
+		// Every layer has a readable name and a short description.
+		Assert.Equal("Roads & Railways", viewModel.LayerToggles.Single(item => item.Layer == OsmLayer.Roads).Name);
+		Assert.Equal("Road Signs & Crossings", viewModel.LayerToggles.Single(item => item.Layer == OsmLayer.Nodes).Name);
+		Assert.Equal(13, viewModel.LayerToggles.Select(item => item.Name).Distinct(StringComparer.Ordinal).Count());
+		Assert.All(viewModel.LayerToggles, item =>
+		{
+			Assert.False(string.IsNullOrWhiteSpace(item.Name));
+			Assert.False(string.IsNullOrWhiteSpace(item.Description));
+		});
+		Assert.Contains("rail", viewModel.LayerToggles.Single(item => item.Layer == OsmLayer.Roads).Description, StringComparison.OrdinalIgnoreCase);
+
 		LayerToggleItem roads = viewModel.LayerToggles.Single(item => item.Layer == OsmLayer.Roads);
 		roads.IsChecked = false;
-		Assert.False(viewModel.ImportRoads);
+		Assert.False(viewModel.CurrentLayers().Contains(OsmLayer.Roads));
 		Assert.Equal(OsmLayerSet.All.With(OsmLayer.Roads, false).Mask, store.Current.LayersMask);
+		Assert.False(store.Current.ImportRoads);
 
-		viewModel.ImportRoads = true;
-		Assert.True(roads.IsChecked);
+		// The saved mask survives a restart.
+		var reloaded = new MainWindowViewModel(new ConversionService(), store, new FakeDialogService(), TimeSpan.Zero);
+		Assert.False(reloaded.CurrentLayers().Contains(OsmLayer.Roads));
+		Assert.True(reloaded.CurrentLayers().Contains(OsmLayer.Amenities));
+
+		roads.IsChecked = true;
+		Assert.True(viewModel.CurrentLayers().Contains(OsmLayer.Roads));
+		Assert.True(store.Current.ImportRoads);
 
 		viewModel.SelectNoLayersCommand.Execute(null);
 		Assert.Equal(OsmLayerSet.None, viewModel.CurrentLayers());
-		Assert.False(viewModel.ImportRoads);
+		Assert.False(store.Current.ImportRoads);
+		Assert.False(store.Current.ImportVegetation);
 		Assert.Equal(OsmLayerSet.None.Mask, store.Current.LayersMask);
 
 		viewModel.SelectAllLayersCommand.Execute(null);
 		Assert.Equal(OsmLayerSet.All, viewModel.CurrentLayers());
-		Assert.True(viewModel.ImportRoads);
+		Assert.True(store.Current.ImportRoads);
+		Assert.True(store.Current.ImportVegetation);
+		Assert.Equal(OsmLayerSet.All.Mask, store.Current.LayersMask);
+	}
+
+	[Fact]
+	public void Gui_LegacyImportSwitchesFoldIntoLayers()
+	{
+		var store = new FakeSettingsStore(new AppSettings
+		{
+			LayersMask = OsmLayerSet.AllMask,
+			ImportRoads = false,
+			ImportVegetation = false
+		});
+		var viewModel = new MainWindowViewModel(
+			new ConversionService(), store, new FakeDialogService(), TimeSpan.Zero);
+
+		OsmLayerSet layers = viewModel.CurrentLayers();
+		Assert.False(layers.Contains(OsmLayer.Roads));
+		Assert.False(layers.Contains(OsmLayer.Trees));
+		Assert.False(layers.Contains(OsmLayer.Vegetation));
+		Assert.False(layers.Contains(OsmLayer.Grass));
+		Assert.True(layers.Contains(OsmLayer.WaterBodies));
+
+		viewModel.LayerToggles.Single(item => item.Layer == OsmLayer.Roads).IsChecked = true;
+		Assert.True(viewModel.CurrentLayers().Contains(OsmLayer.Roads));
+		Assert.True(new OsmLayerSet(store.Current.LayersMask).Contains(OsmLayer.Roads));
+		Assert.True(store.Current.ImportRoads);
 	}
 }
