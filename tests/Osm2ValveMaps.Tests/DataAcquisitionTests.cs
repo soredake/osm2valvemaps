@@ -72,6 +72,10 @@ public class DataAcquisitionTests
 			Assert.Equal(1, result.OvertureBuildingCount);
 			Assert.Contains("<osm version=\"0.6\"", await File.ReadAllTextAsync(result.OsmPath!));
 			Assert.Contains("data=%5Bout%3Axml%5D", handler.OverpassBodies.Single());
+			string overpassQuery = Uri.UnescapeDataString(handler.OverpassBodies.Single().Replace('+', ' '));
+			Assert.Contains("way(r.wanted)(", overpassQuery);
+			Assert.Contains("node(w.members)(", overpassQuery);
+			Assert.DoesNotContain(">;", overpassQuery);
 			Assert.NotEmpty(progress);
 
 			List<OvertureBuildingRecord> records = OvertureBuildingEnricher.ParseOvertureGeoJson(await File.ReadAllTextAsync(result.OverturePath!));

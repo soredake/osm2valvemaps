@@ -135,7 +135,10 @@ out skel qt;
 ```
 
 Everything the converter's layers understand, for the same box (multipolygon
-relations included):
+relations included). Repeat the bbox on relation-member ways and their nodes:
+a bbox filter on the relation query does **not** limit recursive expansion, so
+the simpler `out body;>;out skel qt;` form pulls whole country boundaries,
+routes, and coastlines into a small extract:
 
 ```
 [out:xml][timeout:180];
@@ -143,10 +146,22 @@ relations included):
   node(52.5163,13.3777,52.5188,13.3828);
   way(52.5163,13.3777,52.5188,13.3828);
   relation(52.5163,13.3777,52.5188,13.3828);
+)->.wanted;
+way(r.wanted)(52.5163,13.3777,52.5188,13.3828)->.members;
+(
+  node(w.wanted)(52.5163,13.3777,52.5188,13.3828);
+  node(w.members)(52.5163,13.3777,52.5188,13.3828);
+)->.waynodes;
+(
+  .wanted;
+  .members;
+  .waynodes;
 );
-out body;>;
-out skel qt;
+out body qt;
 ```
+
+Ways crossing the box lose nodes outside it and are skipped, which is expected
+for a clipped extract. The GUI's **Get Map Data** uses this form.
 
 Overpass can be slower than the API for a whole box and is a shared public
 resource: prefer one query per destination, ask for `[timeout:...]` rather than

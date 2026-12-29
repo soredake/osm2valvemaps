@@ -208,7 +208,29 @@ public sealed partial class DataAcquisitionService : IDataAcquisitionService
 	{
 		string bbox = string.Create(CultureInfo.InvariantCulture,
 			$"{bounds.MinLat:0.000000},{bounds.MinLon:0.000000},{bounds.MaxLat:0.000000},{bounds.MaxLon:0.000000}");
-		string query = $"[out:xml][timeout:120];(node({bbox});way({bbox});relation({bbox}););out body;>;out skel qt;";
+		// Overpass bbox filters do not limit recursive expansion: querying relation members
+		// without repeating the bbox pulls whole country boundaries and coastlines into the
+		// extract, making the map bounds enormous. Keep every set clipped to the selected box
+		// and emit one union so shared ways/nodes are not duplicated.
+		string query = $"""
+			[out:xml][timeout:120];
+			(
+			  node({bbox});
+			  way({bbox});
+			  relation({bbox});
+			)->.wanted;
+			way(r.wanted)({bbox})->.members;
+			(
+			  node(w.wanted)({bbox});
+			  node(w.members)({bbox});
+			)->.waynodes;
+			(
+			  .wanted;
+			  .members;
+			  .waynodes;
+			);
+			out body qt;
+			""";
 
 		using HttpResponseMessage response = await SendWithRetryAsync(() =>
 		{
