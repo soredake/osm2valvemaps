@@ -1705,7 +1705,9 @@ public static class OsmReader
 			RoofAngleDegrees = way.RoofAngleDegrees,
 			RoofDirectionDegrees = way.RoofDirectionDegrees,
 			RoofOrientation = way.RoofOrientation,
-			MinLevel = way.MinLevel
+			MinLevel = way.MinLevel,
+			HasExplicitHeight = way.Height is not null,
+			HasExplicitLevels = way.Levels is not null
 		};
 	}
 

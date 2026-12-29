@@ -73,6 +73,8 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `--link campaign` | Link adjacent tiles with `trigger_changelevel` / `info_landmark` (requires `--tile auto`, `-map`, a GoldSrc profile, and `--rotation 0`). |
    | `--layers <list>` | Import layers to build: `all`, `none`, a comma-separated list, or `+name`/`-name` toggles (see **Import layers** below). |
    | `--no-layers` | Disable every import layer (buildings are always imported). |
+   | `--overture <path>` | Overture Maps buildings GeoJSON/GeoJSONSeq file (repeatable). Enriches OSM buildings with missing heights and levels and can add footprints that are absent from OSM. |
+   | `--overture-buildings <bool>` / `--no-overture-buildings` | Add Overture footprints missing from OSM (default true); `--no-overture-buildings` only enriches existing OSM buildings. |
    | `--import-roads <bool>` / `--no-import-roads`, `--import-vegetation <bool>` / `--no-import-vegetation` | Legacy toggles; they also switch the `roads` / `trees`+`vegetation`+`grass` layers. |
     | `--func-detail <bool>` / `--no-func-detail` | Source VMF only: write each building as a `func_detail` entity (default true) instead of world brushes. |
    | `--wad <value>` | Value written to the `.map` worldspawn `"wad"` key. |
@@ -95,6 +97,8 @@ The GUI can also be run from source with `dotnet run --project src/Osm2ValveMaps
    | `hl2` | Half-Life 2 | ±16384 | `info_player_start` | Source VMF materials (`building_template/*`, `tools/toolsskybox`) |
 
    GoldSrc texture overrides are limited to 15 characters (the engine's WAD texture name limit). Coordinates are validated against the selected profile's world limit before any file is written; if the map is too large the error suggests a smaller `--scale`. Sven Co-op maps larger than ±4096 need `largemap_aware` in `liblist.gam`, and Xash3D FWGS maps larger than ±4096 need Big World support.
+
+   **Overture Maps:** like [Arnis](https://github.com/louis-e/arnis), `osm2valvemaps` can use Overture Maps building data exported as GeoJSON or GeoJSONSeq (Features with a `Polygon` geometry and Overture Buildings properties such as `height`, `min_height`, `num_floors`, `min_floor`, and `subtype`). Explicit OSM `height` and `building:levels` tags always win; Overture fills in missing heights or floor counts, derives missing minimum heights, and can add Overture footprints where OSM has no building. Enriched and added buildings carry `HeightSource = overture_maps` (matching Arnis's `arnis:height_source=overture_maps` convention). Pass the file with `--overture <path>`; it is applied before conversion, so tiled exports, previews, `.map`, `.vmf`, and `.obj` all see the enriched buildings.
 
    **Import layers:** buildings are always imported; every other feature group can be switched on or off with `--layers` (CLI) or the **Import layers** panel (GUI). Names accept spaces, underscores, or hyphens (`water bodies`, `water_bodies`, `water-bodies`). Examples: `--layers roads,trees`, `--layers -boundaries,-nodes`, `--no-layers`.
 

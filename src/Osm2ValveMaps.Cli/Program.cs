@@ -100,6 +100,25 @@ public static class Program
 			return 1;
 		}
 
+		if (options.OverturePaths.Count > 0)
+		{
+			var overtureRecords = new List<OvertureBuildingRecord>();
+			foreach (string overturePath in options.OverturePaths)
+			{
+				try
+				{
+					overtureRecords.AddRange(OvertureBuildingEnricher.ParseOvertureGeoJson(File.ReadAllText(overturePath)));
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+				{
+					stderr.WriteLine($"error: Could not read Overture file '{overturePath}': {ex.Message}");
+					return 1;
+				}
+			}
+
+			loaded = loaded.WithMap(OvertureBuildingEnricher.EnrichMap(loaded.Map, overtureRecords, options.AddOvertureBuildings));
+		}
+
 		OsmMap map = loaded.Map;
 		// An explicit --profile applies to every exported format. Without one, .map uses the GoldSrc
 		// default (hl1) and VMF uses the Source default (hl2), so the historical "-map" / VMF commands
@@ -423,6 +442,33 @@ public static class Program
 					if (error is not null) return false;
 					cli.Map.Layers = OsmLayerSet.None;
 					break;
+				case "--overture":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string overturePath, out error))
+						return false;
+					if (string.IsNullOrWhiteSpace(overturePath))
+					{
+						error = "Invalid --overture value ''. Expected a GeoJSON or GeoJSONSeq file path.";
+						return false;
+					}
+					cli.OverturePaths.Add(overturePath);
+					break;
+				case "--overture-buildings":
+					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string overtureBuildingsText, out error))
+						return false;
+					if (!bool.TryParse(overtureBuildingsText, out bool addOvertureBuildings))
+					{
+						error = $"Invalid --overture-buildings value '{overtureBuildingsText}'. Expected true or false.";
+						return false;
+					}
+					cli.AddOvertureBuildings = addOvertureBuildings;
+					cli.OvertureBuildingsSpecified = true;
+					break;
+				case "--no-overture-buildings":
+					RejectInlineValue(lowered, inlineValue, ref error);
+					if (error is not null) return false;
+					cli.AddOvertureBuildings = false;
+					cli.OvertureBuildingsSpecified = true;
+					break;
 				case "--tile":
 					if (!TryTakeValue(lowered, inlineValue, args, ref i, out string tileText, out error))
 						return false;
@@ -682,6 +728,12 @@ public static class Program
 			return false;
 		}
 
+		if (cli.OvertureBuildingsSpecified && cli.OverturePaths.Count == 0)
+		{
+			error = "--overture-buildings requires --overture <path>.";
+			return false;
+		}
+
 		if (cli.LinkCampaign)
 		{
 			if (!cli.TileAuto)
@@ -801,6 +853,11 @@ public static class Program
 		writer.WriteLine("                        power-lines, boundaries, addresses, indoor-mapping, relations,");
 		writer.WriteLine("                        nodes, grass); '+name' enables and '-name' disables a layer");
 		writer.WriteLine("  --no-layers              disable every import layer (buildings are always imported)");
+		writer.WriteLine("  --overture <path>        Overture Maps buildings GeoJSON/GeoJSONSeq file; repeatable");
+		writer.WriteLine("                       enriches OSM buildings with missing heights/levels and can add");
+		writer.WriteLine("                       missing footprints (arnis:height_source=overture_maps)");
+		writer.WriteLine("  --overture-buildings <bool> add Overture footprints missing from OSM (default true)");
+		writer.WriteLine("  --no-overture-buildings  only enrich existing OSM buildings, never add footprints");
 		writer.WriteLine("  --tile auto          split the region into maps that fit --tile-max-faces and --tile-max-clipnodes");
 		writer.WriteLine("  --tile-max-faces N   per-tile estimated face budget including the shell (default 4000)");
 		writer.WriteLine($"  --tile-max-clipnodes N  per-tile GoldSrc collision-hull clipnode budget (default {(int)(ClipnodeEstimate.GoldSrcLimit * ClipnodeEstimate.SafeFraction)})");
@@ -897,6 +954,9 @@ public static class Program
 		public int TileMaxClipnodes { get; set; } = (int)(ClipnodeEstimate.GoldSrcLimit * ClipnodeEstimate.SafeFraction);
 		public bool TileMaxClipnodesSpecified { get; set; }
 		public bool LinkCampaign { get; set; }
+		public List<string> OverturePaths { get; } = new();
+		public bool AddOvertureBuildings { get; set; } = true;
+		public bool OvertureBuildingsSpecified { get; set; }
 		public MapOptions Map { get; } = new();
 
 		// Compiler options

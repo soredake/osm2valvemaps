@@ -43,6 +43,18 @@ public sealed class LoadedMap
 	public string InputPath { get; }
 	public OsmMap Map { get; }
 
+	/// <summary>
+	/// Returns a copy of this loaded map backed by a transformed <see cref="OsmMap"/>
+	/// (for example after enriching buildings from Overture Maps) with fresh layout caches.
+	/// </summary>
+	public LoadedMap WithMap(OsmMap map)
+	{
+		ArgumentNullException.ThrowIfNull(map);
+		if (ReferenceEquals(map, Map))
+			return this;
+		return new LoadedMap(InputPath, map);
+	}
+
 	/// <summary>Projected layouts cached by rotation and region, since projection does not depend on scale, profile, or materials.</summary>
 	internal Dictionary<LayoutKey, MapLayout> Layouts { get; } = new();
 	internal object LayoutLock { get; } = new();

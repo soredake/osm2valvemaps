@@ -192,6 +192,18 @@ public sealed class OsmBuilding
 
 	/// <summary>Lowest building level from building:min_level=; a floor offset above ground.</summary>
 	public double? MinLevel { get; init; }
+
+	/// <summary>True when the OSM <c>height</c> tag supplied a plausible height.</summary>
+	public bool HasExplicitHeight { get; init; }
+
+	/// <summary>True when the OSM <c>building:levels</c> tag supplied a plausible level count.</summary>
+	public bool HasExplicitLevels { get; init; }
+
+	/// <summary>
+	/// Provenance for a height that was not supplied by OSM tags (for example
+	/// <c>"overture_maps"</c>). Null for heights resolved purely from OSM data.
+	/// </summary>
+	public string? HeightSource { get; init; }
 }
 
 /// <summary>A road or highway centreline in WGS84 coordinates.</summary>
