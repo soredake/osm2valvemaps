@@ -208,10 +208,11 @@ public sealed partial class DataAcquisitionService : IDataAcquisitionService
 	{
 		string bbox = string.Create(CultureInfo.InvariantCulture,
 			$"{bounds.MinLat:0.000000},{bounds.MinLon:0.000000},{bounds.MaxLat:0.000000},{bounds.MaxLon:0.000000}");
-		// Overpass bbox filters do not limit recursive expansion: querying relation members
-		// without repeating the bbox pulls whole country boundaries and coastlines into the
-		// extract, making the map bounds enormous. Keep every set clipped to the selected box
-		// and emit one union so shared ways/nodes are not duplicated.
+		// Select only relations that touch the box, clip their member ways to it, and keep only
+		// the nodes inside the box, so country boundaries and coastlines cannot pull the whole
+		// region into the extract. Ways crossing the edge then carry dangling node references
+		// or open rings; OsmExtractCleaner removes that incomplete geometry before the file is
+		// handed to the reader, instead of letting it surface as map warnings.
 		string query = $"""
 			[out:xml][timeout:120];
 			(
@@ -275,6 +276,14 @@ public sealed partial class DataAcquisitionService : IDataAcquisitionService
 		string? problem = InspectOsmFile(path);
 		if (problem is not null)
 			throw new DataAcquisitionException(problem);
+		try
+		{
+			OsmExtractCleaner.CleanInPlace(path, bounds);
+		}
+		catch (Exception ex) when (ex is XmlException or IOException)
+		{
+			throw new DataAcquisitionException($"The OpenStreetMap download could not be prepared for the map reader: {ex.Message}", ex);
+		}
 	}
 
 	private static string? InspectOsmFile(string path)

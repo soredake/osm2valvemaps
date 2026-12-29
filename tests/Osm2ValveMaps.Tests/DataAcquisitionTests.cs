@@ -105,6 +105,50 @@ public class DataAcquisitionTests
 	}
 
 	[Fact]
+	public async Task DownloadAsync_CleansClippedOsmBeforeWritingIt()
+	{
+		string rawOsm = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Assets", "odessa-map.osm"));
+		var handler = new FakeAcquisitionHandler("", [], rawOsm);
+		using var client = new HttpClient(handler);
+		var options = new DataAcquisitionOptions
+		{
+			OverpassUri = new Uri("https://test.local/overpass"),
+			RetryAttempts = 1,
+			RetryDelay = TimeSpan.Zero,
+		};
+		var service = new DataAcquisitionService(client, options);
+		var bounds = new GeoSelection(46.4840534, 46.4858267, 30.7331685, 30.7357695);
+		string directory = Path.Combine(Path.GetTempPath(), "osm2valvemaps-acq-test-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			DataDownloadResult result = await service.DownloadAsync(
+				new DataDownloadRequest(directory, "odessa", bounds, DownloadOsm: true, DownloadOverture: false));
+
+			string xml = await File.ReadAllTextAsync(result.OsmPath!);
+			OsmMap map = OsmReader.LoadXml(xml);
+			Assert.Empty(map.Warnings);
+			Assert.False(map.BoundsDerivedFromNodes);
+			Assert.Equal(bounds.MinLat, map.Bounds.MinLat);
+			Assert.Equal(bounds.MaxLat, map.Bounds.MaxLat);
+			Assert.Equal(bounds.MinLon, map.Bounds.MinLon);
+			Assert.Equal(bounds.MaxLon, map.Bounds.MaxLon);
+			Assert.Equal(17, map.Buildings.Count);
+			Assert.DoesNotContain("""<way id="160122346">""", xml);
+			Assert.DoesNotContain("""<relation id="2181453">""", xml);
+			string query = Uri.UnescapeDataString(handler.OverpassBodies.Single().Replace('+', ' '));
+			Assert.Contains("way(r.wanted)(", query);
+			Assert.Contains("node(w.wanted)(", query);
+			Assert.Contains("node(w.members)(", query);
+			Assert.DoesNotContain(">;", query);
+		}
+		finally
+		{
+			if (Directory.Exists(directory))
+				Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	[Fact]
 	public void DecodeBuildings_ClipsFootprintsToSelectionBoundsAndDropsOutsideOnes()
 	{
 		uint tileX = DataAcquisitionService.LongitudeLatitudeToTile(19.04, 47.50, Zoom).X;

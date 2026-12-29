@@ -1,0 +1,2936 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="Overpass API via overpass-rust v.0.5.0">
+<note>The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.</note>
+<meta osm_base="2026-12-29T11:41:58Z"/>
+
+  <node id="290358382" lat="46.4843916" lon="30.7346452"/>
+  <node id="454212931" lat="46.4853741" lon="30.7352283"/>
+  <node id="454212932" lat="46.4849964" lon="30.7345953"/>
+  <node id="454212934" lat="46.4849387" lon="30.7346283"/>
+  <node id="454212937" lat="46.4848399" lon="30.7345664"/>
+  <node id="454212940" lat="46.4848177" lon="30.7344405"/>
+  <node id="454212942" lat="46.4848881" lon="30.7343148"/>
+  <node id="454212944" lat="46.4849726" lon="30.7343174"/>
+  <node id="454212946" lat="46.4850322" lon="30.7344065"/>
+  <node id="454212948" lat="46.4850392" lon="30.7344462"/>
+  <node id="454212955" lat="46.4854216" lon="30.7345479"/>
+  <node id="454212956" lat="46.4852303" lon="30.7337686"/>
+  <node id="454212957" lat="46.4854743" lon="30.7337933"/>
+  <node id="454212965" lat="46.4846850" lon="30.7336861"/>
+  <node id="454212980" lat="46.4846091" lon="30.7334022"/>
+  <node id="454256683" lat="46.4849247" lon="30.7331685"/>
+  <node id="454256692" lat="46.4846218" lon="30.7331927"/>
+  <node id="1259379574" lat="46.4856514" lon="30.7338687"/>
+  <node id="1721877954" lat="46.4846168" lon="30.7352711"/>
+  <node id="1721877957" lat="46.4849858" lon="30.7352599"/>
+  <node id="1721877965" lat="46.4846212" lon="30.7355946"/>
+  <node id="1721878000" lat="46.4844766" lon="30.7352537"/>
+  <node id="1721878044" lat="46.4851407" lon="30.7356591"/>
+  <node id="1721878050" lat="46.4850750" lon="30.7353280"/>
+  <node id="1721878055" lat="46.4844577" lon="30.7355743">
+    <tag k="entrance" v="yes"/>
+  </node>
+  <node id="1721878097" lat="46.4856583" lon="30.7355324"/>
+  <node id="1721878178" lat="46.4846732" lon="30.7352049"/>
+  <node id="1721878259" lat="46.4855042" lon="30.7357073"/>
+  <node id="1721954856" lat="46.4841005" lon="30.7341738"/>
+  <node id="1721954924" lat="46.4847405" lon="30.7332079"/>
+  <node id="1721954974" lat="46.4841312" lon="30.7336251"/>
+  <node id="1721955056" lat="46.4842457" lon="30.7345046"/>
+  <node id="1721955065" lat="46.4843059" lon="30.7336502"/>
+  <node id="1721955162" lat="46.4849840" lon="30.7353167"/>
+  <node id="1721955241" lat="46.4847838" lon="30.7333454"/>
+  <node id="1721955278" lat="46.4841502" lon="30.7337691"/>
+  <node id="1751042224" lat="46.4842258" lon="30.7340497">
+    <tag k="addr:housenumber" v="31"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+  </node>
+  <node id="1751042227" lat="46.4842935" lon="30.7332353">
+    <tag k="addr:housenumber" v="33"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+  </node>
+  <node id="1751043137" lat="46.4841354" lon="30.7335637"/>
+  <node id="1751043146" lat="46.4841655" lon="30.7336300"/>
+  <node id="1751043148" lat="46.4841969" lon="30.7332009"/>
+  <node id="1751043150" lat="46.4842063" lon="30.7333942"/>
+  <node id="1751043152" lat="46.4842111" lon="30.7333246"/>
+  <node id="1751043153" lat="46.4842158" lon="30.7332557"/>
+  <node id="1751043155" lat="46.4842197" lon="30.7332042"/>
+  <node id="1751043157" lat="46.4842317" lon="30.7347289"/>
+  <node id="1751043165" lat="46.4843277" lon="30.7333416"/>
+  <node id="1751043167" lat="46.4844823" lon="30.7333628"/>
+  <node id="1984319163" lat="46.4840656" lon="30.7356066"/>
+  <node id="1984319183" lat="46.4841919" lon="30.7352879"/>
+  <node id="2115557494" lat="46.4846277" lon="30.7338783">
+    <tag k="historic" v="memorial"/>
+    <tag k="memorial" v="stele"/>
+    <tag k="name" v="І. А. Ільфу та Є. П. Петрову"/>
+    <tag k="name:en" v="Ilya Ilf and Evgeny Petrov"/>
+    <tag k="name:ru" v="И. А. Ильфу и Е. П. Петрову"/>
+    <tag k="name:uk" v="І. А. Ільфу та Є. П. Петрову"/>
+  </node>
+  <node id="2115557499" lat="46.4845939" lon="30.7343179">
+    <tag k="historic" v="memorial"/>
+    <tag k="memorial" v="statue"/>
+    <tag k="name" v="Л. О. Утьосову"/>
+    <tag k="name:en" v="Leonid Utyosov"/>
+    <tag k="name:ru" v="Л. О. Утёсову"/>
+    <tag k="name:uk" v="Л. О. Утьосову"/>
+  </node>
+  <node id="2368795463" lat="46.4856033" lon="30.7348109">
+    <tag k="amenity" v="pub"/>
+    <tag k="name" v="Пивний сад"/>
+    <tag k="name:en" v="Pyvnyi Sad"/>
+    <tag k="name:ru" v="Пивной сад"/>
+    <tag k="name:uk" v="Пивний сад"/>
+  </node>
+  <node id="2368795484" lat="46.4845987" lon="30.7350291"/>
+  <node id="2368795486" lat="46.4848246" lon="30.7345279"/>
+  <node id="2368795488" lat="46.4848261" lon="30.7344000"/>
+  <node id="2368795489" lat="46.4848834" lon="30.7346155"/>
+  <node id="2368795490" lat="46.4849154" lon="30.7343051"/>
+  <node id="2368795491" lat="46.4849691" lon="30.7346177"/>
+  <node id="2368795492" lat="46.4849976" lon="30.7343391"/>
+  <node id="2368795493" lat="46.4850391" lon="30.7344872"/>
+  <node id="2374069150" lat="46.4844955" lon="30.7352353">
+    <tag k="historic" v="memorial"/>
+    <tag k="memorial" v="statue"/>
+    <tag k="name" v="С. Уточкіну"/>
+    <tag k="name:en" v="Serhii Utochkin"/>
+    <tag k="name:ru" v="С. Уточкину"/>
+    <tag k="name:uk" v="С. Уточкіну"/>
+  </node>
+  <node id="3279219389" lat="46.4848618" lon="30.7345973"/>
+  <node id="3279219390" lat="46.4848414" lon="30.7343640"/>
+  <node id="3279219391" lat="46.4848625" lon="30.7343349"/>
+  <node id="3279219392" lat="46.4849446" lon="30.7343058"/>
+  <node id="3279219393" lat="46.4850180" lon="30.7343695"/>
+  <node id="3279219394" lat="46.4850320" lon="30.7345269"/>
+  <node id="3279219395" lat="46.4851897" lon="30.7344222"/>
+  <node id="3279219396" lat="46.4844619" lon="30.7336558"/>
+  <node id="3286986417" lat="46.4858238" lon="30.7338969"/>
+  <node id="3286986428" lat="46.4856616" lon="30.7333175"/>
+  <node id="3286986429" lat="46.4856946" lon="30.7333232"/>
+  <node id="3286986431" lat="46.4851595" lon="30.7353398"/>
+  <node id="3289431061" lat="46.4841765" lon="30.7355044"/>
+  <node id="3337840992" lat="46.4845440" lon="30.7352127"/>
+  <node id="3337842193" lat="46.4846752" lon="30.7334367"/>
+  <node id="3337842194" lat="46.4852111" lon="30.7356474"/>
+  <node id="3337842195" lat="46.4852339" lon="30.7353328"/>
+  <node id="3337842196" lat="46.4853581" lon="30.7335402"/>
+  <node id="3337842198" lat="46.4854818" lon="30.7356847"/>
+  <node id="3337842199" lat="46.4855556" lon="30.7347301"/>
+  <node id="3337842200" lat="46.4856114" lon="30.7338988"/>
+  <node id="3372192910" lat="46.4841902" lon="30.7346174">
+    <tag k="barrier" v="lift_gate"/>
+  </node>
+  <node id="3372192911" lat="46.4844351" lon="30.7357598">
+    <tag k="barrier" v="bollard"/>
+  </node>
+  <node id="3675354705" lat="46.4856748" lon="30.7352920"/>
+  <node id="3750700827" lat="46.4842913" lon="30.7337185">
+    <tag k="addr:city" v="Одесса"/>
+    <tag k="addr:housenumber" v="31"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="check_date" v="2024-01-16"/>
+    <tag k="contact:facebook" v="LvivhandmadechocolateOdesa"/>
+    <tag k="contact:instagram" v="lviv.chocolate.odesa"/>
+    <tag k="internet_access" v="wlan"/>
+    <tag k="name" v="Львівська майстерня шоколаду"/>
+    <tag k="name:en" v="Lviv Handmade Chocolate"/>
+    <tag k="name:ru" v="Львовская мастерская шоколада"/>
+    <tag k="name:uk" v="Львівська майстерня шоколаду"/>
+    <tag k="opening_hours" v="10:00-21:00"/>
+    <tag k="payment:cash" v="yes"/>
+    <tag k="payment:credit_cards" v="yes"/>
+    <tag k="payment:debit_cards" v="yes"/>
+    <tag k="payment:mastercard" v="yes"/>
+    <tag k="payment:visa" v="yes"/>
+    <tag k="phone" v="+380 67 917 2167"/>
+    <tag k="shop" v="chocolate"/>
+    <tag k="start_date" v="2012-05-09"/>
+    <tag k="website" v="https://www.chocolate.lviv.ua/uk/company/map/odesa-derybasivska/"/>
+    <tag k="website:menu" v="https://lvivchocolate-odesaderybasivska.choiceqr.com"/>
+    <tag k="wheelchair" v="limited"/>
+  </node>
+  <node id="3750743525" lat="46.4841484" lon="30.7355658">
+    <tag k="addr:city" v="Одесса"/>
+    <tag k="addr:housenumber" v="29"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="name" v="Monsoon Children"/>
+    <tag k="name:en" v="Monsoon Children"/>
+    <tag k="name:uk" v="Monsoon Children"/>
+    <tag k="shop" v="clothes"/>
+  </node>
+  <node id="3750746428" lat="46.4841722" lon="30.7344828">
+    <tag k="addr:city" v="Одесса"/>
+    <tag k="addr:housenumber" v="31"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="amenity" v="bar"/>
+    <tag k="cuisine" v="coffee_shop"/>
+    <tag k="internet_access" v="wlan"/>
+    <tag k="name" v="Гамбринус"/>
+    <tag k="name:en" v="Gambrinus"/>
+    <tag k="name:ru" v="Гамбринус"/>
+    <tag k="name:uk" v="Гамбринус"/>
+    <tag k="opening_hours" v="Mo-Su 11:00-23:55"/>
+  </node>
+  <node id="3750750625" lat="46.4841421" lon="30.7357194">
+    <tag k="addr:city" v="Одесса"/>
+    <tag k="addr:housenumber" v="29"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="brand" v="Under Armour"/>
+    <tag k="brand:wikidata" v="Q2031485"/>
+    <tag k="clothes" v="men;women"/>
+    <tag k="name" v="Under Armour"/>
+    <tag k="name:uk" v="Under Armour"/>
+    <tag k="shop" v="clothes"/>
+    <tag k="website" v="https://md-fashion.com.ua/ua/store/under-armour"/>
+  </node>
+  <node id="3751803228" lat="46.4843160" lon="30.7332760">
+    <tag k="addr:city" v="Одесса"/>
+    <tag k="addr:housenumber" v="33"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="amenity" v="bureau_de_change"/>
+    <tag k="name" v="Обмін валют"/>
+    <tag k="name:ru" v="Обмен валют"/>
+    <tag k="name:uk" v="Обмін валют"/>
+  </node>
+  <node id="3755814077" lat="46.4849780" lon="30.7356679"/>
+  <node id="3755814078" lat="46.4846245" lon="30.7356230"/>
+  <node id="3755814079" lat="46.4846117" lon="30.7357657"/>
+  <node id="3755814082" lat="46.4845107" lon="30.7357695"/>
+  <node id="3756007122" lat="46.4846601" lon="30.7343053">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="3785901272" lat="46.4842414" lon="30.7343309">
+    <tag k="addr:housenumber" v="31"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="amenity" v="cafe"/>
+    <tag k="name" v="Крамниця карамелi"/>
+    <tag k="name:en" v="Kramnytsia Karameli"/>
+    <tag k="name:ru" v="Мастерская карамели"/>
+    <tag k="name:uk" v="Крамниця карамелi"/>
+    <tag k="opening_hours" v="Mo-Su 10:00-23:00"/>
+    <tag k="website" v="https://caramel.lviv.ua/"/>
+  </node>
+  <node id="3888517359" lat="46.4843659" lon="30.7349976"/>
+  <node id="3901849676" lat="46.4855344" lon="30.7352722"/>
+  <node id="3901849677" lat="46.4855763" lon="30.7347398"/>
+  <node id="3901849680" lat="46.4857144" lon="30.7347659"/>
+  <node id="3902355418" lat="46.4849711" lon="30.7349513">
+    <tag k="artwork_type" v="statue"/>
+    <tag k="name" v="Одеський час"/>
+    <tag k="name:en" v="Odeskyi Chas"/>
+    <tag k="name:ru" v="Одесское время"/>
+    <tag k="name:uk" v="Одеський час"/>
+    <tag k="tourism" v="artwork"/>
+  </node>
+  <node id="3902355419" lat="46.4847480" lon="30.7342934">
+    <tag k="artwork_type" v="statue"/>
+    <tag k="name" v="Лев"/>
+    <tag k="name:en" v="Lev"/>
+    <tag k="name:uk" v="Лев"/>
+    <tag k="tourism" v="artwork"/>
+  </node>
+  <node id="3902355420" lat="46.4847320" lon="30.7345471">
+    <tag k="artwork_type" v="statue"/>
+    <tag k="name" v="Левиця"/>
+    <tag k="name:en" v="Levytsia"/>
+    <tag k="name:ru" v="Львица"/>
+    <tag k="name:uk" v="Левиця"/>
+    <tag k="tourism" v="artwork"/>
+  </node>
+  <node id="3902355823" lat="46.4843301" lon="30.7357327"/>
+  <node id="3902355831" lat="46.4843673" lon="30.7351760"/>
+  <node id="3902355842" lat="46.4846100" lon="30.7353861"/>
+  <node id="3902355843" lat="46.4846115" lon="30.7353607"/>
+  <node id="3902355845" lat="46.4846279" lon="30.7354809"/>
+  <node id="3902355847" lat="46.4846333" lon="30.7353890"/>
+  <node id="3902355848" lat="46.4846382" lon="30.7344141"/>
+  <node id="3902355851" lat="46.4846560" lon="30.7354844"/>
+  <node id="3902355852" lat="46.4846608" lon="30.7354033"/>
+  <node id="3902355853" lat="46.4846714" lon="30.7352779"/>
+  <node id="3902355859" lat="46.4847530" lon="30.7348076"/>
+  <node id="3902355867" lat="46.4847365" lon="30.7336935"/>
+  <node id="3902355870" lat="46.4847701" lon="30.7354979"/>
+  <node id="3902355872" lat="46.4847748" lon="30.7354175"/>
+  <node id="3902355884" lat="46.4848797" lon="30.7344770"/>
+  <node id="3902355885" lat="46.4848801" lon="30.7344521"/>
+  <node id="3902355886" lat="46.4849073" lon="30.7345321"/>
+  <node id="3902355887" lat="46.4848863" lon="30.7344288"/>
+  <node id="3902355888" lat="46.4849228" lon="30.7345391"/>
+  <node id="3902355889" lat="46.4848974" lon="30.7344098"/>
+  <node id="3902355890" lat="46.4848966" lon="30.7348192"/>
+  <node id="3902355891" lat="46.4849073" lon="30.7346262"/>
+  <node id="3902355893" lat="46.4849068" lon="30.7355149"/>
+  <node id="3902355894" lat="46.4849137" lon="30.7353982"/>
+  <node id="3902355897" lat="46.4849123" lon="30.7343973"/>
+  <node id="3902355898" lat="46.4849389" lon="30.7345386"/>
+  <node id="3902355901" lat="46.4849292" lon="30.7343928"/>
+  <node id="3902355902" lat="46.4849542" lon="30.7345307"/>
+  <node id="3902355906" lat="46.4849462" lon="30.7343967"/>
+  <node id="3902355908" lat="46.4849669" lon="30.7345162"/>
+  <node id="3902355911" lat="46.4849633" lon="30.7356660"/>
+  <node id="3902355913" lat="46.4849612" lon="30.7344087"/>
+  <node id="3902355916" lat="46.4849651" lon="30.7356373"/>
+  <node id="3902355917" lat="46.4849759" lon="30.7344966"/>
+  <node id="3902355918" lat="46.4849792" lon="30.7344504"/>
+  <node id="3902355919" lat="46.4849801" lon="30.7344739"/>
+  <node id="3902355920" lat="46.4849718" lon="30.7355230"/>
+  <node id="3902355935" lat="46.4850500" lon="30.7344943"/>
+  <node id="3902355936" lat="46.4850529" lon="30.7344671"/>
+  <node id="3902355937" lat="46.4850549" lon="30.7345210"/>
+  <node id="3902355939" lat="46.4850623" lon="30.7344447"/>
+  <node id="3902355940" lat="46.4850671" lon="30.7354633"/>
+  <node id="3902355941" lat="46.4850667" lon="30.7345427"/>
+  <node id="3902355942" lat="46.4850769" lon="30.7344292"/>
+  <node id="3902355943" lat="46.4850834" lon="30.7345557"/>
+  <node id="3902355944" lat="46.4850870" lon="30.7354658"/>
+  <node id="3902355945" lat="46.4850949" lon="30.7353317"/>
+  <node id="3902355946" lat="46.4850945" lon="30.7344229"/>
+  <node id="3902355947" lat="46.4851023" lon="30.7345580"/>
+  <node id="3902355949" lat="46.4851124" lon="30.7344268"/>
+  <node id="3902355951" lat="46.4851203" lon="30.7345492"/>
+  <node id="3902355954" lat="46.4851279" lon="30.7344402"/>
+  <node id="3902355955" lat="46.4851334" lon="30.7345325"/>
+  <node id="3902355956" lat="46.4851385" lon="30.7344604"/>
+  <node id="3902355958" lat="46.4851414" lon="30.7345100"/>
+  <node id="3902355959" lat="46.4851432" lon="30.7344848"/>
+  <node id="3902382060" lat="46.4843226" lon="30.7353077"/>
+  <node id="3902382061" lat="46.4843593" lon="30.7346784"/>
+  <node id="3902382062" lat="46.4843877" lon="30.7345607"/>
+  <node id="3902382064" lat="46.4845016" lon="30.7333887"/>
+  <node id="3902382072" lat="46.4853248" lon="30.7335142"/>
+  <node id="3906848155" lat="46.4852243" lon="30.7336663">
+    <tag k="artwork_type" v="sculpture"/>
+    <tag k="name" v="Дерево кохання"/>
+    <tag k="name:en" v="Tree of Love"/>
+    <tag k="name:ru" v="Дерево любви"/>
+    <tag k="name:uk" v="Дерево кохання"/>
+    <tag k="tourism" v="artwork"/>
+    <tag k="wikidata" v="Q4158816"/>
+    <tag k="wikipedia" v="uk:Дерево кохання (Одеса)"/>
+  </node>
+  <node id="3910703489" lat="46.4847384" lon="30.7332425"/>
+  <node id="3910703490" lat="46.4847548" lon="30.7334208"/>
+  <node id="3910703491" lat="46.4847599" lon="30.7333422"/>
+  <node id="3910703492" lat="46.4847686" lon="30.7332107"/>
+  <node id="3910703494" lat="46.4847896" lon="30.7332490"/>
+  <node id="3910703497" lat="46.4850331" lon="30.7331835"/>
+  <node id="3911923245" lat="46.4846256" lon="30.7333521">
+    <tag k="amenity" v="cafe"/>
+    <tag k="name" v="Ali baba"/>
+    <tag k="name:uk" v="Ali baba"/>
+    <tag k="wheelchair" v="limited"/>
+  </node>
+  <node id="3911923247" lat="46.4851660" lon="30.7334751">
+    <tag k="addr:housenumber" v="28"/>
+    <tag k="addr:street" v="Преображенська вулиця"/>
+    <tag k="amenity" v="restaurant"/>
+    <tag k="name" v="KlaraBara"/>
+    <tag k="name:ru" v="КлараБара"/>
+    <tag k="name:uk" v="KlaraBara"/>
+  </node>
+  <node id="3911923248" lat="46.4847878" lon="30.7355848">
+    <tag k="amenity" v="cafe"/>
+    <tag k="name" v="GluKoza"/>
+    <tag k="name:ru" v="ГлюКоза"/>
+    <tag k="name:uk" v="GluKoza"/>
+  </node>
+  <node id="3911923249" lat="46.4848100" lon="30.7353167">
+    <tag k="addr:housenumber" v="10"/>
+    <tag k="addr:street" v="Гаванна вулиця"/>
+    <tag k="amenity" v="restaurant"/>
+    <tag k="email" v="pecheskago@mail.ru"/>
+    <tag k="internet_access" v="wlan"/>
+    <tag k="name" v="City Garden"/>
+    <tag k="name:uk" v="City Garden"/>
+    <tag k="phone" v="+380 48 702 8811"/>
+    <tag k="website" v="www.pecheskago.com.ua"/>
+  </node>
+  <node id="3911923250" lat="46.4844688" lon="30.7355578">
+    <tag k="brand" v="Swarovski"/>
+    <tag k="brand:wikidata" v="Q611115"/>
+    <tag k="brand:wikipedia" v="en:Swarovski"/>
+    <tag k="name" v="Swarovski"/>
+    <tag k="name:ru" v="Сваровски"/>
+    <tag k="name:uk" v="Swarovski"/>
+    <tag k="shop" v="jewelry"/>
+  </node>
+  <node id="4085148037" lat="46.4841522" lon="30.7337402"/>
+  <node id="4085148038" lat="46.4842961" lon="30.7337901"/>
+  <node id="4100889564" lat="46.4849727" lon="30.7344273"/>
+  <node id="4100889565" lat="46.4848941" lon="30.7345184"/>
+  <node id="4100889566" lat="46.4848846" lon="30.7344994"/>
+  <node id="4100889568" lat="46.4846811" lon="30.7339977">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+  </node>
+  <node id="4100889570" lat="46.4846440" lon="30.7345325">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="4100889572" lat="46.4846319" lon="30.7347545">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="4100889573" lat="46.4853211" lon="30.7331742">
+    <tag k="addr:street" v="Преображенська вулиця"/>
+    <tag k="amenity" v="pub"/>
+    <tag k="name" v="Fishka"/>
+    <tag k="name:ru" v="Фишка"/>
+    <tag k="name:uk" v="Фишка"/>
+  </node>
+  <node id="4100889574" lat="46.4852619" lon="30.7333825"/>
+  <node id="4100889576" lat="46.4849942" lon="30.7334655"/>
+  <node id="4100889577" lat="46.4849948" lon="30.7333757"/>
+  <node id="4100889578" lat="46.4849808" lon="30.7335820"/>
+  <node id="4100889579" lat="46.4847462" lon="30.7335483"/>
+  <node id="4100889580" lat="46.4850503" lon="30.7333509"/>
+  <node id="4100889581" lat="46.4850795" lon="30.7334758"/>
+  <node id="4100889582" lat="46.4850418" lon="30.7334719"/>
+  <node id="4100889583" lat="46.4846359" lon="30.7350341"/>
+  <node id="4224630862" lat="46.4855940" lon="30.7356862">
+    <tag k="brand" v="Montblanc"/>
+    <tag k="brand:wikidata" v="Q142691"/>
+    <tag k="name" v="Montblanc"/>
+    <tag k="name:uk" v="Mont Blanc"/>
+    <tag k="shop" v="fashion_accessories"/>
+  </node>
+  <node id="4268255215" lat="46.4842546" lon="30.7341811">
+    <tag k="addr:housenumber" v="31"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="amenity" v="cafe"/>
+    <tag k="cuisine" v="georgian"/>
+    <tag k="internet_access" v="wlan"/>
+    <tag k="name" v="Kinza"/>
+    <tag k="name:ru" v="Кинза"/>
+    <tag k="name:uk" v="Kinza"/>
+    <tag k="wheelchair" v="yes"/>
+  </node>
+  <node id="4315753480" lat="46.4852028" lon="30.7342109"/>
+  <node id="4315753483" lat="46.4854431" lon="30.7342402"/>
+  <node id="4315753484" lat="46.4849166" lon="30.7341760"/>
+  <node id="4315753485" lat="46.4844104" lon="30.7343805"/>
+  <node id="4315753486" lat="46.4848170" lon="30.7344849"/>
+  <node id="4315753487" lat="46.4853944" lon="30.7349378"/>
+  <node id="4315753690" lat="46.4854514" lon="30.7355138"/>
+  <node id="4315753691" lat="46.4853552" lon="30.7354992"/>
+  <node id="4315753692" lat="46.4855421" lon="30.7342522"/>
+  <node id="4315753693" lat="46.4855741" lon="30.7338070"/>
+  <node id="4315753694" lat="46.4855198" lon="30.7345622"/>
+  <node id="4315753695" lat="46.4854920" lon="30.7349493"/>
+  <node id="4315753696" lat="46.4849792" lon="30.7337261"/>
+  <node id="4315753697" lat="46.4850534" lon="30.7339983"/>
+  <node id="4315753698" lat="46.4855915" lon="30.7335648"/>
+  <node id="4315753699" lat="46.4854912" lon="30.7335515"/>
+  <node id="4315763974" lat="46.4855005" lon="30.7334177"/>
+  <node id="4315763975" lat="46.4851514" lon="30.7350375"/>
+  <node id="4315763976" lat="46.4851797" lon="30.7350618"/>
+  <node id="4315763977" lat="46.4852347" lon="30.7351089"/>
+  <node id="4315763978" lat="46.4854756" lon="30.7351765"/>
+  <node id="4315763979" lat="46.4853785" lon="30.7351657"/>
+  <node id="4315763980" lat="46.4851840" lon="30.7345131"/>
+  <node id="4315763981" lat="46.4851795" lon="30.7345857"/>
+  <node id="4315763982" lat="46.4850183" lon="30.7345627"/>
+  <node id="4315763983" lat="46.4848525" lon="30.7341689"/>
+  <node id="4371604305" lat="46.4840534" lon="30.7341972"/>
+  <node id="4371604306" lat="46.4840552" lon="30.7342174"/>
+  <node id="4371604307" lat="46.4840612" lon="30.7341771"/>
+  <node id="4371604308" lat="46.4840686" lon="30.7342502"/>
+  <node id="4371604309" lat="46.4840691" lon="30.7341671"/>
+  <node id="4371604310" lat="46.4840811" lon="30.7341644"/>
+  <node id="4371604311" lat="46.4840904" lon="30.7341664"/>
+  <node id="4371604312" lat="46.4841157" lon="30.7342086"/>
+  <node id="4371604313" lat="46.4843591" lon="30.7333459"/>
+  <node id="4371606814" lat="46.4843009" lon="30.7337214">
+    <tag k="entrance" v="main"/>
+  </node>
+  <node id="4371895387" lat="46.4848803" lon="30.7356268">
+    <tag k="barrier" v="gate"/>
+  </node>
+  <node id="4371895388" lat="46.4848862" lon="30.7355123"/>
+  <node id="4381465067" lat="46.4844440" lon="30.7352359"/>
+  <node id="4381465070" lat="46.4845319" lon="30.7352606">
+    <tag k="entrance" v="yes"/>
+  </node>
+  <node id="4381465071" lat="46.4845327" lon="30.7352467"/>
+  <node id="4381465079" lat="46.4850527" lon="30.7356482">
+    <tag k="entrance" v="main"/>
+  </node>
+  <node id="4381465082" lat="46.4856953" lon="30.7350232">
+    <tag k="entrance" v="main"/>
+  </node>
+  <node id="4381465083" lat="46.4857231" lon="30.7355420"/>
+  <node id="4381465084" lat="46.4857257" lon="30.7355058"/>
+  <node id="4392905620" lat="46.4845260" lon="30.7352937">
+    <tag k="addr:housenumber" v="22"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="amenity" v="cafe"/>
+    <tag k="cuisine" v="regional;breakfast;international;cake"/>
+    <tag k="diet:vegetarian" v="yes"/>
+    <tag k="internet_access" v="wlan"/>
+    <tag k="internet_access:fee" v="no"/>
+    <tag k="level" v="1"/>
+    <tag k="name" v="Уточ-Кіно"/>
+    <tag k="name:en" v="Utoch-Kino"/>
+    <tag k="name:ru" v="Уточ-Кино"/>
+    <tag k="name:uk" v="Уточ-Кіно"/>
+    <tag k="outdoor_seating" v="yes"/>
+    <tag k="website" v="https://stolovaya.com.ua/utoch-kino"/>
+    <tag k="wheelchair" v="limited"/>
+  </node>
+  <node id="4406908632" lat="46.4853940" lon="30.7347092"/>
+  <node id="4406908633" lat="46.4852239" lon="30.7346855"/>
+  <node id="4406908634" lat="46.4852297" lon="30.7345972"/>
+  <node id="4406908635" lat="46.4851908" lon="30.7345918"/>
+  <node id="4406908636" lat="46.4851642" lon="30.7349942"/>
+  <node id="4406908637" lat="46.4852513" lon="30.7350063"/>
+  <node id="4406908638" lat="46.4853797" lon="30.7349259"/>
+  <node id="4406908639" lat="46.4853793" lon="30.7349653"/>
+  <node id="4406908640" lat="46.4853653" lon="30.7351750"/>
+  <node id="4406908641" lat="46.4852422" lon="30.7350954"/>
+  <node id="4406908642" lat="46.4852459" lon="30.7350502"/>
+  <node id="4406908643" lat="46.4854251" lon="30.7342676"/>
+  <node id="4406908644" lat="46.4854182" lon="30.7343724"/>
+  <node id="4406908645" lat="46.4852476" lon="30.7343485"/>
+  <node id="4406908646" lat="46.4852432" lon="30.7344138"/>
+  <node id="4406908647" lat="46.4852046" lon="30.7344084"/>
+  <node id="4406908648" lat="46.4852160" lon="30.7342383"/>
+  <node id="4406908649" lat="46.4851820" lon="30.7342355"/>
+  <node id="4406908650" lat="46.4849587" lon="30.7342065"/>
+  <node id="4406908651" lat="46.4849555" lon="30.7342918"/>
+  <node id="4406908652" lat="46.4849970" lon="30.7343089"/>
+  <node id="4406908653" lat="46.4850281" lon="30.7343452"/>
+  <node id="4406908654" lat="46.4850427" lon="30.7343930"/>
+  <node id="4406908655" lat="46.4851713" lon="30.7344096"/>
+  <node id="4406908656" lat="46.4851603" lon="30.7346003"/>
+  <node id="4406908657" lat="46.4851365" lon="30.7349911"/>
+  <node id="4406908658" lat="46.4849148" lon="30.7348071"/>
+  <node id="4406908659" lat="46.4849227" lon="30.7346496"/>
+  <node id="4406908660" lat="46.4849550" lon="30.7346425"/>
+  <node id="4406908661" lat="46.4849921" lon="30.7346213"/>
+  <node id="4406908662" lat="46.4850129" lon="30.7345983"/>
+  <node id="4406908663" lat="46.4850202" lon="30.7345823"/>
+  <node id="4406908664" lat="46.4847779" lon="30.7344655"/>
+  <node id="4406908665" lat="46.4846588" lon="30.7344515"/>
+  <node id="4406908666" lat="46.4846375" lon="30.7348360"/>
+  <node id="4406908667" lat="46.4847037" lon="30.7348438"/>
+  <node id="4406908668" lat="46.4847067" lon="30.7347913"/>
+  <node id="4406908669" lat="46.4847634" lon="30.7347266"/>
+  <node id="4406908670" lat="46.4847821" lon="30.7344032"/>
+  <node id="4406908671" lat="46.4846671" lon="30.7343888"/>
+  <node id="4406908672" lat="46.4847002" lon="30.7338325"/>
+  <node id="4406908673" lat="46.4847410" lon="30.7338376"/>
+  <node id="4406908674" lat="46.4847983" lon="30.7341311"/>
+  <node id="4406908675" lat="46.4848104" lon="30.7337328"/>
+  <node id="4406908676" lat="46.4848030" lon="30.7338437"/>
+  <node id="4406908677" lat="46.4848674" lon="30.7341141"/>
+  <node id="4406908678" lat="46.4849240" lon="30.7341252"/>
+  <node id="4406908679" lat="46.4850213" lon="30.7339606"/>
+  <node id="4406908680" lat="46.4849702" lon="30.7337553"/>
+  <node id="4406908681" lat="46.4851242" lon="30.7337726"/>
+  <node id="4406908682" lat="46.4850213" lon="30.7337604"/>
+  <node id="4406908683" lat="46.4850122" lon="30.7337888"/>
+  <node id="4406908684" lat="46.4850430" lon="30.7339037"/>
+  <node id="4406908685" lat="46.4850710" lon="30.7339098"/>
+  <node id="4406908686" lat="46.4851291" lon="30.7338173"/>
+  <node id="4406908687" lat="46.4851814" lon="30.7341717"/>
+  <node id="4406908688" lat="46.4849688" lon="30.7341446"/>
+  <node id="4406909589" lat="46.4851424" lon="30.7338966"/>
+  <node id="4406909590" lat="46.4851976" lon="30.7339036"/>
+  <node id="4406909591" lat="46.4851304" lon="30.7350746"/>
+  <node id="4406909592" lat="46.4847416" lon="30.7350294"/>
+  <node id="4406909593" lat="46.4847527" lon="30.7348277"/>
+  <node id="4406909594" lat="46.4848970" lon="30.7348445"/>
+  <node id="4406909595" lat="46.4853336" lon="30.7356223"/>
+  <node id="4406909596" lat="46.4853554" lon="30.7352597"/>
+  <node id="4406909597" lat="46.4852464" lon="30.7351497"/>
+  <node id="4406909598" lat="46.4851369" lon="30.7351359"/>
+  <node id="4406909599" lat="46.4851300" lon="30.7352515"/>
+  <node id="4406909600" lat="46.4852270" lon="30.7352637"/>
+  <node id="4406909601" lat="46.4852676" lon="30.7353147"/>
+  <node id="4406909602" lat="46.4852499" lon="30.7356117"/>
+  <node id="4406909603" lat="46.4854546" lon="30.7338361"/>
+  <node id="4406909604" lat="46.4854316" lon="30.7342145"/>
+  <node id="4406909605" lat="46.4852168" lon="30.7341869"/>
+  <node id="4406909606" lat="46.4852335" lon="30.7339124"/>
+  <node id="4406909607" lat="46.4853692" lon="30.7338252"/>
+  <node id="4406909608" lat="46.4854742" lon="30.7335787"/>
+  <node id="4406909609" lat="46.4854618" lon="30.7337570"/>
+  <node id="4406909610" lat="46.4854017" lon="30.7337482"/>
+  <node id="4406909611" lat="46.4854141" lon="30.7335699"/>
+  <node id="4406909613" lat="46.4855791" lon="30.7335384"/>
+  <node id="4406909614" lat="46.4855133" lon="30.7335292"/>
+  <node id="4406909616" lat="46.4855719" lon="30.7335925"/>
+  <node id="4406909617" lat="46.4855602" lon="30.7337743"/>
+  <node id="4406909618" lat="46.4854999" lon="30.7337661"/>
+  <node id="4406909619" lat="46.4855116" lon="30.7335843"/>
+  <node id="4406909620" lat="46.4855563" lon="30.7338478"/>
+  <node id="4406909621" lat="46.4855362" lon="30.7341443"/>
+  <node id="4406909622" lat="46.4854709" lon="30.7341350"/>
+  <node id="4406909623" lat="46.4854909" lon="30.7338385"/>
+  <node id="4406909624" lat="46.4855253" lon="30.7342821"/>
+  <node id="4406909625" lat="46.4855087" lon="30.7345259"/>
+  <node id="4406909626" lat="46.4854411" lon="30.7345161"/>
+  <node id="4406909627" lat="46.4854577" lon="30.7342723"/>
+  <node id="4406909628" lat="46.4854820" lon="30.7349031"/>
+  <node id="4406909629" lat="46.4854990" lon="30.7346434"/>
+  <node id="4406909630" lat="46.4854322" lon="30.7346342"/>
+  <node id="4406909631" lat="46.4854152" lon="30.7348939"/>
+  <node id="4406909632" lat="46.4854612" lon="30.7351610"/>
+  <node id="4406909633" lat="46.4854729" lon="30.7349674"/>
+  <node id="4406909634" lat="46.4854117" lon="30.7349597"/>
+  <node id="4406909635" lat="46.4854001" lon="30.7351532"/>
+  <node id="4406909636" lat="46.4854559" lon="30.7352008"/>
+  <node id="4406909637" lat="46.4854473" lon="30.7353426"/>
+  <node id="4406909638" lat="46.4853907" lon="30.7353354"/>
+  <node id="4406909639" lat="46.4853993" lon="30.7351936"/>
+  <node id="4406909640" lat="46.4845840" lon="30.7350022"/>
+  <node id="4406909641" lat="46.4846171" lon="30.7344813"/>
+  <node id="4406909642" lat="46.4845510" lon="30.7344725"/>
+  <node id="4406909643" lat="46.4845179" lon="30.7349934"/>
+  <node id="4406909644" lat="46.4846247" lon="30.7343583"/>
+  <node id="4406909645" lat="46.4846571" lon="30.7338562"/>
+  <node id="4406909646" lat="46.4845983" lon="30.7338482"/>
+  <node id="4406909647" lat="46.4845660" lon="30.7343503"/>
+  <node id="4406909649" lat="46.4852986" lon="30.7346778">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="4406909650" lat="46.4853221" lon="30.7343773">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="4406909653" lat="46.4847933" lon="30.7342896">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="4406909655" lat="46.4847735" lon="30.7346047">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="4406909665" lat="46.4848396" lon="30.7344476">
+    <tag k="leisure" v="park"/>
+    <tag k="name" v="Міський сад"/>
+    <tag k="name:en" v="City Garden"/>
+    <tag k="name:ru" v="Городской сад"/>
+    <tag k="name:uk" v="Міський сад"/>
+  </node>
+  <node id="4406909668" lat="46.4853422" lon="30.7356858">
+    <tag k="barrier" v="gate"/>
+  </node>
+  <node id="4420403871" lat="46.4844746" lon="30.7354141">
+    <tag k="amenity" v="cafe"/>
+    <tag k="cuisine" v="cake;coffee_shop"/>
+    <tag k="internet_access" v="wlan"/>
+    <tag k="name" v="Львівська мануфактура кави"/>
+    <tag k="name:en" v="Lviv Coffee Manufacture"/>
+    <tag k="name:ru" v="Львовская мануфактура кофе"/>
+    <tag k="name:uk" v="Львівська мануфактура кави"/>
+    <tag k="opening_hours" v="Mo-Su 10:00-22:00"/>
+  </node>
+  <node id="4627450528" lat="46.4842254" lon="30.7345422"/>
+  <node id="4627450529" lat="46.4842179" lon="30.7346551"/>
+  <node id="5167459837" lat="46.4843544" lon="30.7351622"/>
+  <node id="5167501625" lat="46.4843134" lon="30.7357436"/>
+  <node id="5237897232" lat="46.4844311" lon="30.7354065"/>
+  <node id="5237897233" lat="46.4844157" lon="30.7356121"/>
+  <node id="5237897234" lat="46.4844673" lon="30.7354120">
+    <tag k="entrance" v="yes"/>
+  </node>
+  <node id="5237897248" lat="46.4842828" lon="30.7333350">
+    <tag k="artwork_type" v="mural"/>
+    <tag k="name" v="Мозаїка"/>
+    <tag k="name:ru" v="Мозаика"/>
+    <tag k="name:uk" v="Мозаїка"/>
+    <tag k="tourism" v="artwork"/>
+  </node>
+  <node id="5237897249" lat="46.4843338" lon="30.7337280"/>
+  <node id="5237897260" lat="46.4842742" lon="30.7346290"/>
+  <node id="5237897268" lat="46.4844049" lon="30.7357559"/>
+  <node id="5237897269" lat="46.4844609" lon="30.7350101"/>
+  <node id="5237897270" lat="46.4845071" lon="30.7343947"/>
+  <node id="5237897271" lat="46.4845616" lon="30.7336692"/>
+  <node id="5237897449" lat="46.4852615" lon="30.7357365"/>
+  <node id="5237897450" lat="46.4851619" lon="30.7357212"/>
+  <node id="5237897451" lat="46.4853378" lon="30.7357482"/>
+  <node id="5494693638" lat="46.4856518" lon="30.7338971"/>
+  <node id="5494693647" lat="46.4856907" lon="30.7333623"/>
+  <node id="5494693665" lat="46.4856600" lon="30.7355140"/>
+  <node id="5494693666" lat="46.4855196" lon="30.7354942"/>
+  <node id="6060271543" lat="46.4856233" lon="30.7341642"/>
+  <node id="6060271544" lat="46.4856178" lon="30.7342526"/>
+  <node id="6060271545" lat="46.4856553" lon="30.7342587"/>
+  <node id="6060271546" lat="46.4856638" lon="30.7341697"/>
+  <node id="6060271551" lat="46.4856474" lon="30.7346166">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271552" lat="46.4856494" lon="30.7345486">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271553" lat="46.4856652" lon="30.7344978">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271554" lat="46.4857238" lon="30.7341349">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271555" lat="46.4857283" lon="30.7340812">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271559" lat="46.4857445" lon="30.7346180">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271560" lat="46.4857480" lon="30.7345736">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271561" lat="46.4858194" lon="30.7341249">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271563" lat="46.4858229" lon="30.7340927">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271564" lat="46.4857110" lon="30.7342830">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271565" lat="46.4856354" lon="30.7342698">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271566" lat="46.4858046" lon="30.7342573">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271567" lat="46.4857992" lon="30.7343253">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271576" lat="46.4858219" lon="30.7343940">
+    <tag k="amenity" v="bench"/>
+    <tag k="backrest" v="yes"/>
+    <tag k="check_date" v="2024-12-06"/>
+  </node>
+  <node id="6060271577" lat="46.4857488" lon="30.7346568">
+    <tag k="tourism" v="picnic_site"/>
+  </node>
+  <node id="6060271578" lat="46.4857562" lon="30.7345468">
+    <tag k="fireplace" v="no"/>
+    <tag k="tourism" v="picnic_site"/>
+  </node>
+  <node id="6060271689" lat="46.4857812" lon="30.7342304"/>
+  <node id="6060271690" lat="46.4857723" lon="30.7343298"/>
+  <node id="6060271691" lat="46.4857859" lon="30.7343328"/>
+  <node id="6060271692" lat="46.4857965" lon="30.7342333"/>
+  <node id="6060271693" lat="46.4857997" lon="30.7341821"/>
+  <node id="6060271694" lat="46.4858012" lon="30.7340547"/>
+  <node id="6060271695" lat="46.4858125" lon="30.7340762"/>
+  <node id="6060271696" lat="46.4857876" lon="30.7341799"/>
+  <node id="6060271699" lat="46.4856795" lon="30.7344491"/>
+  <node id="6060271700" lat="46.4856940" lon="30.7344906"/>
+  <node id="6060271701" lat="46.4856819" lon="30.7346664"/>
+  <node id="6060271702" lat="46.4856999" lon="30.7346707"/>
+  <node id="6060271703" lat="46.4857096" lon="30.7345152"/>
+  <node id="6060271704" lat="46.4857184" lon="30.7345207"/>
+  <node id="6060271705" lat="46.4856598" lon="30.7343948"/>
+  <node id="6060271707" lat="46.4856036" lon="30.7344262"/>
+  <node id="6060271708" lat="46.4855798" lon="30.7347386"/>
+  <node id="6060271709" lat="46.4856135" lon="30.7347454"/>
+  <node id="6060271710" lat="46.4856382" lon="30.7344331"/>
+  <node id="6060271711" lat="46.4856578" lon="30.7345222"/>
+  <node id="6060271712" lat="46.4856516" lon="30.7346436"/>
+  <node id="6060271713" lat="46.4856701" lon="30.7346565"/>
+  <node id="6060271714" lat="46.4856833" lon="30.7344938"/>
+  <node id="6060271716" lat="46.4856326" lon="30.7346780"/>
+  <node id="6060271723" lat="46.4856905" lon="30.7339874"/>
+  <node id="6060271729" lat="46.4858241" lon="30.7344233"/>
+  <node id="6060271731" lat="46.4857855" lon="30.7343517"/>
+  <node id="6060271732" lat="46.4858028" lon="30.7343822"/>
+  <node id="6060271733" lat="46.4858267" lon="30.7343595"/>
+  <node id="6060271738" lat="46.4856381" lon="30.7339998"/>
+  <node id="6060271739" lat="46.4856269" lon="30.7341154"/>
+  <node id="6060271740" lat="46.4856701" lon="30.7341212"/>
+  <node id="6060271741" lat="46.4856803" lon="30.7340043"/>
+  <node id="6060271747" lat="46.4857251" lon="30.7343089"/>
+  <node id="6060271748" lat="46.4857204" lon="30.7342959"/>
+  <node id="6060271749" lat="46.4857278" lon="30.7342858"/>
+  <node id="6060271750" lat="46.4857216" lon="30.7342719"/>
+  <node id="6060271751" lat="46.4857371" lon="30.7340674"/>
+  <node id="6060271752" lat="46.4857299" lon="30.7341627"/>
+  <node id="6060271753" lat="46.4857713" lon="30.7341695"/>
+  <node id="6060271754" lat="46.4857803" lon="30.7340734"/>
+  <node id="6060271759" lat="46.4857747" lon="30.7345024"/>
+  <node id="6060271760" lat="46.4857581" lon="30.7346768"/>
+  <node id="6060271763" lat="46.4857268" lon="30.7342450"/>
+  <node id="6060271764" lat="46.4857313" lon="30.7342612"/>
+  <node id="6060271765" lat="46.4857187" lon="30.7343157"/>
+  <node id="6060271766" lat="46.4857539" lon="30.7343272"/>
+  <node id="6060271767" lat="46.4857619" lon="30.7342543"/>
+  <node id="6060271768" lat="46.4856174" lon="30.7346973"/>
+  <node id="6060271769" lat="46.4856131" lon="30.7347469"/>
+  <node id="6060271770" lat="46.4857169" lon="30.7347641"/>
+  <node id="6060271771" lat="46.4857207" lon="30.7347081"/>
+  <node id="6060271772" lat="46.4857076" lon="30.7344770"/>
+  <node id="6060271790" lat="46.4857080" lon="30.7344579"/>
+  <node id="6060271791" lat="46.4857491" lon="30.7345204"/>
+  <node id="6060271792" lat="46.4857642" lon="30.7345125"/>
+  <node id="6060271793" lat="46.4857665" lon="30.7344715"/>
+  <node id="6060295654" lat="46.4856243" lon="30.7346037"/>
+  <node id="6060296681" lat="46.4855442" lon="30.7345750"/>
+  <node id="6060296682" lat="46.4855326" lon="30.7347255"/>
+  <node id="6060296683" lat="46.4855540" lon="30.7347269"/>
+  <node id="6060296684" lat="46.4855647" lon="30.7345764"/>
+  <node id="6060304985" lat="46.4855912" lon="30.7338983"/>
+  <node id="6060304986" lat="46.4855757" lon="30.7341132"/>
+  <node id="6060304987" lat="46.4856193" lon="30.7341175"/>
+  <node id="6060304988" lat="46.4856359" lon="30.7339076"/>
+  <node id="6093744542" lat="46.4857045" lon="30.7346896"/>
+  <node id="6093744543" lat="46.4856751" lon="30.7341924"/>
+  <node id="6470127589" lat="46.4842529" lon="30.7339155">
+    <tag k="name" v="Glo"/>
+    <tag k="name:uk" v="Glo"/>
+    <tag k="shop" v="clothes"/>
+    <tag k="wheelchair" v="limited"/>
+  </node>
+  <node id="6470127590" lat="46.4849674" lon="30.7355987"/>
+  <node id="6470127591" lat="46.4850128" lon="30.7355916">
+    <tag k="amenity" v="pharmacy"/>
+    <tag k="dispensing" v="yes"/>
+    <tag k="healthcare" v="pharmacy"/>
+    <tag k="name" v="Ароматна"/>
+    <tag k="name:uk" v="Ароматна"/>
+    <tag k="wheelchair" v="limited"/>
+  </node>
+  <node id="6470127592" lat="46.4845088" lon="30.7357096">
+    <tag k="addr:housenumber" v="12"/>
+    <tag k="addr:postcode" v="65000"/>
+    <tag k="addr:street" v="Гаванна вулиця"/>
+    <tag k="amenity" v="bar"/>
+    <tag k="brand" v="Пʼяна Вишня"/>
+    <tag k="brand:wikidata" v="Q120651326"/>
+    <tag k="email" v="cherry@kryjivka.com.ua"/>
+    <tag k="name" v="П'яна вишня"/>
+    <tag k="name:en" v="Drunk cherry"/>
+    <tag k="name:pl" v="Pijana wiśnia"/>
+    <tag k="name:ru" v="Пьяная вишня"/>
+    <tag k="name:uk" v="П'яна вишня"/>
+    <tag k="opening_hours" v="Mo-Th 10:00-24:00; Fr-Su 10:00-02:00"/>
+    <tag k="phone" v="+380 96 871 7907"/>
+    <tag k="takeaway" v="yes"/>
+    <tag k="website" v="https://www.fest.lviv.ua/uk/restaurants/drunkcherry/"/>
+    <tag k="wheelchair" v="limited"/>
+  </node>
+  <node id="6796619686" lat="46.4845780" lon="30.7353255">
+    <tag k="amenity" v="pub"/>
+    <tag k="name" v="Бірдорф"/>
+    <tag k="name:en" v="Bierdorf"/>
+    <tag k="name:uk" v="Бірдорф"/>
+  </node>
+  <node id="7060272088" lat="46.4850206" lon="30.7334679"/>
+  <node id="7777500985" lat="46.4856130" lon="30.7345185">
+    <tag k="amenity" v="cafe"/>
+    <tag k="brand" v="Aroma Kava"/>
+    <tag k="brand:wikidata" v="Q102175745"/>
+    <tag k="cuisine" v="coffee_shop"/>
+    <tag k="internet_access" v="wlan"/>
+    <tag k="name" v="Aroma Kava"/>
+    <tag k="name:en" v="Aroma Kava"/>
+    <tag k="name:uk" v="Арома Кава"/>
+    <tag k="takeaway" v="yes"/>
+  </node>
+  <node id="8047374509" lat="46.4842251" lon="30.7352929"/>
+  <node id="8380075671" lat="46.4847057" lon="30.7355792">
+    <tag k="addr:housenumber" v="12"/>
+    <tag k="addr:street" v="Гаванная"/>
+    <tag k="amenity" v="cafe"/>
+    <tag k="description" v="кафе американской кухни, кальян"/>
+    <tag k="name" v="Slow Piggy"/>
+    <tag k="name:uk" v="Slow Piggy"/>
+    <tag k="opening_hours" v="Mo-Su 10:00-23:00"/>
+    <tag k="phone" v="+380 68 011 1888"/>
+    <tag k="website" v="https://slowpiggy.com.ua/"/>
+  </node>
+  <node id="8631215499" lat="46.4850818" lon="30.7354849">
+    <tag k="addr:housenumber" v="10"/>
+    <tag k="addr:street" v="Гаванна вулиця"/>
+    <tag k="amenity" v="restaurant"/>
+    <tag k="name" v="Jardin"/>
+    <tag k="name:ru" v="Жардин"/>
+    <tag k="name:uk" v="Jardin"/>
+  </node>
+  <node id="10049904681" lat="46.4841575" lon="30.7344100">
+    <tag k="artist_name:en" v="Mihajlo Kolodko"/>
+    <tag k="artist_name:hu" v="Kolodko Mihály"/>
+    <tag k="artwork_type" v="statue"/>
+    <tag k="contact:email" v="info@kolodkoart.com"/>
+    <tag k="contact:facebook" v="https://www.facebook.com/misha.kolodko"/>
+    <tag k="contact:instagram" v="kolodkomini"/>
+    <tag k="contact:website" v="http://kolodkoart.com/"/>
+    <tag k="fixme" v="Exact position, please. Is it indoor of the bar Gambrinus, OR at the corner of Vitse-admirala Zhukova Lane road?"/>
+    <tag k="name:hu" v="Svejk, a derék katona"/>
+    <tag k="start_date" v="2016-09-03"/>
+    <tag k="tourism" v="artwork"/>
+  </node>
+  <node id="10994253632" lat="46.4842178" lon="30.7353923"/>
+  <node id="10994657964" lat="46.4843368" lon="30.7354113"/>
+  <node id="11148366218" lat="46.4846634" lon="30.7333898">
+    <tag k="amenity" v="restaurant"/>
+    <tag k="name" v="Сканді"/>
+    <tag k="name:uk" v="Сканді"/>
+  </node>
+  <node id="11616437650" lat="46.4843573" lon="30.7357502"/>
+  <way id="163403935">
+    <nd ref="1721955056"/>
+    <nd ref="1751043157"/>
+    <nd ref="1984319183"/>
+    <nd ref="3289431061"/>
+    <nd ref="3289431065"/>
+    <nd ref="1984319189"/>
+    <nd ref="454341543"/>
+    <nd ref="4085145659"/>
+    <nd ref="4630829315"/>
+    <nd ref="4630829314"/>
+    <nd ref="4630829396"/>
+    <nd ref="1751043135"/>
+    <nd ref="4359932348"/>
+    <nd ref="1751043131"/>
+    <nd ref="4381465057"/>
+    <nd ref="1751043129"/>
+    <nd ref="4381465056"/>
+    <nd ref="4084882693"/>
+    <nd ref="1721789491"/>
+    <nd ref="569992294"/>
+    <nd ref="1751043112"/>
+    <nd ref="1751043110"/>
+    <nd ref="1751043108"/>
+    <nd ref="1751043101"/>
+    <nd ref="1721954998"/>
+    <nd ref="4381465053"/>
+    <nd ref="3426832275"/>
+    <nd ref="3426832274"/>
+    <nd ref="3902355779"/>
+    <nd ref="5238124947"/>
+    <nd ref="652379317"/>
+    <nd ref="4630829410"/>
+    <nd ref="5238124945"/>
+    <nd ref="1721954858"/>
+    <nd ref="5238124934"/>
+    <nd ref="5238124933"/>
+    <nd ref="1721656211"/>
+    <nd ref="4381465042"/>
+    <nd ref="3902355771"/>
+    <nd ref="1751042895"/>
+    <nd ref="3906848284"/>
+    <nd ref="4381465040"/>
+    <nd ref="1721954936"/>
+    <nd ref="1751042860"/>
+    <nd ref="4625318573"/>
+    <nd ref="1751042830"/>
+    <nd ref="4625318575"/>
+    <nd ref="1721954976"/>
+    <nd ref="1751042804"/>
+    <tag k="note" v="Для выравнивания кварталов. Не удалять"/>
+    <tag k="osm" v="workset"/>
+    <tag k="redline" v="yes"/>
+  </way>
+  <way id="26492649">
+    <nd ref="290358380"/>
+    <nd ref="9579551521"/>
+    <nd ref="290358381"/>
+    <nd ref="4441087528"/>
+    <nd ref="4441087530"/>
+    <nd ref="4441087536"/>
+    <nd ref="3372192910"/>
+    <nd ref="5237897260"/>
+    <nd ref="290358382"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="провулок Івана Луценка"/>
+    <tag k="name:uk" v="провулок Івана Луценка"/>
+    <tag k="old_name" v="провулок Віце-адмірала Жукова"/>
+    <tag k="old_name:en" v="Vitse-admirala Zhukova Lane"/>
+    <tag k="old_name:uk" v="провулок Віце-адмірала Жукова"/>
+    <tag k="oneway" v="no"/>
+  </way>
+  <way id="38425109">
+    <nd ref="454212946"/>
+    <nd ref="3279219395"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="38425110">
+    <nd ref="2368795490"/>
+    <nd ref="4315753484"/>
+    <tag k="highway" v="footway"/>
+    <tag k="lit" v="yes"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="38427738">
+    <nd ref="454256486"/>
+    <nd ref="3902382071"/>
+    <nd ref="4627450518"/>
+    <nd ref="3902382070"/>
+    <nd ref="454256683"/>
+    <nd ref="3910703495"/>
+    <nd ref="3286986430"/>
+    <nd ref="454256676"/>
+    <nd ref="4627450519"/>
+    <nd ref="454256486"/>
+    <tag k="addr:housenumber" v="30"/>
+    <tag k="addr:postcode" v="65082"/>
+    <tag k="addr:street" v="Преображенська вулиця"/>
+    <tag k="building" v="house"/>
+    <tag k="building:levels" v="2"/>
+    <tag k="height" v="10"/>
+  </way>
+  <way id="38427741">
+    <nd ref="454256676"/>
+    <nd ref="3286986430"/>
+    <nd ref="4371606815"/>
+    <nd ref="3910703493"/>
+    <nd ref="3910703492"/>
+    <nd ref="1721954924"/>
+    <nd ref="454256692"/>
+    <nd ref="3902382066"/>
+    <nd ref="454256699"/>
+    <nd ref="4371606816"/>
+    <nd ref="454256676"/>
+    <tag k="addr:housenumber" v="32"/>
+    <tag k="addr:postcode" v="65082"/>
+    <tag k="building" v="house"/>
+    <tag k="consulate" v="consulate_general"/>
+    <tag k="country" v="GR"/>
+    <tag k="diplomatic" v="consulate"/>
+    <tag k="height" v="12"/>
+    <tag k="name" v="Генеральне Консульство Греції"/>
+    <tag k="name:de" v="Generalkonsulat von Griechenland"/>
+    <tag k="name:en" v="General Consulate of Greece"/>
+    <tag k="name:fr" v="Consulat Général de Grèce"/>
+    <tag k="name:ru" v="Генеральное Консульство Греции"/>
+    <tag k="name:uk" v="Генеральне Консульство Греції"/>
+    <tag k="office" v="diplomatic"/>
+    <tag k="target" v="UA"/>
+  </way>
+  <way id="38427777">
+    <nd ref="1984319183"/>
+    <nd ref="3289431070"/>
+    <nd ref="454257408"/>
+    <nd ref="454257416"/>
+    <nd ref="1751043124"/>
+    <nd ref="1751043157"/>
+    <nd ref="1984319183"/>
+    <tag k="addr:housenumber" v="29"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="building" v="hotel"/>
+    <tag k="building:architecture" v="art_nouveau"/>
+    <tag k="building:levels" v="5"/>
+    <tag k="height" v="20"/>
+    <tag k="name" v="Велика Московська"/>
+  </way>
+  <way id="103145385">
+    <nd ref="317442798"/>
+    <nd ref="5237897254"/>
+    <nd ref="6735558548"/>
+    <nd ref="4441087537"/>
+    <nd ref="4441087538"/>
+    <nd ref="4439629649"/>
+    <nd ref="290891854"/>
+    <nd ref="4439629650"/>
+    <nd ref="5167459836"/>
+    <nd ref="10994657965"/>
+    <nd ref="5167501625"/>
+    <nd ref="10994657964"/>
+    <nd ref="5167459837"/>
+    <nd ref="3888517359"/>
+    <nd ref="290358382"/>
+    <nd ref="4315753485"/>
+    <nd ref="3279219396"/>
+    <nd ref="1751043167"/>
+    <nd ref="4406980894"/>
+    <nd ref="4793090040"/>
+    <nd ref="6735558549"/>
+    <nd ref="1570777300"/>
+    <nd ref="316679312"/>
+    <tag k="foot" v="yes"/>
+    <tag k="highway" v="pedestrian"/>
+    <tag k="horse" v="yes"/>
+    <tag k="lanes" v="2"/>
+    <tag k="lit" v="yes"/>
+    <tag k="motor_vehicle" v="no"/>
+    <tag k="name" v="Дерибасівська вулиця"/>
+    <tag k="name:en" v="Derybasivska Street"/>
+    <tag k="name:uk" v="Дерибасівська вулиця"/>
+    <tag k="surface" v="cobblestone:flattened"/>
+  </way>
+  <way id="160116251">
+    <nd ref="1721878055"/>
+    <nd ref="1721877965"/>
+    <nd ref="3902355845"/>
+    <nd ref="3902355847"/>
+    <nd ref="3902355842"/>
+    <nd ref="3902355843"/>
+    <nd ref="1721877954"/>
+    <nd ref="4381465070"/>
+    <nd ref="1721878000"/>
+    <nd ref="5237897234"/>
+    <nd ref="1721878055"/>
+    <tag k="addr:housenumber" v="22"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="building" v="house"/>
+    <tag k="building:levels" v="3"/>
+    <tag k="height" v="18"/>
+  </way>
+  <way id="160116259">
+    <nd ref="1721878044"/>
+    <nd ref="4381465079"/>
+    <nd ref="3902355916"/>
+    <nd ref="6470127590"/>
+    <nd ref="3902355920"/>
+    <nd ref="1721955162"/>
+    <nd ref="1721878050"/>
+    <nd ref="3902355940"/>
+    <nd ref="3902355944"/>
+    <nd ref="3902355945"/>
+    <nd ref="3286986431"/>
+    <nd ref="1721878044"/>
+    <tag k="addr:housenumber" v="13"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Гаванна вулиця"/>
+    <tag k="building" v="apartments"/>
+    <tag k="building:levels" v="3"/>
+    <tag k="height" v="18"/>
+  </way>
+  <way id="160116262">
+    <nd ref="5494693666"/>
+    <nd ref="1721878259"/>
+    <nd ref="4381465087"/>
+    <nd ref="1721877959"/>
+    <nd ref="1721878251"/>
+    <nd ref="4381465088"/>
+    <nd ref="4381465085"/>
+    <nd ref="4381465086"/>
+    <nd ref="4381465084"/>
+    <nd ref="4381465083"/>
+    <nd ref="1721878097"/>
+    <nd ref="5494693665"/>
+    <nd ref="5494693666"/>
+    <tag k="addr:housenumber" v="6"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Гаванна вулиця"/>
+    <tag k="building" v="apartments"/>
+    <tag k="building:levels" v="4"/>
+    <tag k="height" v="22"/>
+  </way>
+  <way id="160116269">
+    <nd ref="1721877957"/>
+    <nd ref="1721955162"/>
+    <nd ref="3902355853"/>
+    <nd ref="1721878178"/>
+    <nd ref="1721877957"/>
+    <tag k="addr:housenumber" v="10/12"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Гаванна вулиця"/>
+    <tag k="building" v="house"/>
+    <tag k="height" v="10"/>
+  </way>
+  <way id="160122322">
+    <nd ref="1721955241"/>
+    <nd ref="3910703494"/>
+    <nd ref="3910703489"/>
+    <nd ref="1721954924"/>
+    <nd ref="454256692"/>
+    <nd ref="454212980"/>
+    <nd ref="3910703490"/>
+    <nd ref="3910703491"/>
+    <nd ref="1721955241"/>
+    <tag k="addr:housenumber" v="26"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Дерибасівська вулиця"/>
+    <tag k="building" v="yes"/>
+    <tag k="building:levels" v="3"/>
+    <tag k="height" v="18"/>
+  </way>
+  <way id="160122346">
+    <nd ref="1721955103"/>
+    <nd ref="4371604314"/>
+    <nd ref="1751043165"/>
+    <nd ref="1721955065"/>
+    <nd ref="1751043146"/>
+    <nd ref="1721954974"/>
+    <nd ref="1751043137"/>
+    <nd ref="4371604302"/>
+    <nd ref="1751042959"/>
+    <nd ref="1751042955"/>
+    <nd ref="1751042929"/>
+    <nd ref="454256845"/>
+    <nd ref="4371604298"/>
+    <nd ref="454257156"/>
+    <nd ref="454257147"/>
+    <nd ref="1751043058"/>
+    <nd ref="4371604293"/>
+    <nd ref="4624423724"/>
+    <nd ref="1751043161"/>
+    <nd ref="1721955103"/>
+  </way>
+  <way id="160137940">
+    <nd ref="5494693646"/>
+    <nd ref="5494693645"/>
+    <nd ref="3286986416"/>
+    <nd ref="3286986415"/>
+    <nd ref="3286986414"/>
+    <nd ref="3286986411"/>
+    <nd ref="3286986412"/>
+    <nd ref="3286986413"/>
+    <nd ref="1722093547"/>
+    <nd ref="1722093546"/>
+    <nd ref="3286986423"/>
+    <nd ref="3286986425"/>
+    <nd ref="3286986424"/>
+    <nd ref="3286986419"/>
+    <nd ref="3286986418"/>
+    <nd ref="3286986422"/>
+    <nd ref="3286986421"/>
+    <nd ref="3286986420"/>
+    <nd ref="1259379596"/>
+    <nd ref="3286986428"/>
+    <nd ref="3286986429"/>
+    <nd ref="5494693647"/>
+    <nd ref="5494693646"/>
+    <tag k="addr:housenumber" v="24"/>
+    <tag k="addr:postcode" v="65082"/>
+    <tag k="addr:street" v="Преображенська вулиця"/>
+    <tag k="amenity" v="library"/>
+    <tag k="building" v="yes"/>
+    <tag k="height" v="25"/>
+    <tag k="name" v="Наукова бібліотека ОНУ"/>
+    <tag k="name:en" v="Scientific library of ONU"/>
+    <tag k="name:uk" v="Наукова бібліотека ОНУ"/>
+  </way>
+  <way id="163285960">
+    <nd ref="27128855"/>
+    <nd ref="5237897448"/>
+    <nd ref="3755814081"/>
+    <nd ref="4439629655"/>
+    <nd ref="4439629654"/>
+    <nd ref="4439629652"/>
+    <nd ref="3755814082"/>
+    <nd ref="3372192911"/>
+    <nd ref="5237897268"/>
+    <nd ref="11616437650"/>
+    <nd ref="5167501625"/>
+    <tag k="access:conditional" v="private @ (Sa - Su)"/>
+    <tag k="foot:conditional" v="yes @ (Sa - Su)"/>
+    <tag k="highway" v="service"/>
+    <tag k="name" v="Гаванна вулиця"/>
+    <tag k="name:en" v="Havanna Street"/>
+    <tag k="name:ru" v="Гаванная улица"/>
+    <tag k="name:uk" v="Гаванна вулиця"/>
+    <tag k="oneway" v="no"/>
+  </way>
+  <way id="163403907">
+    <nd ref="1751043167"/>
+    <nd ref="4371604313"/>
+    <nd ref="1751043165"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="163403911">
+    <nd ref="1751043165"/>
+    <nd ref="5237897248"/>
+    <nd ref="1751043152"/>
+    <tag k="covered" v="yes"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+    <tag k="tunnel" v="building_passage"/>
+  </way>
+  <way id="163403920">
+    <nd ref="1721955192"/>
+    <nd ref="1751043149"/>
+    <nd ref="1751043148"/>
+    <nd ref="1751043155"/>
+    <nd ref="1751043159"/>
+    <nd ref="4624423723"/>
+    <nd ref="1751043128"/>
+    <nd ref="1751043126"/>
+    <nd ref="1751043122"/>
+    <nd ref="1721955192"/>
+  </way>
+  <way id="163403923">
+    <nd ref="1721955278"/>
+    <nd ref="4085148038"/>
+    <nd ref="1721955056"/>
+    <nd ref="4371606812"/>
+    <nd ref="1721955233"/>
+    <nd ref="1751043095"/>
+    <nd ref="1751043097"/>
+    <nd ref="1721954867"/>
+    <nd ref="1751043120"/>
+    <nd ref="1721955242"/>
+    <nd ref="4371606813"/>
+    <nd ref="4371604308"/>
+    <nd ref="4371604306"/>
+    <nd ref="4371604305"/>
+    <nd ref="4371604307"/>
+    <nd ref="4371604309"/>
+    <nd ref="4371604310"/>
+    <nd ref="4371604311"/>
+    <nd ref="1721954856"/>
+    <nd ref="4371604312"/>
+    <nd ref="1721955278"/>
+    <tag k="building" v="yes"/>
+    <tag k="building:levels" v="4"/>
+  </way>
+  <way id="163403930">
+    <nd ref="454257196"/>
+    <nd ref="5079828126"/>
+    <nd ref="4371606802"/>
+    <nd ref="454257214"/>
+    <nd ref="1751042590"/>
+    <nd ref="4085185756"/>
+    <nd ref="454256981"/>
+    <nd ref="4371606801"/>
+    <nd ref="4371606800"/>
+    <nd ref="1721954876"/>
+    <nd ref="4371606799"/>
+    <nd ref="1721954912"/>
+    <nd ref="1721955138"/>
+    <nd ref="4371606810"/>
+    <nd ref="1721955233"/>
+    <nd ref="4371606812"/>
+    <nd ref="1721955056"/>
+    <nd ref="4085148038"/>
+    <nd ref="4371606814"/>
+    <nd ref="1721955065"/>
+    <nd ref="1751043165"/>
+    <nd ref="4371604314"/>
+    <nd ref="1721955103"/>
+    <nd ref="1751043161"/>
+    <nd ref="4624423724"/>
+    <nd ref="4371604293"/>
+    <nd ref="1751043058"/>
+    <nd ref="454257147"/>
+    <nd ref="5079828125"/>
+    <nd ref="5079828129"/>
+    <nd ref="5079828128"/>
+    <nd ref="454257196"/>
+    <tag k="note" v="Для выравнивания кварталов. Не удалять"/>
+    <tag k="osm" v="workset"/>
+    <tag k="redline" v="yes"/>
+  </way>
+  <way id="187791267">
+    <nd ref="3372192898"/>
+    <nd ref="9607396235"/>
+    <nd ref="10019562016"/>
+    <nd ref="10019562014"/>
+    <nd ref="10019562013"/>
+    <nd ref="10019562012"/>
+    <nd ref="10019632318"/>
+    <nd ref="5044928693"/>
+    <nd ref="5044928696"/>
+    <nd ref="10019632317"/>
+    <nd ref="8047374508"/>
+    <nd ref="5167459838"/>
+    <nd ref="3902382060"/>
+    <nd ref="8047374509"/>
+    <nd ref="1984319183"/>
+    <nd ref="3289431070"/>
+    <nd ref="3372192899"/>
+    <nd ref="3372192901"/>
+    <nd ref="3372192903"/>
+    <nd ref="3372192905"/>
+    <nd ref="3372192907"/>
+    <nd ref="3372192908"/>
+    <nd ref="3372192906"/>
+    <nd ref="3372192904"/>
+    <nd ref="3372192902"/>
+    <nd ref="3372192900"/>
+    <nd ref="3372192898"/>
+  </way>
+  <way id="187791268">
+    <nd ref="1984319163"/>
+    <nd ref="1984319174"/>
+    <nd ref="1984319180"/>
+    <nd ref="1984319158"/>
+    <nd ref="1984319163"/>
+  </way>
+  <way id="228248311">
+    <nd ref="3279219394"/>
+    <nd ref="4315763982"/>
+    <nd ref="454212932"/>
+    <nd ref="2368795491"/>
+    <nd ref="454212934"/>
+    <nd ref="3902355891"/>
+    <nd ref="2368795489"/>
+    <nd ref="3279219389"/>
+    <nd ref="454212937"/>
+    <nd ref="2368795486"/>
+    <nd ref="4315753486"/>
+    <nd ref="454212940"/>
+    <nd ref="2368795488"/>
+    <nd ref="3279219390"/>
+    <nd ref="3279219391"/>
+    <nd ref="454212942"/>
+    <nd ref="2368795490"/>
+    <nd ref="3279219392"/>
+    <nd ref="454212944"/>
+    <nd ref="2368795492"/>
+    <nd ref="3279219393"/>
+    <nd ref="454212946"/>
+    <nd ref="454212948"/>
+    <nd ref="2368795493"/>
+    <nd ref="3279219394"/>
+    <tag k="highway" v="footway"/>
+    <tag k="lit" v="yes"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="228248312">
+    <nd ref="454212965"/>
+    <nd ref="3902355848"/>
+    <nd ref="2368795484"/>
+    <tag k="highway" v="footway"/>
+    <tag k="lit" v="yes"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="327072182">
+    <nd ref="3337842201"/>
+    <nd ref="3337842200"/>
+    <nd ref="6060295656"/>
+    <nd ref="6060295655"/>
+    <nd ref="3337842199"/>
+    <nd ref="3337842198"/>
+    <nd ref="3337842194"/>
+    <nd ref="3337842195"/>
+    <nd ref="3337840992"/>
+    <nd ref="3337842193"/>
+    <nd ref="3337842196"/>
+    <nd ref="3337842197"/>
+    <nd ref="3337842201"/>
+    <tag k="boundary" v="protected_area"/>
+    <tag k="name" v="Парк-пам'ятка садово-паркового мистецтва «Міський сад»"/>
+    <tag k="name:ru" v="Парк-памятник садово-паркового искусства «Городской сад»"/>
+    <tag k="name:uk" v="Парк-пам'ятка садово-паркового мистецтва «Міський сад»"/>
+    <tag k="note" v="referencing is normal"/>
+    <tag k="protect_class" v="5"/>
+    <tag k="protection_status" v="local"/>
+    <tag k="protection_title" v="park_monument_of_landscape_art"/>
+  </way>
+  <way id="372047073">
+    <nd ref="3755814077"/>
+    <nd ref="3902355911"/>
+    <nd ref="3755814078"/>
+    <nd ref="3755814079"/>
+    <nd ref="3755814080"/>
+    <nd ref="3755814077"/>
+    <tag k="amenity" v="parking"/>
+  </way>
+  <way id="372047074">
+    <nd ref="3755814081"/>
+    <nd ref="4439629655"/>
+    <nd ref="4439629654"/>
+    <nd ref="4439629652"/>
+    <nd ref="3755814082"/>
+    <nd ref="3755814083"/>
+    <nd ref="3755814084"/>
+    <nd ref="3755814085"/>
+    <nd ref="3755814086"/>
+    <nd ref="4630829312"/>
+    <nd ref="3755814081"/>
+    <tag k="amenity" v="parking"/>
+  </way>
+  <way id="385503908">
+    <nd ref="3888517359"/>
+    <nd ref="5237897269"/>
+    <nd ref="2368795484"/>
+    <nd ref="4100889583"/>
+    <nd ref="4315763977"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="385503909">
+    <nd ref="3279219389"/>
+    <nd ref="3902355859"/>
+    <nd ref="4100889583"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="385503910">
+    <nd ref="4315741760"/>
+    <nd ref="8047374502"/>
+    <nd ref="5237897280"/>
+    <nd ref="4406909666"/>
+    <nd ref="4315753488"/>
+    <nd ref="4315763974"/>
+    <nd ref="4315753699"/>
+    <nd ref="454212957"/>
+    <nd ref="4315753483"/>
+    <nd ref="454212955"/>
+    <nd ref="4315753487"/>
+    <nd ref="4315763979"/>
+    <nd ref="454212931"/>
+    <nd ref="4315753691"/>
+    <nd ref="4406909668"/>
+    <nd ref="5237897451"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="386827577">
+    <nd ref="3901849676"/>
+    <nd ref="3675354705"/>
+    <nd ref="4381465082"/>
+    <nd ref="3901849680"/>
+    <nd ref="3901849677"/>
+    <nd ref="3901849676"/>
+    <tag k="addr:housenumber" v="6"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Гаванна вулиця"/>
+    <tag k="building" v="apartments"/>
+    <tag k="building:levels" v="4"/>
+  </way>
+  <way id="386827582">
+    <nd ref="5494693638"/>
+    <nd ref="1259379574"/>
+    <nd ref="5494693647"/>
+    <nd ref="3286986429"/>
+    <nd ref="3286986428"/>
+    <nd ref="1259379596"/>
+    <nd ref="3901849679"/>
+    <nd ref="3901849739"/>
+    <nd ref="1722084084"/>
+    <nd ref="8835625098"/>
+    <nd ref="8835625100"/>
+    <nd ref="4381465101"/>
+    <nd ref="3901849730"/>
+    <nd ref="3901849728"/>
+    <nd ref="3901849713"/>
+    <nd ref="5494693637"/>
+    <nd ref="3352009191"/>
+    <nd ref="3352009190"/>
+    <nd ref="5494693642"/>
+    <nd ref="5494693639"/>
+    <nd ref="5494693638"/>
+    <tag k="amenity" v="university"/>
+    <tag k="name" v="Одеський національний університет імені І. І. Мечникова"/>
+    <tag k="name:ru" v="Одесский национальный университет имени И. И. Мечникова"/>
+    <tag k="name:uk" v="Одеський національний університет імені І. І. Мечникова"/>
+  </way>
+  <way id="386878725">
+    <nd ref="4100889565"/>
+    <nd ref="4100889566"/>
+    <nd ref="3902355884"/>
+    <nd ref="3902355885"/>
+    <nd ref="3902355887"/>
+    <nd ref="3902355889"/>
+    <nd ref="3902355897"/>
+    <nd ref="3902355901"/>
+    <nd ref="3902355906"/>
+    <nd ref="3902355913"/>
+    <nd ref="4100889564"/>
+    <nd ref="3902355918"/>
+    <nd ref="3902355919"/>
+    <nd ref="3902355917"/>
+    <nd ref="3902355908"/>
+    <nd ref="3902355902"/>
+    <nd ref="3902355898"/>
+    <nd ref="3902355888"/>
+    <nd ref="3902355886"/>
+    <nd ref="4100889565"/>
+    <tag k="alt_name" v="Фонтан парфумів"/>
+    <tag k="amenity" v="fountain"/>
+    <tag k="barrier" v="wall"/>
+    <tag k="description" v="Кожну годину розпиляються духи, усього 21 аромат."/>
+    <tag k="height" v="0.3"/>
+    <tag k="image" v="https://photos.app.goo.gl/CTWmCkao7fJKSYzd8"/>
+    <tag k="name" v="Водограй парфумів"/>
+    <tag k="name:ru" v="Фонтан духов"/>
+    <tag k="name:uk" v="Водограй парфумів"/>
+    <tag k="natural" v="water"/>
+  </way>
+  <way id="386878746">
+    <nd ref="3902355936"/>
+    <nd ref="3902355935"/>
+    <nd ref="3902355937"/>
+    <nd ref="3902355941"/>
+    <nd ref="3902355943"/>
+    <nd ref="3902355947"/>
+    <nd ref="3902355951"/>
+    <nd ref="3902355955"/>
+    <nd ref="3902355958"/>
+    <nd ref="3902355959"/>
+    <nd ref="3902355956"/>
+    <nd ref="3902355954"/>
+    <nd ref="3902355949"/>
+    <nd ref="3902355946"/>
+    <nd ref="3902355942"/>
+    <nd ref="3902355939"/>
+    <nd ref="3902355936"/>
+    <tag k="building" v="yes"/>
+    <tag k="building:levels" v="1"/>
+    <tag k="name" v="Музичний павільйон"/>
+    <tag k="name:ru" v="Музыкальный павильон"/>
+    <tag k="name:uk" v="Музичний павільйон"/>
+  </way>
+  <way id="386878749">
+    <nd ref="1721877954"/>
+    <nd ref="3902355853"/>
+    <nd ref="1721955162"/>
+    <nd ref="3902355920"/>
+    <nd ref="3902355893"/>
+    <nd ref="3902355894"/>
+    <nd ref="3902355843"/>
+    <nd ref="1721877954"/>
+    <tag k="addr:housenumber" v="12"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="building" v="office"/>
+    <tag k="building:levels" v="2"/>
+    <tag k="height" v="18"/>
+  </way>
+  <way id="386878750">
+    <nd ref="1721877965"/>
+    <nd ref="4371895387"/>
+    <nd ref="3902355916"/>
+    <nd ref="6470127590"/>
+    <nd ref="3902355920"/>
+    <nd ref="3902355893"/>
+    <nd ref="4371895388"/>
+    <nd ref="3902355870"/>
+    <nd ref="3902355872"/>
+    <nd ref="3902355852"/>
+    <nd ref="3902355851"/>
+    <nd ref="3902355845"/>
+    <nd ref="1721877965"/>
+    <tag k="addr:housenumber" v="12"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="building" v="office"/>
+    <tag k="building:levels" v="2"/>
+    <tag k="height" v="18"/>
+  </way>
+  <way id="386878774">
+    <nd ref="454212940"/>
+    <nd ref="3902355848"/>
+    <nd ref="5237897270"/>
+    <nd ref="4315753485"/>
+    <tag k="highway" v="footway"/>
+    <tag k="lit" v="yes"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="386878775">
+    <nd ref="3902355890"/>
+    <nd ref="3902355859"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="386878778">
+    <nd ref="454212931"/>
+    <nd ref="4315763977"/>
+    <nd ref="4315763976"/>
+    <nd ref="4315763975"/>
+    <nd ref="3902355890"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="386878779">
+    <nd ref="4315763975"/>
+    <nd ref="4315763981"/>
+    <nd ref="4315763980"/>
+    <nd ref="3279219395"/>
+    <nd ref="4315753480"/>
+    <nd ref="454212956"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="386878812">
+    <nd ref="3901849739"/>
+    <nd ref="3902356038"/>
+    <nd ref="5237897298"/>
+    <nd ref="5237897313"/>
+    <nd ref="5237897312"/>
+    <nd ref="5237897311"/>
+    <nd ref="3902356035"/>
+    <nd ref="3902356015"/>
+    <nd ref="1721877931"/>
+    <nd ref="1721878120"/>
+    <nd ref="3901849723"/>
+    <nd ref="3901849726"/>
+    <nd ref="3901849727"/>
+    <nd ref="3901849729"/>
+    <nd ref="1722084075"/>
+    <nd ref="1722084095"/>
+    <nd ref="5494693626"/>
+    <nd ref="4381465099"/>
+    <nd ref="5494693657"/>
+    <nd ref="3901849703"/>
+    <nd ref="3901849697"/>
+    <nd ref="3901849695"/>
+    <nd ref="3675354714"/>
+    <nd ref="3901849690"/>
+    <nd ref="3675354713"/>
+    <nd ref="1721878251"/>
+    <nd ref="1721877959"/>
+    <nd ref="3902355989"/>
+    <nd ref="3902355975"/>
+    <nd ref="1721878259"/>
+    <nd ref="5494693666"/>
+    <nd ref="3901849676"/>
+    <nd ref="3901849677"/>
+    <nd ref="3901849680"/>
+    <nd ref="5494693632"/>
+    <nd ref="5494693635"/>
+    <nd ref="5494693658"/>
+    <nd ref="5494693636"/>
+    <nd ref="5494693637"/>
+    <nd ref="3901849713"/>
+    <nd ref="3901849728"/>
+    <nd ref="3901849730"/>
+    <nd ref="4381465101"/>
+    <nd ref="8835625100"/>
+    <nd ref="8835625098"/>
+    <nd ref="1722093549"/>
+    <nd ref="1722084084"/>
+    <nd ref="3901849739"/>
+    <tag k="landuse" v="residential"/>
+    <tag k="residential" v="urban"/>
+  </way>
+  <way id="386878834">
+    <nd ref="1721877957"/>
+    <nd ref="1721955162"/>
+    <nd ref="3902355916"/>
+    <nd ref="3902355911"/>
+    <nd ref="3755814078"/>
+    <nd ref="3755814079"/>
+    <nd ref="3902355823"/>
+    <nd ref="3902355831"/>
+    <nd ref="1721878178"/>
+    <nd ref="1721877957"/>
+    <tag k="landuse" v="commercial"/>
+  </way>
+  <way id="386880778">
+    <nd ref="3902382063"/>
+    <nd ref="3902382062"/>
+    <nd ref="4627450528"/>
+    <nd ref="3902382057"/>
+    <nd ref="1721955138"/>
+    <nd ref="1721955083"/>
+    <nd ref="1751042867"/>
+    <nd ref="454256986"/>
+    <nd ref="454256981"/>
+    <nd ref="3902382052"/>
+    <nd ref="9579551535"/>
+    <nd ref="3902382053"/>
+    <nd ref="3902382063"/>
+    <tag k="landuse" v="residential"/>
+    <tag k="residential" v="urban"/>
+  </way>
+  <way id="386880780">
+    <nd ref="3902382058"/>
+    <nd ref="4627450529"/>
+    <nd ref="3902382061"/>
+    <nd ref="3902382060"/>
+    <nd ref="8047374509"/>
+    <nd ref="1984319183"/>
+    <nd ref="3289431070"/>
+    <nd ref="454257408"/>
+    <nd ref="1721955038"/>
+    <nd ref="1721955036"/>
+    <nd ref="1721955257"/>
+    <nd ref="1751042846"/>
+    <nd ref="1751042849"/>
+    <nd ref="3902382058"/>
+    <tag k="landuse" v="commercial"/>
+  </way>
+  <way id="386880795">
+    <nd ref="3902382069"/>
+    <nd ref="3902382065"/>
+    <nd ref="3902382064"/>
+    <nd ref="454212980"/>
+    <nd ref="3910703490"/>
+    <nd ref="4100889576"/>
+    <nd ref="7060272088"/>
+    <nd ref="3910703497"/>
+    <nd ref="454256683"/>
+    <nd ref="3910703495"/>
+    <nd ref="3286986430"/>
+    <nd ref="454256676"/>
+    <nd ref="3902382069"/>
+    <tag k="landuse" v="commercial"/>
+  </way>
+  <way id="386880798">
+    <nd ref="3910703498"/>
+    <nd ref="454213012"/>
+    <nd ref="454213016"/>
+    <nd ref="3902382072"/>
+    <nd ref="7060272088"/>
+    <nd ref="3910703497"/>
+    <nd ref="454256683"/>
+    <nd ref="3910703495"/>
+    <nd ref="3286986430"/>
+    <nd ref="454256676"/>
+    <nd ref="3902382069"/>
+    <nd ref="3910703498"/>
+    <tag k="landuse" v="residential"/>
+    <tag k="residential" v="urban"/>
+  </way>
+  <way id="406447868">
+    <nd ref="1721955278"/>
+    <nd ref="4085148037"/>
+    <nd ref="1721955210"/>
+    <nd ref="1721955260"/>
+    <nd ref="1721954974"/>
+    <nd ref="1751043146"/>
+    <nd ref="1721955065"/>
+    <nd ref="4371606814"/>
+    <nd ref="4085148038"/>
+    <nd ref="1721955278"/>
+    <tag k="building" v="yes"/>
+    <tag k="building:levels" v="4"/>
+    <tag k="historic" v="yes"/>
+    <tag k="name" v="Крамниця Егіза"/>
+    <tag k="name:ru" v="Магазин Эгиза"/>
+    <tag k="name:uk" v="Крамниця Егіза"/>
+  </way>
+  <way id="408070156">
+    <nd ref="3902355867"/>
+    <nd ref="4315763983"/>
+    <nd ref="454212942"/>
+    <tag k="highway" v="footway"/>
+    <tag k="lit" v="yes"/>
+  </way>
+  <way id="408070157">
+    <nd ref="454213016"/>
+    <nd ref="3902382072"/>
+    <nd ref="4100889581"/>
+    <nd ref="4100889582"/>
+    <nd ref="4100889580"/>
+    <nd ref="4100889574"/>
+    <nd ref="4100889575"/>
+    <nd ref="454213016"/>
+    <tag k="addr:housenumber" v="28"/>
+    <tag k="addr:street" v="Преображенська вулиця"/>
+    <tag k="building" v="yes"/>
+    <tag k="building:levels" v="2"/>
+  </way>
+  <way id="408070158">
+    <nd ref="4100889577"/>
+    <nd ref="4100889578"/>
+    <nd ref="4100889579"/>
+    <nd ref="3910703490"/>
+    <nd ref="3910703491"/>
+    <nd ref="1721955241"/>
+    <nd ref="4100889577"/>
+    <tag k="building" v="yes"/>
+    <tag k="building:levels" v="2"/>
+    <tag k="start_date" v="1838"/>
+  </way>
+  <way id="432571762">
+    <nd ref="4315753692"/>
+    <nd ref="4315753483"/>
+    <nd ref="4315753480"/>
+    <nd ref="4315753484"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432571764">
+    <nd ref="4315753487"/>
+    <nd ref="4315763976"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432571766">
+    <nd ref="4315753689"/>
+    <nd ref="4315753698"/>
+    <nd ref="4315753693"/>
+    <nd ref="4315753692"/>
+    <nd ref="4315753694"/>
+    <nd ref="4315753695"/>
+    <nd ref="4315763978"/>
+    <nd ref="4315753690"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432571767">
+    <nd ref="4315753690"/>
+    <nd ref="4315753691"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432571769">
+    <nd ref="3279219396"/>
+    <nd ref="5237897271"/>
+    <nd ref="454212965"/>
+    <nd ref="3902355867"/>
+    <nd ref="4315753696"/>
+    <nd ref="454212956"/>
+    <nd ref="454212957"/>
+    <nd ref="4315753693"/>
+    <tag k="highway" v="footway"/>
+    <tag k="lit" v="yes"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432571770">
+    <nd ref="4315763980"/>
+    <nd ref="454212955"/>
+    <nd ref="4315753694"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432571771">
+    <nd ref="4315753487"/>
+    <nd ref="4315753695"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432571772">
+    <nd ref="4315753696"/>
+    <nd ref="4315753697"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432571773">
+    <nd ref="4315753698"/>
+    <nd ref="4315753699"/>
+    <tag k="highway" v="footway"/>
+    <tag k="lit" v="yes"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432573177">
+    <nd ref="3902355890"/>
+    <nd ref="3902355891"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432573178">
+    <nd ref="4315763978"/>
+    <nd ref="4315763979"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432573179">
+    <nd ref="4315753484"/>
+    <nd ref="4315753697"/>
+    <nd ref="454212956"/>
+    <nd ref="4315763974"/>
+    <tag k="highway" v="footway"/>
+    <tag k="lit" v="yes"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432573180">
+    <nd ref="4315763981"/>
+    <nd ref="4315763982"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="432573181">
+    <nd ref="4315753484"/>
+    <nd ref="4315763983"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="439534772">
+    <nd ref="1751043083"/>
+    <nd ref="1751043074"/>
+    <nd ref="1751043153"/>
+    <nd ref="1751043152"/>
+    <nd ref="1751043150"/>
+    <nd ref="4371604303"/>
+    <nd ref="4512923071"/>
+    <nd ref="1751042968"/>
+    <nd ref="4512923072"/>
+    <nd ref="1751043000"/>
+    <nd ref="1751043042"/>
+    <nd ref="1751043083"/>
+  </way>
+  <way id="439534779">
+    <nd ref="4371604304"/>
+    <nd ref="4768046098"/>
+    <nd ref="4406980898"/>
+    <nd ref="4371604317"/>
+    <nd ref="4406980897"/>
+    <nd ref="4371604313"/>
+    <nd ref="5237897249"/>
+    <nd ref="5237897260"/>
+    <nd ref="8047374509"/>
+    <nd ref="10994253632"/>
+    <nd ref="10994253629"/>
+    <nd ref="8047374508"/>
+    <nd ref="11616437611"/>
+    <nd ref="5237897259"/>
+    <nd ref="5237897251"/>
+    <nd ref="5237897252"/>
+    <nd ref="5237897250"/>
+    <nd ref="5237897258"/>
+    <nd ref="5237897257"/>
+    <nd ref="5237897255"/>
+    <tag k="footway" v="sidewalk"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paved"/>
+  </way>
+  <way id="439552110">
+    <nd ref="4371895387"/>
+    <nd ref="4371895388"/>
+    <tag k="highway" v="service"/>
+    <tag k="service" v="driveway"/>
+    <tag k="tunnel" v="building_passage"/>
+  </way>
+  <way id="440422606">
+    <nd ref="4381465067"/>
+    <nd ref="4381465071"/>
+    <nd ref="4381465070"/>
+    <tag k="handrail" v="yes"/>
+    <tag k="highway" v="steps"/>
+    <tag k="incline" v="up"/>
+    <tag k="ramp" v="no"/>
+  </way>
+  <way id="440512226">
+    <nd ref="4359932352"/>
+    <nd ref="4359932338"/>
+    <nd ref="4382512432"/>
+    <nd ref="4317732835"/>
+    <nd ref="1721955122"/>
+    <nd ref="4350386894"/>
+    <nd ref="1721955074"/>
+    <nd ref="3906736191"/>
+    <nd ref="5213015277"/>
+    <nd ref="3906736158"/>
+    <nd ref="3906736160"/>
+    <nd ref="4630533874"/>
+    <nd ref="4630533872"/>
+    <nd ref="3902382027"/>
+    <nd ref="454375838"/>
+    <nd ref="1721954905"/>
+    <nd ref="1721955206"/>
+    <nd ref="1721955038"/>
+    <nd ref="454257416"/>
+    <nd ref="454257408"/>
+    <nd ref="3289431070"/>
+    <nd ref="1984319183"/>
+    <nd ref="8047374509"/>
+    <nd ref="3902382060"/>
+    <nd ref="4359932352"/>
+    <tag k="name" v="Грецька площа"/>
+    <tag k="name:en" v="Hretska Square"/>
+    <tag k="name:ru" v="Греческая площадь"/>
+    <tag k="name:uk" v="Грецька площа"/>
+    <tag k="place" v="square"/>
+  </way>
+  <way id="443048829">
+    <nd ref="4406908632"/>
+    <nd ref="4406908633"/>
+    <nd ref="4406908634"/>
+    <nd ref="4406908635"/>
+    <nd ref="4406908636"/>
+    <nd ref="4406908637"/>
+    <nd ref="4406908638"/>
+    <nd ref="4406908632"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048831">
+    <nd ref="4406908639"/>
+    <nd ref="4406908640"/>
+    <nd ref="4406908641"/>
+    <nd ref="4406908642"/>
+    <nd ref="4406908639"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048833">
+    <nd ref="4406908643"/>
+    <nd ref="4406908644"/>
+    <nd ref="4406908645"/>
+    <nd ref="4406908646"/>
+    <nd ref="4406908647"/>
+    <nd ref="4406908648"/>
+    <nd ref="4406908643"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048835">
+    <nd ref="4406908649"/>
+    <nd ref="4406908650"/>
+    <nd ref="4406908651"/>
+    <nd ref="4406908652"/>
+    <nd ref="4406908653"/>
+    <nd ref="4406908654"/>
+    <nd ref="4406908655"/>
+    <nd ref="4406908649"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048837">
+    <nd ref="4406908656"/>
+    <nd ref="4406908657"/>
+    <nd ref="4406908658"/>
+    <nd ref="4406908659"/>
+    <nd ref="4406908660"/>
+    <nd ref="4406908661"/>
+    <nd ref="4406908662"/>
+    <nd ref="4406908663"/>
+    <nd ref="4406908656"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048840">
+    <nd ref="4406908664"/>
+    <nd ref="4406908665"/>
+    <nd ref="4406908666"/>
+    <nd ref="4406908667"/>
+    <nd ref="4406908668"/>
+    <nd ref="4406908669"/>
+    <nd ref="4406908664"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048842">
+    <nd ref="4406908670"/>
+    <nd ref="4406908671"/>
+    <nd ref="4406908672"/>
+    <nd ref="4406908673"/>
+    <nd ref="4406908674"/>
+    <nd ref="4406908670"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048843">
+    <nd ref="4406908675"/>
+    <nd ref="4406908676"/>
+    <nd ref="4406908677"/>
+    <nd ref="4406908678"/>
+    <nd ref="4406908679"/>
+    <nd ref="4406908680"/>
+    <nd ref="4406908675"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048844">
+    <nd ref="4406908681"/>
+    <nd ref="4406908682"/>
+    <nd ref="4406908683"/>
+    <nd ref="4406908684"/>
+    <nd ref="4406908685"/>
+    <nd ref="4406908686"/>
+    <nd ref="4406908681"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048845">
+    <nd ref="4406908687"/>
+    <nd ref="4406908688"/>
+    <nd ref="4406909589"/>
+    <nd ref="4406909590"/>
+    <nd ref="4406908687"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048846">
+    <nd ref="4406909591"/>
+    <nd ref="4406909592"/>
+    <nd ref="4406909593"/>
+    <nd ref="4406909594"/>
+    <nd ref="4406909591"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048847">
+    <nd ref="4406909595"/>
+    <nd ref="4406909596"/>
+    <nd ref="4406909597"/>
+    <nd ref="4406909598"/>
+    <nd ref="4406909599"/>
+    <nd ref="4406909600"/>
+    <nd ref="4406909601"/>
+    <nd ref="4406909602"/>
+    <nd ref="4406909595"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048848">
+    <nd ref="4406909603"/>
+    <nd ref="4406909604"/>
+    <nd ref="4406909605"/>
+    <nd ref="4406909606"/>
+    <nd ref="4406909607"/>
+    <nd ref="4406909603"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048849">
+    <nd ref="4406909608"/>
+    <nd ref="4406909609"/>
+    <nd ref="4406909610"/>
+    <nd ref="4406909611"/>
+    <nd ref="4406909608"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048850">
+    <nd ref="4406909612"/>
+    <nd ref="4406909613"/>
+    <nd ref="4406909614"/>
+    <nd ref="4406909615"/>
+    <nd ref="4406909612"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048851">
+    <nd ref="4406909616"/>
+    <nd ref="4406909617"/>
+    <nd ref="4406909618"/>
+    <nd ref="4406909619"/>
+    <nd ref="4406909616"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048852">
+    <nd ref="4406909620"/>
+    <nd ref="4406909621"/>
+    <nd ref="4406909622"/>
+    <nd ref="4406909623"/>
+    <nd ref="4406909620"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048853">
+    <nd ref="4406909624"/>
+    <nd ref="4406909625"/>
+    <nd ref="4406909626"/>
+    <nd ref="4406909627"/>
+    <nd ref="4406909624"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048854">
+    <nd ref="4406909628"/>
+    <nd ref="4406909629"/>
+    <nd ref="4406909630"/>
+    <nd ref="4406909631"/>
+    <nd ref="4406909628"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048856">
+    <nd ref="4406909632"/>
+    <nd ref="4406909633"/>
+    <nd ref="4406909634"/>
+    <nd ref="4406909635"/>
+    <nd ref="4406909632"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048857">
+    <nd ref="4406909636"/>
+    <nd ref="4406909637"/>
+    <nd ref="4406909638"/>
+    <nd ref="4406909639"/>
+    <nd ref="4406909636"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048858">
+    <nd ref="4406909640"/>
+    <nd ref="4406909641"/>
+    <nd ref="4406909642"/>
+    <nd ref="4406909643"/>
+    <nd ref="4406909640"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048859">
+    <nd ref="4406909644"/>
+    <nd ref="4406909645"/>
+    <nd ref="4406909646"/>
+    <nd ref="4406909647"/>
+    <nd ref="4406909644"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="443048861">
+    <nd ref="1721878259"/>
+    <nd ref="4406909668"/>
+    <nd ref="1721878044"/>
+    <tag k="barrier" v="fence"/>
+  </way>
+  <way id="446728556">
+    <nd ref="4439629655"/>
+    <nd ref="4371895387"/>
+    <tag k="highway" v="service"/>
+    <tag k="service" v="driveway"/>
+  </way>
+  <way id="454768405">
+    <nd ref="1751043152"/>
+    <nd ref="4441087535"/>
+    <nd ref="4441087533"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="454768407">
+    <nd ref="1751043153"/>
+    <nd ref="1751043074"/>
+    <nd ref="4512923071"/>
+    <nd ref="4371604303"/>
+    <nd ref="1751043150"/>
+    <nd ref="1751043152"/>
+    <nd ref="1751043153"/>
+    <tag k="building:levels" v="5"/>
+    <tag k="building:min_level" v="4"/>
+    <tag k="building:part" v="yes"/>
+    <tag k="roof:shape" v="hipped"/>
+  </way>
+  <way id="468173949">
+    <nd ref="3902382051"/>
+    <nd ref="3902382055"/>
+    <nd ref="3902382056"/>
+    <nd ref="3902382058"/>
+    <nd ref="4627450529"/>
+    <nd ref="4627450528"/>
+    <nd ref="3902382057"/>
+    <nd ref="4627450530"/>
+    <nd ref="4627450542"/>
+    <nd ref="4627450535"/>
+    <nd ref="4627450534"/>
+    <nd ref="4627450533"/>
+    <nd ref="4627450532"/>
+    <nd ref="3902382050"/>
+    <nd ref="4627450541"/>
+    <nd ref="3902382051"/>
+    <tag k="amenity" v="parking"/>
+  </way>
+  <way id="541701676">
+    <nd ref="5237897232"/>
+    <nd ref="5237897234"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="541701677">
+    <nd ref="5237897233"/>
+    <nd ref="1721878055"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="541701681">
+    <nd ref="5237897249"/>
+    <nd ref="4371606814"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="541701699">
+    <nd ref="5237897449"/>
+    <nd ref="5237897448"/>
+    <nd ref="5237897273"/>
+    <tag k="footway" v="crossing"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="541701701">
+    <nd ref="5237897451"/>
+    <nd ref="4406909667"/>
+    <nd ref="5237738350"/>
+    <tag k="footway" v="crossing"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="541701726">
+    <nd ref="5237897276"/>
+    <nd ref="5237897277"/>
+    <nd ref="5237897278"/>
+    <nd ref="5237897279"/>
+    <nd ref="5237897280"/>
+    <nd ref="5237897281"/>
+    <nd ref="5237897282"/>
+    <nd ref="5237897283"/>
+    <nd ref="5237897284"/>
+    <nd ref="5237897285"/>
+    <nd ref="5237897286"/>
+    <nd ref="5237897428"/>
+    <nd ref="5237897423"/>
+    <nd ref="5237897426"/>
+    <nd ref="5237897430"/>
+    <nd ref="5237897431"/>
+    <nd ref="5237897451"/>
+    <nd ref="5237897449"/>
+    <nd ref="5237897450"/>
+    <tag k="footway" v="sidewalk"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="571805946">
+    <nd ref="3902355831"/>
+    <nd ref="3902382064"/>
+    <nd ref="3910703490"/>
+    <nd ref="4100889576"/>
+    <nd ref="4100889582"/>
+    <nd ref="4100889581"/>
+    <nd ref="3902382072"/>
+    <nd ref="454213016"/>
+    <nd ref="454213012"/>
+    <nd ref="1259379596"/>
+    <nd ref="3286986428"/>
+    <nd ref="3286986429"/>
+    <nd ref="5494693647"/>
+    <nd ref="1259379574"/>
+    <nd ref="5494693638"/>
+    <nd ref="6060271795"/>
+    <nd ref="6060271794"/>
+    <nd ref="3901849677"/>
+    <nd ref="3901849676"/>
+    <nd ref="5494693666"/>
+    <nd ref="1721878259"/>
+    <nd ref="4406909668"/>
+    <nd ref="1721878044"/>
+    <nd ref="3286986431"/>
+    <nd ref="3902355945"/>
+    <nd ref="1721878050"/>
+    <nd ref="1721955162"/>
+    <nd ref="3902355853"/>
+    <nd ref="1721878178"/>
+    <nd ref="3902355831"/>
+    <tag k="leisure" v="park"/>
+  </way>
+  <way id="571805948">
+    <nd ref="3901849680"/>
+    <nd ref="5494693632"/>
+    <tag k="barrier" v="wall"/>
+  </way>
+  <way id="571805952">
+    <nd ref="3352009190"/>
+    <nd ref="5494693642"/>
+    <nd ref="5494693639"/>
+    <nd ref="5494693638"/>
+    <tag k="barrier" v="wall"/>
+  </way>
+  <way id="571805954">
+    <nd ref="5494693647"/>
+    <nd ref="1259379574"/>
+    <nd ref="3286986417"/>
+    <nd ref="5494693643"/>
+    <nd ref="5494693644"/>
+    <nd ref="5494693646"/>
+    <nd ref="5494693647"/>
+    <tag k="addr:housenumber" v="24"/>
+    <tag k="addr:postcode" v="65082"/>
+    <tag k="addr:street" v="Преображенська вулиця"/>
+    <tag k="amenity" v="library"/>
+    <tag k="building" v="yes"/>
+    <tag k="height" v="25"/>
+    <tag k="name" v="Наукова бібліотека ОНУ"/>
+    <tag k="name:en" v="Scientific library of ONU"/>
+    <tag k="name:uk" v="Наукова бібліотека ОНУ"/>
+  </way>
+  <way id="571805957">
+    <nd ref="5494693666"/>
+    <nd ref="5494693665"/>
+    <nd ref="3675354705"/>
+    <nd ref="3901849676"/>
+    <nd ref="5494693666"/>
+    <tag k="addr:housenumber" v="6"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="addr:street" v="Гаванна вулиця"/>
+    <tag k="building" v="apartments"/>
+    <tag k="building:levels" v="4"/>
+    <tag k="description" v="Окрема вставка"/>
+    <tag k="height" v="22"/>
+  </way>
+  <way id="644340040">
+    <nd ref="6060271546"/>
+    <nd ref="6060271545"/>
+    <nd ref="6060271544"/>
+    <nd ref="6060271543"/>
+    <nd ref="6060271546"/>
+    <tag k="amenity" v="arts_centre"/>
+    <tag k="building" v="yes"/>
+    <tag k="building:levels" v="1"/>
+    <tag k="name" v="FastBood"/>
+    <tag k="name:uk" v="FastBood"/>
+  </way>
+  <way id="644340041">
+    <nd ref="6060271578"/>
+    <nd ref="6060271577"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="644340044">
+    <nd ref="6060271692"/>
+    <nd ref="6060271691"/>
+    <nd ref="6060271690"/>
+    <nd ref="6060271689"/>
+    <nd ref="6060271692"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340045">
+    <nd ref="6060271698"/>
+    <nd ref="6060271697"/>
+    <nd ref="6060271695"/>
+    <nd ref="6060271693"/>
+    <nd ref="6060271696"/>
+    <nd ref="6060271694"/>
+    <nd ref="6060271698"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340046">
+    <nd ref="6060271703"/>
+    <nd ref="6060271702"/>
+    <nd ref="6060271701"/>
+    <nd ref="6060271700"/>
+    <nd ref="6060271703"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340047">
+    <nd ref="6060271710"/>
+    <nd ref="6060295654"/>
+    <nd ref="6060271709"/>
+    <nd ref="6060271708"/>
+    <nd ref="6060271707"/>
+    <nd ref="6060271710"/>
+    <tag k="building" v="yes"/>
+  </way>
+  <way id="644340048">
+    <nd ref="6060271714"/>
+    <nd ref="6060271713"/>
+    <nd ref="6060271712"/>
+    <nd ref="6060271711"/>
+    <nd ref="6060271714"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340049">
+    <nd ref="6060271717"/>
+    <nd ref="6093744542"/>
+    <nd ref="6060271716"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="644340050">
+    <nd ref="6060271719"/>
+    <nd ref="7060264783"/>
+    <nd ref="6093744543"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="644340053">
+    <nd ref="6060271724"/>
+    <nd ref="6060271723"/>
+    <nd ref="6093744543"/>
+    <nd ref="6060271705"/>
+    <nd ref="6060271699"/>
+    <nd ref="6060271704"/>
+    <nd ref="6093744542"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="644340055">
+    <nd ref="4315753692"/>
+    <nd ref="6060271705"/>
+    <nd ref="6060271729"/>
+    <nd ref="7060264784"/>
+    <nd ref="6203277949"/>
+    <nd ref="6060271728"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="644340056">
+    <nd ref="6060271733"/>
+    <nd ref="6060271732"/>
+    <nd ref="6060271731"/>
+    <nd ref="6060271733"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340058">
+    <nd ref="6060271741"/>
+    <nd ref="6060271740"/>
+    <nd ref="6060271739"/>
+    <nd ref="6060271738"/>
+    <nd ref="6060271741"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340060">
+    <nd ref="6060271754"/>
+    <nd ref="6060271753"/>
+    <nd ref="6060271752"/>
+    <nd ref="6060271751"/>
+    <nd ref="6060271754"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340062">
+    <nd ref="6060271762"/>
+    <nd ref="6060271761"/>
+    <nd ref="6060271760"/>
+    <nd ref="6060271759"/>
+    <nd ref="6060271715"/>
+    <nd ref="6060271762"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340063">
+    <nd ref="6060271767"/>
+    <nd ref="6060271766"/>
+    <nd ref="6060271765"/>
+    <nd ref="6060271747"/>
+    <nd ref="6060271748"/>
+    <nd ref="6060271749"/>
+    <nd ref="6060271750"/>
+    <nd ref="6060271764"/>
+    <nd ref="6060271763"/>
+    <nd ref="6060271767"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340064">
+    <nd ref="6060271771"/>
+    <nd ref="6060271770"/>
+    <nd ref="6060271769"/>
+    <nd ref="6060271768"/>
+    <nd ref="6060271771"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644340068">
+    <nd ref="6060271793"/>
+    <nd ref="6060271792"/>
+    <nd ref="6060271791"/>
+    <nd ref="6060271772"/>
+    <nd ref="6060271790"/>
+    <nd ref="6060271793"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644344365">
+    <nd ref="6060296684"/>
+    <nd ref="6060296683"/>
+    <nd ref="6060296682"/>
+    <nd ref="6060296681"/>
+    <nd ref="6060296684"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644344366">
+    <nd ref="6060304988"/>
+    <nd ref="6060304987"/>
+    <nd ref="6060304986"/>
+    <nd ref="6060304985"/>
+    <nd ref="6060304988"/>
+    <tag k="landuse" v="grass"/>
+  </way>
+  <way id="644348160">
+    <nd ref="6060271705"/>
+    <nd ref="6060271716"/>
+    <tag k="highway" v="footway"/>
+    <tag k="surface" v="paving_stones"/>
+  </way>
+  <way id="1046271402">
+    <nd ref="5237897263"/>
+    <nd ref="5237897264"/>
+    <nd ref="5237897266"/>
+    <nd ref="5237897118"/>
+    <nd ref="5237897117"/>
+    <nd ref="5237897116"/>
+    <nd ref="5237897268"/>
+    <nd ref="5237897233"/>
+    <nd ref="5237897232"/>
+    <nd ref="4381465067"/>
+    <nd ref="5237897269"/>
+    <nd ref="5237897270"/>
+    <nd ref="5237897271"/>
+    <nd ref="5237897276"/>
+    <tag k="footway" v="sidewalk"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="1183876130">
+    <nd ref="1751043093"/>
+    <nd ref="4381398095"/>
+    <nd ref="3289431065"/>
+    <nd ref="3289431061"/>
+    <nd ref="4381398094"/>
+    <nd ref="1751043099"/>
+  </way>
+  <way id="1183880547">
+    <nd ref="10994657964"/>
+    <nd ref="10994253632"/>
+    <nd ref="10994253630"/>
+    <nd ref="10994253635"/>
+    <nd ref="3289431071"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <relation id="2460097">
+    <member type="way" ref="160454448" role="house"/>
+    <member type="way" ref="439483837" role="house"/>
+    <member type="way" ref="160454371" role="house"/>
+    <member type="way" ref="160454335" role="house"/>
+    <member type="way" ref="160454343" role="house"/>
+    <member type="way" ref="439483838" role="house"/>
+    <member type="way" ref="160454338" role="house"/>
+    <member type="way" ref="160454298" role="house"/>
+    <member type="way" ref="160454310" role="house"/>
+    <member type="way" ref="160454317" role="house"/>
+    <member type="way" ref="188952328" role="house"/>
+    <member type="way" ref="188952329" role="house"/>
+    <member type="way" ref="406425968" role="house"/>
+    <member type="way" ref="160454357" role="house"/>
+    <member type="relation" ref="5806861" role="house"/>
+    <member type="way" ref="160137438" role="house"/>
+    <member type="node" ref="4632017588" role="house"/>
+    <member type="way" ref="160137435" role="house"/>
+    <member type="way" ref="160458334" role="house"/>
+    <member type="way" ref="160137442" role="house"/>
+    <member type="way" ref="160458254" role="house"/>
+    <member type="way" ref="160137439" role="house"/>
+    <member type="way" ref="389618605" role="house"/>
+    <member type="way" ref="954589005" role="house"/>
+    <member type="way" ref="160137939" role="house"/>
+    <member type="way" ref="954589006" role="house"/>
+    <member type="relation" ref="5828015" role="house"/>
+    <member type="way" ref="571805954" role="house"/>
+    <member type="way" ref="160137940" role="house"/>
+    <member type="way" ref="160465654" role="house"/>
+    <member type="way" ref="160465530" role="house"/>
+    <member type="way" ref="38425126" role="house"/>
+    <member type="way" ref="38427738" role="house"/>
+    <member type="way" ref="160479536" role="house"/>
+    <member type="way" ref="38427741" role="house"/>
+    <member type="way" ref="160479543" role="house"/>
+    <member type="node" ref="1751042234" role="house"/>
+    <member type="way" ref="160479526" role="house"/>
+    <member type="way" ref="160479621" role="house"/>
+    <member type="way" ref="38427768" role="house"/>
+    <member type="way" ref="386573858" role="house"/>
+    <member type="way" ref="188173637" role="house"/>
+    <member type="way" ref="160122236" role="house"/>
+    <member type="relation" ref="5758633" role="house"/>
+    <member type="way" ref="160249908" role="house"/>
+    <member type="way" ref="160139865" role="house"/>
+    <member type="way" ref="160249920" role="house"/>
+    <member type="way" ref="38238809" role="house"/>
+    <member type="way" ref="38238807" role="house"/>
+    <member type="way" ref="38238808" role="house"/>
+    <member type="way" ref="160249922" role="house"/>
+    <member type="way" ref="387585620" role="house"/>
+    <member type="way" ref="38249436" role="house"/>
+    <member type="way" ref="160249928" role="house"/>
+    <member type="way" ref="38249437" role="house"/>
+    <member type="way" ref="160249919" role="house"/>
+    <member type="way" ref="38279548" role="house"/>
+    <member type="way" ref="386340906" role="house"/>
+    <member type="way" ref="450653901" role="house"/>
+    <member type="way" ref="38279563" role="house"/>
+    <member type="way" ref="160489806" role="house"/>
+    <member type="way" ref="160251320" role="house"/>
+    <member type="way" ref="187766760" role="house"/>
+    <member type="way" ref="539099384" role="house"/>
+    <member type="node" ref="4624414822" role="house"/>
+    <member type="way" ref="160249897" role="house"/>
+    <member type="node" ref="4747951793" role="house"/>
+    <member type="way" ref="160249888" role="house"/>
+    <member type="way" ref="160981334" role="house"/>
+    <member type="way" ref="160249898" role="house"/>
+    <member type="way" ref="160981369" role="house"/>
+    <member type="way" ref="389450044" role="house"/>
+    <member type="way" ref="187766775" role="house"/>
+    <member type="way" ref="389450048" role="house"/>
+    <member type="way" ref="160981330" role="house"/>
+    <member type="way" ref="160249905" role="house"/>
+    <member type="node" ref="4347466843" role="house"/>
+    <member type="way" ref="160981371" role="house"/>
+    <member type="way" ref="160981385" role="house"/>
+    <member type="node" ref="4347466844" role="house"/>
+    <member type="way" ref="160981336" role="house"/>
+    <member type="way" ref="161364020" role="house"/>
+    <member type="way" ref="389450052" role="house"/>
+    <member type="way" ref="160251335" role="house"/>
+    <member type="way" ref="161364028" role="house"/>
+    <member type="way" ref="160251356" role="house"/>
+    <member type="way" ref="389450055" role="house"/>
+    <member type="way" ref="389450057" role="house"/>
+    <member type="way" ref="389450056" role="house"/>
+    <member type="way" ref="161364034" role="house"/>
+    <member type="way" ref="450653908" role="house"/>
+    <member type="way" ref="161364035" role="house"/>
+    <member type="way" ref="389450058" role="house"/>
+    <member type="way" ref="389450059" role="house"/>
+    <member type="way" ref="160981305" role="house"/>
+    <member type="way" ref="396702394" role="house"/>
+    <member type="way" ref="160981341" role="house"/>
+    <member type="way" ref="163285986" role="street"/>
+    <member type="way" ref="163285985" role="street"/>
+    <member type="way" ref="55953781" role="street"/>
+    <member type="way" ref="777649600" role="street"/>
+    <member type="way" ref="520226760" role="street"/>
+    <member type="way" ref="520654908" role="street"/>
+    <member type="way" ref="920897208" role="street"/>
+    <member type="way" ref="486745230" role="street"/>
+    <member type="way" ref="833537085" role="street"/>
+    <member type="way" ref="920897253" role="street"/>
+    <member type="way" ref="486745231" role="street"/>
+    <member type="way" ref="300326814" role="street"/>
+    <member type="way" ref="861150887" role="street"/>
+    <member type="way" ref="488404145" role="street"/>
+    <member type="way" ref="28880159" role="street"/>
+    <member type="way" ref="300326813" role="street"/>
+    <member type="way" ref="56002680" role="street"/>
+    <member type="way" ref="758828243" role="street"/>
+    <member type="way" ref="1459767331" role="street"/>
+    <member type="way" ref="1459767330" role="street"/>
+    <member type="way" ref="1597400177" role="street"/>
+    <member type="way" ref="1597400176" role="street"/>
+    <member type="way" ref="1597400175" role="street"/>
+    <member type="way" ref="538997284" role="street"/>
+    <member type="way" ref="538997285" role="street"/>
+    <member type="way" ref="1295001878" role="street"/>
+    <member type="way" ref="366129106" role="street"/>
+    <member type="way" ref="1306566186" role="street"/>
+    <member type="way" ref="26484400" role="street"/>
+    <member type="way" ref="1066911806" role="street"/>
+    <member type="way" ref="163285984" role="street"/>
+    <member type="way" ref="163285987" role="street"/>
+    <tag k="name" v="Преображенська вулиця"/>
+    <tag k="name:en" v="Preobrazhenska Street"/>
+    <tag k="name:uk" v="Преображенська вулиця"/>
+    <tag k="type" v="associatedStreet"/>
+    <tag k="wikipedia" v="uk:Преображенська вулиця (Одеса)"/>
+  </relation>
+  <relation id="2460013">
+    <member type="way" ref="28849679" role="street"/>
+    <member type="way" ref="365778678" role="street"/>
+    <member type="way" ref="103145385" role="street"/>
+    <member type="way" ref="160122316" role="house"/>
+    <member type="way" ref="160122304" role="house"/>
+    <member type="way" ref="160122310" role="house"/>
+    <member type="way" ref="160122242" role="house"/>
+    <member type="way" ref="44956290" role="house"/>
+    <member type="way" ref="38431267" role="house"/>
+    <member type="way" ref="160122266" role="house"/>
+    <member type="way" ref="406422489" role="house"/>
+    <member type="way" ref="160122322" role="house"/>
+    <member type="way" ref="187902213" role="house"/>
+    <member type="way" ref="160122336" role="house"/>
+    <member type="way" ref="38427777" role="house"/>
+    <member type="way" ref="160122230" role="house"/>
+    <member type="way" ref="160122355" role="house"/>
+    <member type="way" ref="522543976" role="house"/>
+    <member type="way" ref="160122292" role="house"/>
+    <member type="way" ref="522543977" role="house"/>
+    <member type="way" ref="467993547" role="house"/>
+    <member type="way" ref="160095708" role="house"/>
+    <member type="way" ref="160122290" role="house"/>
+    <member type="way" ref="160122237" role="house"/>
+    <member type="node" ref="1751042227" role="house"/>
+    <member type="node" ref="1751042224" role="house"/>
+    <member type="relation" ref="5758626" role="house"/>
+    <member type="relation" ref="5758630" role="house"/>
+    <member type="way" ref="387383821" role="house"/>
+    <member type="way" ref="406422490" role="house"/>
+    <member type="way" ref="406422492" role="house"/>
+    <member type="relation" ref="2181446" role="house"/>
+    <member type="way" ref="160122329" role="house"/>
+    <member type="relation" ref="2529433" role="house"/>
+    <member type="way" ref="187902205" role="house"/>
+    <member type="way" ref="468561704" role="house"/>
+    <member type="way" ref="160122269" role="house"/>
+    <member type="node" ref="4630850750" role="house"/>
+    <member type="way" ref="516852200" role="house"/>
+    <tag k="name" v="Дерибасівська вулиця"/>
+    <tag k="name:en" v="Derybasivska street"/>
+    <tag k="name:uk" v="Дерибасівська вулиця"/>
+    <tag k="type" v="associatedStreet"/>
+    <tag k="wikidata" v="Q1975755"/>
+    <tag k="wikipedia" v="uk:Дерибасівська вулиця"/>
+  </relation>
+  <relation id="7744483">
+    <member type="way" ref="365778678" role="from"/>
+    <member type="node" ref="317442798" role="via"/>
+    <member type="way" ref="103145385" role="to"/>
+    <tag k="restriction" v="no_straight_on"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="2181453">
+    <member type="way" ref="160122346" role="outer"/>
+    <member type="way" ref="163403920" role="inner"/>
+    <member type="way" ref="439534772" role="inner"/>
+    <tag k="building" v="yes"/>
+    <tag k="building:levels" v="4"/>
+    <tag k="name" v="Пасаж Менделевичів"/>
+    <tag k="name:en" v="Odesa Passage"/>
+    <tag k="name:pl" v="Pasaż"/>
+    <tag k="name:ru" v="Гостиница «Пассаж»"/>
+    <tag k="name:uk" v="Пасаж Менделевичів"/>
+    <tag k="tourism" v="attraction"/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="wikipedia" v="uk:Пасаж (Одеса)"/>
+  </relation>
+  <relation id="2459987">
+    <member type="way" ref="26492649" role="street"/>
+    <member type="way" ref="160122268" role="house"/>
+    <member type="way" ref="160122298" role="house"/>
+    <member type="way" ref="160122281" role="house"/>
+    <member type="way" ref="160122278" role="house"/>
+    <member type="way" ref="160122307" role="house"/>
+    <member type="way" ref="160122220" role="house"/>
+    <member type="node" ref="1751042216" role="house"/>
+    <member type="relation" ref="5758678" role="house"/>
+    <member type="relation" ref="2181448" role="house"/>
+    <member type="way" ref="38433885" role="house"/>
+    <tag k="name" v="провулок Івана Луценка"/>
+    <tag k="name:en" v="Ivana Lutsenka Lane"/>
+    <tag k="name:uk" v="провулок Івана Луценка"/>
+    <tag k="type" v="associatedStreet"/>
+  </relation>
+  <relation id="2459991">
+    <member type="node" ref="5685768779" role="house"/>
+    <member type="node" ref="5685768780" role="house"/>
+    <member type="way" ref="160116263" role="house"/>
+    <member type="way" ref="160116263" role="associated"/>
+    <member type="way" ref="160116269" role="house"/>
+    <member type="way" ref="160116264" role="house"/>
+    <member type="way" ref="386878751" role="house"/>
+    <member type="way" ref="160116251" role="house"/>
+    <member type="way" ref="160116246" role="house"/>
+    <member type="way" ref="160116247" role="house"/>
+    <member type="way" ref="160116254" role="house"/>
+    <member type="way" ref="160116257" role="house"/>
+    <member type="way" ref="160116260" role="house"/>
+    <member type="way" ref="571805957" role="house"/>
+    <member type="way" ref="160116262" role="house"/>
+    <member type="way" ref="160116272" role="house"/>
+    <member type="way" ref="163285960" role="street"/>
+    <member type="way" ref="4423500" role="street"/>
+    <member type="way" ref="386827577" role="house"/>
+    <member type="way" ref="386827572" role="house"/>
+    <member type="way" ref="386827570" role="house"/>
+    <member type="way" ref="386878749" role="house"/>
+    <member type="way" ref="386878750" role="house"/>
+    <member type="way" ref="221876474" role="house"/>
+    <member type="way" ref="160116259" role="house"/>
+    <member type="way" ref="386878742" role="house"/>
+    <member type="way" ref="597036792" role="house"/>
+    <tag k="name" v="Гаванна вулиця"/>
+    <tag k="name:en" v="Havanna Street"/>
+    <tag k="name:ru" v="Гаванная улица"/>
+    <tag k="name:uk" v="Гаванна вулиця"/>
+    <tag k="type" v="associatedStreet"/>
+  </relation>
+  <relation id="2529433">
+    <member type="way" ref="440422479" role="outer"/>
+    <member type="way" ref="1183876132" role="outer"/>
+    <member type="way" ref="1183876129" role="outer"/>
+    <member type="way" ref="1183876130" role="outer"/>
+    <member type="way" ref="187791268" role="inner"/>
+    <tag k="addr:housenumber" v="27"/>
+    <tag k="addr:postcode" v="65026"/>
+    <tag k="building" v="apartments"/>
+    <tag k="building:levels" v="3"/>
+    <tag k="type" v="multipolygon"/>
+  </relation>
+  <relation id="6553502">
+    <member type="way" ref="187791267" role="outer"/>
+    <member type="way" ref="439216688" role="inner"/>
+    <member type="way" ref="439216686" role="inner"/>
+    <member type="way" ref="1183876130" role="inner"/>
+    <member type="way" ref="1183876131" role="inner"/>
+    <member type="way" ref="216607023" role="inner"/>
+    <tag k="highway" v="pedestrian"/>
+    <tag k="type" v="multipolygon"/>
+  </relation>
+  <relation id="7744484">
+    <member type="way" ref="26518157" role="from"/>
+    <member type="node" ref="317442798" role="via"/>
+    <member type="way" ref="103145385" role="to"/>
+    <tag k="restriction" v="no_left_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+
+</osm>
