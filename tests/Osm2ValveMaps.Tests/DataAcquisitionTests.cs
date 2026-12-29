@@ -85,8 +85,15 @@ public class DataAcquisitionTests
 			Assert.Equal(4, record.NumFloors);
 			Assert.Equal("apartments", record.Subtype);
 			Assert.NotNull(record.Coordinates);
-			Assert.True(record.Coordinates!.Max(c => c.Lon) >= bounds.MinLon && record.Coordinates.Min(c => c.Lon) <= bounds.MaxLon);
-			Assert.True(record.Coordinates.Max(c => c.Lat) >= bounds.MinLat && record.Coordinates.Min(c => c.Lat) <= bounds.MaxLat);
+			Assert.All(record.Coordinates!, coordinate =>
+			{
+				Assert.InRange(coordinate.Lon, bounds.MinLon - 1e-7, bounds.MaxLon + 1e-7);
+				Assert.InRange(coordinate.Lat, bounds.MinLat - 1e-7, bounds.MaxLat + 1e-7);
+			});
+			Assert.Equal(bounds.MinLon, record.Coordinates!.Min(c => c.Lon), 6);
+			Assert.Equal(bounds.MaxLon, record.Coordinates.Max(c => c.Lon), 6);
+			Assert.Equal(bounds.MinLat, record.Coordinates.Min(c => c.Lat), 6);
+			Assert.Equal(bounds.MaxLat, record.Coordinates.Max(c => c.Lat), 6);
 			Assert.Contains("2026-12-16.1/buildings.pmtiles", handler.PmtilesPaths.Distinct().Single());
 			Assert.True(handler.PmtilesRequestCount > 1, "PMTiles fetch should use header, directory and tile range requests.");
 		}
@@ -95,6 +102,36 @@ public class DataAcquisitionTests
 			if (Directory.Exists(directory))
 				Directory.Delete(directory, recursive: true);
 		}
+	}
+
+	[Fact]
+	public void DecodeBuildings_ClipsFootprintsToSelectionBoundsAndDropsOutsideOnes()
+	{
+		uint tileX = DataAcquisitionService.LongitudeLatitudeToTile(19.04, 47.50, Zoom).X;
+		uint tileY = DataAcquisitionService.LongitudeLatitudeToTile(19.04, 47.50, Zoom).Y;
+		const uint extent = 4096;
+		byte[] mvt = EncodeTile("building",
+		[
+			BuildingFeature("inside", [1000, 1000, 3000, 1000, 3000, 3000, 1000, 3000], extent, height: 9),
+			BuildingFeature("outside", [3300, 3300, 3900, 3300, 3900, 3900, 3300, 3900], extent),
+		]);
+		double centerLon = MvtDecoder.TileXToLongitude(Zoom, tileX, 2048.0 / extent);
+		double centerLat = MvtDecoder.TileYToLatitude(Zoom, tileY, 2048.0 / extent);
+		var bounds = new GeoSelection(centerLat - 0.0004, centerLat + 0.0004, centerLon - 0.0005, centerLon + 0.0005);
+
+		MvtBuilding clipped = Assert.Single(MvtDecoder.DecodeBuildings(mvt, Zoom, tileX, tileY, bounds));
+
+		Assert.Equal("inside", clipped.Id);
+		Assert.Equal(9, clipped.Height);
+		Assert.All(clipped.Ring, point =>
+		{
+			Assert.InRange(point.Lon, bounds.MinLon - 1e-12, bounds.MaxLon + 1e-12);
+			Assert.InRange(point.Lat, bounds.MinLat - 1e-12, bounds.MaxLat + 1e-12);
+		});
+		Assert.Equal(bounds.MinLon, clipped.Ring.Min(p => p.Lon), 9);
+		Assert.Equal(bounds.MaxLon, clipped.Ring.Max(p => p.Lon), 9);
+		Assert.Equal(bounds.MinLat, clipped.Ring.Min(p => p.Lat), 9);
+		Assert.Equal(bounds.MaxLat, clipped.Ring.Max(p => p.Lat), 9);
 	}
 
 	[Fact]

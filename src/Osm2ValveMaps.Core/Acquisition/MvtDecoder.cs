@@ -107,9 +107,13 @@ internal static class MvtDecoder
 			if (building is null)
 				continue;
 
-			if (!Intersects(building.Ring, bounds))
+			// A tile covers more than the selected area: clip each footprint to the box instead of
+			// keeping the whole building, otherwise the downloaded file extends the map bounds to
+			// the tile edges.
+			List<(double Lon, double Lat)>? clipped = ClipToBounds(building.Ring, bounds);
+			if (clipped is null)
 				continue;
-			output.Add(building);
+			output.Add(building with { Ring = clipped });
 		}
 	}
 
@@ -274,20 +278,94 @@ internal static class MvtDecoder
 		return sum * 0.5;
 	}
 
-	private static bool Intersects(IReadOnlyList<(double Lon, double Lat)> ring, GeoSelection bounds)
+	/// <summary>
+	/// Clips a footprint ring to the selection box with Sutherland-Hodgman. Returns null when the
+	/// footprint has no area inside the box.
+	/// </summary>
+	private static List<(double Lon, double Lat)>? ClipToBounds(
+		IReadOnlyList<(double Lon, double Lat)> ring,
+		GeoSelection bounds)
 	{
-		double minLon = double.MaxValue, maxLon = double.MinValue;
-		double minLat = double.MaxValue, maxLat = double.MinValue;
-		foreach ((double lon, double lat) in ring)
+		var polygon = ring.ToList();
+		polygon = ClipAgainst(polygon,
+			point => point.Lon >= bounds.MinLon,
+			(a, b) => IntersectVertical(a, b, bounds.MinLon));
+		polygon = ClipAgainst(polygon,
+			point => point.Lon <= bounds.MaxLon,
+			(a, b) => IntersectVertical(a, b, bounds.MaxLon));
+		polygon = ClipAgainst(polygon,
+			point => point.Lat >= bounds.MinLat,
+			(a, b) => IntersectHorizontal(a, b, bounds.MinLat));
+		polygon = ClipAgainst(polygon,
+			point => point.Lat <= bounds.MaxLat,
+			(a, b) => IntersectHorizontal(a, b, bounds.MaxLat));
+		if (polygon.Count < 3)
+			return null;
+
+		var cleaned = new List<(double Lon, double Lat)>(polygon.Count);
+		foreach ((double lon, double lat) in polygon)
 		{
-			if (lon < minLon) minLon = lon;
-			if (lon > maxLon) maxLon = lon;
-			if (lat < minLat) minLat = lat;
-			if (lat > maxLat) maxLat = lat;
+			if (cleaned.Count == 0 || !NearlyEqual(cleaned[^1], (lon, lat)))
+				cleaned.Add((lon, lat));
 		}
-		return maxLon >= bounds.MinLon && minLon <= bounds.MaxLon
-			&& maxLat >= bounds.MinLat && minLat <= bounds.MaxLat;
+		if (cleaned.Count > 1 && NearlyEqual(cleaned[0], cleaned[^1]))
+			cleaned.RemoveAt(cleaned.Count - 1);
+		if (cleaned.Count < 3 || Math.Abs(SignedArea(cleaned)) < 1e-18)
+			return null;
+		return cleaned;
 	}
+
+	private static List<(double Lon, double Lat)> ClipAgainst(
+		List<(double Lon, double Lat)> polygon,
+		Func<(double Lon, double Lat), bool> inside,
+		Func<(double Lon, double Lat), (double Lon, double Lat), (double Lon, double Lat)> intersect)
+	{
+		if (polygon.Count == 0)
+			return polygon;
+		var output = new List<(double Lon, double Lat)>(polygon.Count + 4);
+		for (int i = 0; i < polygon.Count; i++)
+		{
+			(double Lon, double Lat) current = polygon[i];
+			(double Lon, double Lat) next = polygon[(i + 1) % polygon.Count];
+			bool currentInside = inside(current);
+			bool nextInside = inside(next);
+			if (currentInside && nextInside)
+			{
+				output.Add(next);
+			}
+			else if (currentInside)
+			{
+				output.Add(intersect(current, next));
+			}
+			else if (nextInside)
+			{
+				output.Add(intersect(current, next));
+				output.Add(next);
+			}
+		}
+		return output;
+	}
+
+	private static (double Lon, double Lat) IntersectVertical(
+		(double Lon, double Lat) a,
+		(double Lon, double Lat) b,
+		double lon)
+	{
+		double t = (lon - a.Lon) / (b.Lon - a.Lon);
+		return (lon, a.Lat + (b.Lat - a.Lat) * t);
+	}
+
+	private static (double Lon, double Lat) IntersectHorizontal(
+		(double Lon, double Lat) a,
+		(double Lon, double Lat) b,
+		double lat)
+	{
+		double t = (lat - a.Lat) / (b.Lat - a.Lat);
+		return (a.Lon + (b.Lon - a.Lon) * t, lat);
+	}
+
+	private static bool NearlyEqual((double Lon, double Lat) a, (double Lon, double Lat) b) =>
+		Math.Abs(a.Lon - b.Lon) < 1e-12 && Math.Abs(a.Lat - b.Lat) < 1e-12;
 
 	private static string? ReadStringAttribute(LayerInfo layer, List<uint> tags, string name)
 	{
