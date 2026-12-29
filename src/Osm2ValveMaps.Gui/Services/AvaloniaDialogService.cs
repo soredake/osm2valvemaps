@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Osm2ValveMaps.Gui.ViewModels;
+using Osm2ValveMaps.Gui.Views;
 
 namespace Osm2ValveMaps.Gui.Services;
 
@@ -29,24 +31,69 @@ public sealed class AvaloniaDialogService(Func<Window?> ownerAccessor) : IDialog
 		return files.Count == 0 ? null : files[0].TryGetLocalPath();
 	}
 
+	public async Task<string?> PickOvertureFileAsync(string startDirectory)
+	{
+		Window? owner = ownerAccessor();
+		if (owner is null)
+			return null;
+
+		IStorageFolder? suggested = await TryGetStartFolderAsync(owner, startDirectory);
+		var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+		{
+			Title = "Choose Overture buildings file",
+			AllowMultiple = false,
+			SuggestedStartLocation = suggested,
+			FileTypeFilter =
+			[
+				new FilePickerFileType("Overture buildings GeoJSON") { Patterns = ["*.geojson", "*.geojsonseq", "*.ndjson"] },
+				new FilePickerFileType("JSON files") { Patterns = ["*.json"] },
+				FilePickerFileTypes.All
+			]
+		});
+
+		return files.Count == 0 ? null : files[0].TryGetLocalPath();
+	}
+
+	public async Task ShowGetMapDataAsync(MapDataViewModel viewModel)
+	{
+		Window? owner = ownerAccessor();
+		if (owner is null)
+			return;
+
+		var dialog = new MapDataWindow { DataContext = viewModel };
+		void CloseDialog() => dialog.Close();
+		viewModel.RequestClose += CloseDialog;
+		try
+		{
+			await dialog.ShowDialog(owner);
+		}
+		finally
+		{
+			viewModel.RequestClose -= CloseDialog;
+		}
+	}
+
+	private static async Task<IStorageFolder?> TryGetStartFolderAsync(Window owner, string? startDirectory)
+	{
+		if (string.IsNullOrWhiteSpace(startDirectory))
+			return null;
+		try
+		{
+			return await owner.StorageProvider.TryGetFolderFromPathAsync(startDirectory);
+		}
+		catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
+		{
+			return null;
+		}
+	}
+
 	public async Task<string?> PickDirectoryAsync(string startDirectory)
 	{
 		Window? owner = ownerAccessor();
 		if (owner is null)
 			return null;
 
-		IStorageFolder? suggested = null;
-		if (!string.IsNullOrWhiteSpace(startDirectory))
-		{
-			try
-			{
-				suggested = await owner.StorageProvider.TryGetFolderFromPathAsync(startDirectory);
-			}
-			catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
-			{
-				suggested = null;
-			}
-		}
+		IStorageFolder? suggested = await TryGetStartFolderAsync(owner, startDirectory);
 
 		var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
 		{

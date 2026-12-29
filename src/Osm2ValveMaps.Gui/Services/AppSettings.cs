@@ -20,6 +20,8 @@ public sealed class AppSettings
 	public bool ExportVmf { get; set; } = true;
 	public bool ExportMap { get; set; }
 	public bool ExportObj { get; set; }
+	public string? OverturePath { get; set; }
+	public bool AddOvertureBuildings { get; set; } = true;
 	public bool ImportRoads { get; set; } = true;
 	public bool ImportVegetation { get; set; } = true;
 	/// <summary>Enabled import layers mask (<see cref="OsmLayerSet.AllMask"/> = all layers on).</summary>

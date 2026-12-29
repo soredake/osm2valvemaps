@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Osm2ValveMaps.Core;
+using Osm2ValveMaps.Core.Acquisition;
 using Osm2ValveMaps.Gui.Services;
 
 namespace Osm2ValveMaps.Gui.ViewModels;
@@ -25,8 +26,11 @@ public partial class MainWindowViewModel : ObservableObject
 	private readonly IDialogService _dialogs;
 	private readonly TimeSpan _analysisDebounce;
 	private readonly AppSettings _settings;
+	private IDataAcquisitionService? _dataService;
 
 	private LoadedMap? _loadedMap;
+	private LoadedMap? _baseLoadedMap;
+	private CancellationTokenSource? _overtureCts;
 	private CancellationTokenSource? _loadCts;
 	private CancellationTokenSource? _analysisCts;
 	private CancellationTokenSource? _exportCts;
@@ -185,6 +189,18 @@ public partial class MainWindowViewModel : ObservableObject
 	public partial string InputFileName { get; set; } = "No file selected";
 
 	[ObservableProperty]
+	public partial string OverturePath { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial bool AddOvertureBuildings { get; set; } = true;
+
+	public bool HasOverture => !string.IsNullOrWhiteSpace(OverturePath);
+
+	public string OvertureFileName => HasOverture
+		? Path.GetFileName(OverturePath.Trim())
+		: "No Overture file selected";
+
+	[ObservableProperty]
 	public partial string MapDetails { get; set; } = string.Empty;
 
 	[ObservableProperty]
@@ -229,6 +245,8 @@ public partial class MainWindowViewModel : ObservableObject
 	public bool IsBusy => IsLoading || IsAnalyzing || IsExporting || IsCompiling;
 	public bool CanOpen => !IsLoading && !IsExporting && !IsCompiling;
 	public bool CanEditSettings => !IsLoading && !IsExporting && !IsCompiling;
+	public bool CanEditOverture => !IsLoading && !IsExporting && !IsCompiling;
+	public bool CanDownloadData => !IsBusy;
 	public bool HasMap => _loadedMap is not null;
 	public bool ShowNoMap => _loadedMap is null;
 	public bool HasSelectedFormat => ExportVmf || ExportMap || ExportObj;
@@ -278,11 +296,13 @@ public partial class MainWindowViewModel : ObservableObject
 		IDialogService dialogs,
 		TimeSpan? analysisDebounce = null,
 		ICompilationService? compiler = null,
-		IGameLauncher? gameLauncher = null)
+		IGameLauncher? gameLauncher = null,
+		IDataAcquisitionService? dataService = null)
 	{
 		_service = service ?? throw new ArgumentNullException(nameof(service));
 		_compiler = compiler ?? new CompilationService();
 		_gameLauncher = gameLauncher ?? new GameLaunchService();
+		_dataService = dataService;
 		_settingsStore = settingsStore ?? throw new ArgumentNullException(nameof(settingsStore));
 		_dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
 		_analysisDebounce = analysisDebounce ?? TimeSpan.FromMilliseconds(250);
@@ -345,6 +365,8 @@ public partial class MainWindowViewModel : ObservableObject
 			LightDataKbText = _settings.LightDataKbText ?? string.Empty;
 			OnlyEntities = _settings.OnlyEntities;
 			IncrementalRad = _settings.IncrementalRad;
+			OverturePath = _settings.OverturePath ?? string.Empty;
+			AddOvertureBuildings = _settings.AddOvertureBuildings;
 			SelectedProfile = AllProfiles.FirstOrDefault(option => option.Target == _settings.Profile) ?? AllProfiles[0];
 			normalized = NormalizeFormatsForProfile(preferPrimary: false);
 			if (LinkCampaign && (!TileEnabled || !SupportsMap))
@@ -732,6 +754,8 @@ public partial class MainWindowViewModel : ObservableObject
 		_settings.LightDataKbText = LightDataKbText ?? string.Empty;
 		_settings.OnlyEntities = OnlyEntities;
 		_settings.IncrementalRad = IncrementalRad;
+		_settings.OverturePath = NormalizeOptional(OverturePath);
+		_settings.AddOvertureBuildings = AddOvertureBuildings;
 		_settingsStore.Save(_settings);
 	}
 
@@ -760,13 +784,255 @@ public partial class MainWindowViewModel : ObservableObject
 		await LoadFileAsync(path);
 	}
 
+	private IDataAcquisitionService GetDataService() => _dataService ??= new DataAcquisitionService();
+
+	[RelayCommand]
+	private async Task GetMapDataAsync()
+	{
+		if (!CanDownloadData)
+			return;
+
+		try
+		{
+			var dialogViewModel = new MapDataViewModel(GetDataService(), _dialogs, CurrentDirectoryHint(), SuggestedDataName());
+			await _dialogs.ShowGetMapDataAsync(dialogViewModel);
+			if (dialogViewModel.Result is not { } result)
+				return;
+			await ApplyDownloadedDataAsync(result);
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			AddUiError("data.dialog.failed", $"Could not get map data: {ex.Message}");
+			StatusMessage = $"Could not get map data: {ex.Message}";
+		}
+	}
+
+	private async Task ApplyDownloadedDataAsync(DataDownloadResult result)
+	{
+		string? directory = result.OsmPath is not null
+			? Path.GetDirectoryName(result.OsmPath)
+			: result.OverturePath is not null ? Path.GetDirectoryName(result.OverturePath) : null;
+		if (!string.IsNullOrWhiteSpace(directory))
+			OutputDirectory = directory;
+
+		if (result.OsmPath is not null)
+		{
+			bool previous = _suppressSettings;
+			_suppressSettings = true;
+			try
+			{
+				OverturePath = result.OverturePath ?? string.Empty;
+			}
+			finally
+			{
+				_suppressSettings = previous;
+			}
+			SaveSettings();
+			await LoadFileAsync(result.OsmPath);
+			return;
+		}
+
+		if (result.OverturePath is not null)
+		{
+			OverturePath = result.OverturePath;
+			if (_baseLoadedMap is null)
+				StatusMessage = $"Downloaded Overture buildings to {Path.GetFileName(result.OverturePath)}. Open an OSM file to convert with them.";
+		}
+	}
+
+	private string CurrentDirectoryHint()
+	{
+		if (!string.IsNullOrWhiteSpace(OutputDirectory))
+			return OutputDirectory;
+		if (!string.IsNullOrWhiteSpace(InputPath))
+		{
+			try
+			{
+				string? directory = Path.GetDirectoryName(Path.GetFullPath(InputPath));
+				if (!string.IsNullOrWhiteSpace(directory))
+					return directory;
+			}
+			catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+			{
+				// Fall back to the documents folder.
+			}
+		}
+
+		return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+	}
+
+	private string SuggestedDataName()
+	{
+		if (string.IsNullOrWhiteSpace(InputPath))
+			return "map";
+		string name = Path.GetFileName(InputPath);
+		foreach (string suffix in new[] { ".osm.pbf", ".pbf", ".osm" })
+		{
+			if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+			{
+				name = name[..^suffix.Length];
+				break;
+			}
+		}
+		return string.IsNullOrWhiteSpace(name) ? "map" : name;
+	}
+
+	[RelayCommand]
+	private async Task ChooseOvertureFileAsync()
+	{
+		if (!CanEditOverture)
+			return;
+
+		string? path;
+		try
+		{
+			path = await _dialogs.PickOvertureFileAsync(CurrentDirectoryHint());
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			AddUiError("dialog.failed", $"Could not open the file picker: {ex.Message}");
+			return;
+		}
+
+		if (string.IsNullOrWhiteSpace(path))
+			return;
+		OverturePath = path;
+	}
+
+	[RelayCommand]
+	private void ClearOvertureFile()
+	{
+		if (!CanEditOverture || !HasOverture)
+			return;
+		OverturePath = string.Empty;
+	}
+
+	partial void OnOverturePathChanged(string value)
+	{
+		OnPropertyChanged(nameof(HasOverture));
+		OnPropertyChanged(nameof(OvertureFileName));
+		if (!_suppressSettings)
+			SaveSettings();
+		if (!_suppressSettings && CanEditOverture && _baseLoadedMap is not null)
+			_ = ReapplyOvertureAsync();
+	}
+
+	partial void OnAddOvertureBuildingsChanged(bool value)
+	{
+		if (!_suppressSettings)
+			SaveSettings();
+		if (!_suppressSettings && CanEditOverture && _baseLoadedMap is not null && HasOverture)
+			_ = ReapplyOvertureAsync();
+	}
+
+	private static LoadedMap ApplyOverture(LoadedMap map, string? overturePath, bool addMissingFootprints, CancellationToken ct)
+	{
+		if (string.IsNullOrWhiteSpace(overturePath))
+			return map;
+
+		ct.ThrowIfCancellationRequested();
+		string fullPath;
+		try
+		{
+			fullPath = Path.GetFullPath(overturePath.Trim());
+		}
+		catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+		{
+			throw new InvalidDataException($"The Overture file path is not valid: {ex.Message}", ex);
+		}
+
+		if (!File.Exists(fullPath))
+			throw new FileNotFoundException($"The Overture file '{Path.GetFileName(fullPath)}' was not found.", fullPath);
+
+		string content = File.ReadAllText(fullPath);
+		ct.ThrowIfCancellationRequested();
+		List<OvertureBuildingRecord> records = OvertureBuildingEnricher.ParseOvertureGeoJson(content);
+		if (records.Count == 0)
+			throw new InvalidDataException("The Overture file contains no building footprints.");
+		OsmMap enriched = OvertureBuildingEnricher.EnrichMap(map.Map, records, addMissingFootprints);
+		return map.WithMap(enriched);
+	}
+
+	private async Task ReapplyOvertureAsync()
+	{
+		LoadedMap? baseMap = _baseLoadedMap;
+		if (baseMap is null)
+			return;
+
+		CancelAnalysis();
+		_overtureCts?.Cancel();
+		_overtureCts?.Dispose();
+		var cts = new CancellationTokenSource();
+		_overtureCts = cts;
+		string overturePath = OverturePath;
+		bool addMissing = AddOvertureBuildings;
+		bool readyForAnalysis = false;
+
+		IsLoading = true;
+		IsProgressIndeterminate = true;
+		ProgressValue = 0;
+		StatusMessage = string.IsNullOrWhiteSpace(overturePath)
+			? "Removing Overture buildings..."
+			: $"Adding Overture buildings from {Path.GetFileName(overturePath.Trim())}...";
+		NotifyState();
+
+		try
+		{
+			LoadedMap enriched = await Task.Run(
+				() => ApplyOverture(baseMap, overturePath, addMissing, cts.Token), cts.Token);
+			if (cts.IsCancellationRequested || !ReferenceEquals(_overtureCts, cts) || !ReferenceEquals(_baseLoadedMap, baseMap))
+				return;
+
+			_loadedMap = enriched;
+			MapDetails = BuildMapDetails(enriched);
+			ProgressValue = 100;
+			readyForAnalysis = true;
+		}
+		catch (OperationCanceledException)
+		{
+			return;
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			if (!ReferenceEquals(_overtureCts, cts) || !ReferenceEquals(_baseLoadedMap, baseMap))
+				return;
+			_loadedMap = baseMap;
+			MapDetails = BuildMapDetails(baseMap);
+			AddUiError("overture.failed", $"Could not use Overture buildings: {ex.Message}");
+			StatusMessage = $"Could not use Overture buildings: {ex.Message}";
+			readyForAnalysis = true;
+		}
+		finally
+		{
+			if (ReferenceEquals(_overtureCts, cts))
+			{
+				_overtureCts = null;
+				IsLoading = false;
+				IsProgressIndeterminate = false;
+				OnPropertyChanged(nameof(HasMap));
+				NotifyState();
+				cts.Dispose();
+				if (readyForAnalysis)
+					await StartAnalysisAsync(useDebounce: false);
+			}
+			else
+			{
+				cts.Dispose();
+			}
+		}
+	}
+
 	private async Task LoadFileAsync(string path)
 	{
 		CancelAnalysis();
+		_overtureCts?.Cancel();
+		_overtureCts?.Dispose();
+		_overtureCts = null;
 		_loadCts?.Cancel();
 		_loadCts = null;
 
 		_loadedMap = null;
+		_baseLoadedMap = null;
 		OnPropertyChanged(nameof(HasMap));
 		_analysisVisibleIssues = [];
 		_exportIssues = [];
@@ -795,6 +1061,7 @@ public partial class MainWindowViewModel : ObservableObject
 		StatusMessage = $"Loading {InputFileName}...";
 		NotifyState();
 
+		LoadedMap? baseLoaded = null;
 		LoadedMap? loaded = null;
 		int progressFinished = 0;
 		try
@@ -806,8 +1073,27 @@ public partial class MainWindowViewModel : ObservableObject
 					&& ReferenceEquals(_loadCts, cts))
 					OnProgress(p);
 			});
-			loaded = await Task.Run(() => _service.Load(path, cts.Token, progress), cts.Token);
+			baseLoaded = await Task.Run(() => _service.Load(path, cts.Token, progress), cts.Token);
+			loaded = baseLoaded;
 			Interlocked.Exchange(ref progressFinished, 1);
+			if (!string.IsNullOrWhiteSpace(OverturePath))
+			{
+				StatusMessage = $"Adding Overture buildings from {Path.GetFileName(OverturePath.Trim())}...";
+				try
+				{
+					string overturePath = OverturePath;
+					bool addMissing = AddOvertureBuildings;
+					loaded = await Task.Run(() => ApplyOverture(loaded, overturePath, addMissing, cts.Token), cts.Token);
+				}
+				catch (OperationCanceledException)
+				{
+					throw;
+				}
+				catch (Exception ex) when (ex is not OutOfMemoryException)
+				{
+					AddUiError("overture.failed", $"Could not use Overture buildings: {ex.Message}");
+				}
+			}
 		}
 		catch (OperationCanceledException)
 		{
@@ -831,6 +1117,7 @@ public partial class MainWindowViewModel : ObservableObject
 			NotifyState();
 		}
 
+		_baseLoadedMap = baseLoaded;
 		_loadedMap = loaded;
 		ProgressValue = 100.0;
 		IsProgressIndeterminate = false;
@@ -1814,6 +2101,8 @@ public partial class MainWindowViewModel : ObservableObject
 		OnPropertyChanged(nameof(IsBusy));
 		OnPropertyChanged(nameof(CanOpen));
 		OnPropertyChanged(nameof(CanEditSettings));
+		OnPropertyChanged(nameof(CanEditOverture));
+		OnPropertyChanged(nameof(CanDownloadData));
 		OnPropertyChanged(nameof(HasMap));
 		OnPropertyChanged(nameof(ShowNoMap));
 		OnPropertyChanged(nameof(HasSelectedFormat));

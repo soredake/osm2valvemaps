@@ -1,0 +1,216 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Osm2ValveMaps.Gui.ViewModels"
+        xmlns:acq="using:Osm2ValveMaps.Core.Acquisition"
+        x:Class="Osm2ValveMaps.Gui.Views.MapDataWindow"
+        x:DataType="vm:MapDataViewModel"
+        Title="Get Map Data"
+        Width="780"
+        Height="760"
+        MinWidth="640"
+        MinHeight="580"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="#0B1118"
+        Foreground="#E6EDF3">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="CardBrush" Color="#16212C" />
+        <SolidColorBrush x:Key="BorderBrush" Color="#263647" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#93A4B8" />
+        <SolidColorBrush x:Key="SectionBrush" Color="#B8C7D9" />
+    </Window.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="24,20,24,14" Spacing="16">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Get Map Data" FontSize="24" FontWeight="SemiBold" />
+                    <TextBlock Text="Search for a place or enter a bounding box, then download OpenStreetMap and Overture building data straight into a folder."
+                               Foreground="{StaticResource MutedBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- Place search -->
+                <Border Background="{StaticResource CardBrush}"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14">
+                    <StackPanel Spacing="10" IsEnabled="{Binding CanEditInputs}">
+                        <TextBlock Text="1 · CHOOSE AN AREA" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SectionBrush}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox Grid.Column="0"
+                                     AutomationProperties.Name="Place search"
+                                     Text="{Binding PlaceQuery, Mode=TwoWay}"
+                                     PlaceholderText="Search for a city, address, or landmark (e.g. Budapest, Hungary)"
+                                     ToolTip.Tip="Place search uses the OpenStreetMap Nominatim service" />
+                            <Button Grid.Column="1"
+                                    Content="Search"
+                                    Command="{Binding SearchCommand}"
+                                    IsEnabled="{Binding CanSearch}"
+                                    MinWidth="92" />
+                        </Grid>
+
+                        <ComboBox ItemsSource="{Binding SearchResults}"
+                                  AutomationProperties.Name="Matching places"
+                                  SelectedItem="{Binding SelectedPlace, Mode=TwoWay}"
+                                  PlaceholderText="Matching places appear here"
+                                  HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="acq:PlaceSearchResult">
+                                    <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" MaxWidth="640" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <Grid ColumnDefinitions="Auto,96,Auto,*" ColumnSpacing="8">
+                            <TextBlock Grid.Column="0"
+                                       Text="Radius (km)"
+                                       VerticalAlignment="Center"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <TextBox Grid.Column="1"
+                                     AutomationProperties.Name="Radius in kilometres"
+                                     Text="{Binding RadiusKmText, Mode=TwoWay}"
+                                     ToolTip.Tip="Half the width of a square area around the selected place, in kilometres" />
+                            <Button Grid.Column="2"
+                                    Content="Apply radius around place"
+                                    Command="{Binding ApplyRadiusCommand}" />
+                            <TextBlock Grid.Column="3"
+                                       Text="1.5 km gives roughly a 3 km × 3 km area."
+                                       VerticalAlignment="Center"
+                                       FontSize="11"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Bounding box -->
+                <Border Background="{StaticResource CardBrush}"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="2 · FINE-TUNE THE BOUNDING BOX" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SectionBrush}" />
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8" IsEnabled="{Binding CanEditInputs}">
+                            <StackPanel Grid.Column="0" Spacing="4">
+                                <TextBlock Text="South latitude" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                                <TextBox AutomationProperties.Name="South latitude" Text="{Binding MinLatText, Mode=TwoWay}" PlaceholderText="47.4800" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="North latitude" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                                <TextBox AutomationProperties.Name="North latitude" Text="{Binding MaxLatText, Mode=TwoWay}" PlaceholderText="47.5200" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="4">
+                                <TextBlock Text="West longitude" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                                <TextBox AutomationProperties.Name="West longitude" Text="{Binding MinLonText, Mode=TwoWay}" PlaceholderText="19.0200" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Spacing="4">
+                                <TextBlock Text="East longitude" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                                <TextBox AutomationProperties.Name="East longitude" Text="{Binding MaxLonText, Mode=TwoWay}" PlaceholderText="19.0600" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding BoundsSummary}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Data sources and destination -->
+                <Border Background="{StaticResource CardBrush}"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14">
+                    <StackPanel Spacing="10" IsEnabled="{Binding CanEditInputs}">
+                        <TextBlock Text="3 · DATA AND DESTINATION" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SectionBrush}" />
+                        <CheckBox IsChecked="{Binding DownloadOsm, Mode=TwoWay}"
+                                  Content="OpenStreetMap data (.osm) — roads, buildings, land use, trees and more" />
+                        <CheckBox IsChecked="{Binding DownloadOverture, Mode=TwoWay}"
+                                  Content="Overture Buildings (.overture.geojson) — building footprints, heights and floor counts" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel Grid.Column="0" Spacing="4">
+                                <TextBlock Text="Output folder" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                                <TextBox AutomationProperties.Name="Output folder" Text="{Binding OutputDirectory, Mode=TwoWay}" PlaceholderText="Choose where the files should be saved" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Content="Browse..."
+                                    Command="{Binding BrowseDirectoryCommand}"
+                                    IsEnabled="{Binding CanBrowse}"
+                                    VerticalAlignment="Bottom" />
+                        </Grid>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="File name" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                            <TextBox AutomationProperties.Name="File name" Text="{Binding FileName, Mode=TwoWay}" PlaceholderText="map" />
+                        </StackPanel>
+                        <TextBlock Text="Saved as &lt;name&gt;.osm and &lt;name&gt;.overture.geojson. Existing files with those names are replaced when the download finishes."
+                                   FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Feedback -->
+                <Border Background="#2A171C"
+                        BorderBrush="#7F1D1D"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12,10"
+                        IsVisible="{Binding HasError}">
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               Foreground="#FCA5A5"
+                               TextWrapping="Wrap" />
+                </Border>
+
+                <StackPanel Spacing="6" IsVisible="{Binding HasStatus}">
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Foreground="{StaticResource MutedBrush}"
+                               TextWrapping="Wrap" />
+                    <ProgressBar Value="{Binding ProgressValue}"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 IsIndeterminate="{Binding IsProgressIndeterminate}"
+                                 IsVisible="{Binding IsDownloading}"
+                                 Height="6" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer actions -->
+        <Border Grid.Row="1"
+                Background="#111922"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="24,12">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0"
+                           Text="Downloaded OpenStreetMap data opens automatically, and Overture buildings are applied to it."
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           Foreground="{StaticResource MutedBrush}"
+                           TextWrapping="Wrap" />
+                <Button Grid.Column="1"
+                        Content="Close"
+                        Command="{Binding CloseCommand}"
+                        IsEnabled="{Binding CanClose}"
+                        MinWidth="92" />
+                <Button Grid.Column="2"
+                        Content="Cancel download"
+                        Command="{Binding CancelDownloadCommand}"
+                        IsVisible="{Binding CanCancel}"
+                        MinWidth="128" />
+                <Button Grid.Column="3"
+                        Classes="accent"
+                        Content="Download data"
+                        Command="{Binding DownloadCommand}"
+                        IsEnabled="{Binding CanDownload}"
+                        MinWidth="132" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

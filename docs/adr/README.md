@@ -9,6 +9,7 @@ these decisions support.
 | [ADR-0001](0001-use-avalonia-for-desktop-gui.md) | Accepted | Use Avalonia UI on .NET 10 for the cross-platform desktop GUI. |
 | [ADR-0002](0002-split-core-cli-gui-around-shared-conversion-service.md) | Accepted | Split Core, CLI, and GUI around a shared conversion service with structured issues and atomic file writes. |
 | [ADR-0003](0003-mvvm-background-conversion-and-preview.md) | Accepted | Use MVVM, background cancellable conversion, an explicit GUI profile, and a read-only custom-drawn 2D preview in v1. |
+| [ADR-0004](0004-in-app-map-data-acquisition.md) | Accepted | Add user-initiated in-app OpenStreetMap (Overpass) and Overture Buildings (PMTiles) downloads via **Get Map Data** and persisted Overture enrichment selection. |
 
 ## Conventions
 

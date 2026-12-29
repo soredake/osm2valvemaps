@@ -29,6 +29,8 @@ Decisions are recorded separately:
 | F8 | Keep CLI behavior and conversion semantics unchanged. | CLI flags, `osm2valvemaps` invocation name, format-aware profile defaults, output naming, and exit codes stay compatible. |
 | F9 | Optionally compile the exported MAP/VMF with the selected profile's compiler toolchain. | Compiler tools, game directory, BSP output directory, VIS, and RAD settings are configurable and persisted. |
 | F10 | Launch the newest compiled BSP in its target game. | Pass the BSP basename with `+map`; find common Steam installs by profile, allow common-folder/game-folder/executable overrides, and show launch errors in the issues panel. |
+| F11 | Download map data from inside the GUI with **Get Map Data**. | Search a place (Nominatim), adjust the bounding box or radius, then download OpenStreetMap data (`.osm` via Overpass) and/or Overture Buildings (`.overture.geojson` via Overture PMTiles vector tiles) to a chosen folder. |
+| F12 | Use Overture Buildings downloaded or picked in the GUI. | The chosen file is persisted in settings, applied automatically when an OSM map loads, and can be cleared to restore the base map before enrichment. |
 
 ### Out of scope for v1
 
@@ -36,7 +38,7 @@ Decisions are recorded separately:
 - Editing WAD files, editing map geometry/entities, or replacing a full map editor.
 - Terrain elevation, photorealistic rendering, or a replacement for Hammer, J.A.C.K., or TrenchBroom. A lightweight building-only axonometric preview is available as an optional mode; the 2D view remains the default for large maps.
 - Projects, batch conversion queues, or multi-document tabs.
-- Telemetry, online services, or automatic update checks.
+- Telemetry, automatic update checks, or online services other than the explicit **Get Map Data** download.
 
 ### Accepted scope decisions
 
@@ -44,6 +46,7 @@ Decisions are recorded separately:
 2. A single explicit profile selector (initially `hl2`, matching the default VMF export) applies to all selected formats allowed by that profile.
 3. Windows and Linux desktop builds are the first packaging targets. The code stays cross-platform; macOS packaging and signing can follow.
 4. One input map and one conversion at a time is sufficient. The latest compiled BSP can be launched in the matching target game.
+5. Network access is user-initiated only. **Get Map Data** contacts Nominatim, Overpass, Overture Maps release metadata, and Overture PMTiles over HTTPS when the user searches or starts a download (see [ADR-0004](adr/0004-in-app-map-data-acquisition.md)). No telemetry or background network traffic is added.
 
 ### Non-functional requirements
 
@@ -53,7 +56,7 @@ Decisions are recorded separately:
 | Performance | Keep the UI responsive during load, analysis, and export. The `testdata/ny_manhattan1.osm` fixture (8,425 buildings; about 3.4 s for a CLI MAP export at `--scale 0.095`) is the baseline performance workload. Target interactive pan/zoom on that fixture and under 500 MB working memory on development hardware. |
 | Responsiveness | All parsing, projection/partitioning, validation, and file IO run outside the UI thread. Cancellation is observed between phases and between buildings or formats; the UI acknowledges a cancel request immediately. |
 | Reliability | Validation errors never create output files. Each output is written to a temporary sibling file and moved into place only after it succeeds. Failures and cancellation remove temporary files and leave existing outputs untouched. |
-| Security and privacy | Fully local and offline: no network calls, telemetry, or subprocess execution. OSM XML remains untrusted input parsed with DTD processing prohibited and no external resolver. File paths go through .NET path APIs, and material/WAD values stay validated by the core. |
+| Security and privacy | Local and offline for conversion: no telemetry and no network calls except user-initiated **Get Map Data** searches and downloads over HTTPS. Downloaded OSM XML and Overture data remain untrusted input: OSM XML is parsed with DTD processing prohibited and no external resolver, and Overture features are validated while applying height/footprint enrichment. File paths go through .NET path APIs, downloads are written to temporary siblings and moved into place, and material/WAD values stay validated by the core. Compiler invocation remains the only subprocess execution. |
 | Accessibility | Keyboard-reachable controls, visible focus, screen-reader names on inputs and the preview, high-contrast theme support, and status conveyed by text or icons as well as colour. |
 | Maintainability | Core has no UI dependencies; CLI and GUI call the same conversion service. View models are unit-tested without a display. Existing core and CLI tests remain green. |
 | Availability and scale | Single-user desktop tool with no server, database, or concurrent-user target. |
@@ -197,7 +200,10 @@ Behavioral requirements of the service:
 ### Conversion flow
 
 1. **Open:** the view model asks the platform file picker for an `.osm` file. It
-   starts a cancellable background `Load`; the UI enters `Loading`.
+   starts a cancellable background `Load`; the UI enters `Loading`. Users can also
+   open **Get Map Data** to search a place and download `.osm` and/or Overture
+   Buildings files in-app; downloaded `.osm` files flow into this same Open path,
+   while Overture files are applied after the OSM load.
 2. **Loaded:** summary, warnings, and skipped-building count populate the input
    panel. Settings controls become available.
 3. **Analyze:** any change to profile, scale, rotation, WAD, or materials cancels the
@@ -214,7 +220,7 @@ Behavioral requirements of the service:
 
 ### Views and controls
 
-- **Main window:** toolbar with Open, output directory, Export, and Cancel; a settings
+- **Main window:** toolbar with Open, Get Map Data, output directory, Export, and Cancel; a settings
   sidebar; the map preview in the centre; a lower/right panel for input summary,
   issues, and output results. No modal conversion loop; all long work is observable
   from the main window.

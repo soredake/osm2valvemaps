@@ -302,3 +302,8 @@ measured limits.
   community list of current GoldSrc mapping tools.
 - [VDC Category:Third Party Tools](https://developer.valvesoftware.com/wiki/Category:Third_Party_Tools)
   — directory of community tools catalogued on VDC.
+
+- [Arnis](https://github.com/louis-e/arnis) — reference desktop app for map selection and in-app OSM/Overture acquisition.
+- [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) — OpenStreetMap query endpoint used by **Get Map Data**.
+- [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) — place-search endpoint policy.
+- [Overture Buildings schema](https://docs.overturemaps.org/schema/reference/buildings/building/) and [PMTiles v3 spec](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md) — Overture building attributes and vector tile archive format.

@@ -1,5 +1,6 @@
 using Osm2ValveMaps.Core;
 using Osm2ValveMaps.Gui.Services;
+using Osm2ValveMaps.Gui.ViewModels;
 
 namespace Osm2ValveMaps.Tests;
 
@@ -27,7 +28,11 @@ internal sealed class FakeSettingsStore : ISettingsStore
 internal sealed class FakeDialogService : IDialogService
 {
 	public string? NextOpenPath { get; set; }
+	public string? NextOverturePath { get; set; }
 	public string? NextDirectory { get; set; }
+	public Action<MapDataViewModel>? OnShowGetMapData { get; set; }
+	public int GetMapDataCalls { get; private set; }
+	public string? LastOvertureStartDirectory { get; private set; }
 	public Queue<OverwriteDecision> OverwriteDecisions { get; } = new();
 	public List<string> OverwriteMessages { get; } = [];
 	public int ConfirmCalls { get; private set; }
@@ -38,6 +43,19 @@ internal sealed class FakeDialogService : IDialogService
 	{
 		PickOpenCalls++;
 		return Task.FromResult(NextOpenPath);
+	}
+
+	public Task<string?> PickOvertureFileAsync(string startDirectory)
+	{
+		LastOvertureStartDirectory = startDirectory;
+		return Task.FromResult(NextOverturePath);
+	}
+
+	public Task ShowGetMapDataAsync(MapDataViewModel viewModel)
+	{
+		GetMapDataCalls++;
+		OnShowGetMapData?.Invoke(viewModel);
+		return Task.CompletedTask;
 	}
 
 	public Task<string?> PickDirectoryAsync(string startDirectory)

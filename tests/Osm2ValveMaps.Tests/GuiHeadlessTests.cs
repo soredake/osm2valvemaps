@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Osm2ValveMaps.Core;
+using Osm2ValveMaps.Core.Acquisition;
 using Osm2ValveMaps.Gui.Controls;
 using Osm2ValveMaps.Gui.Services;
 using Osm2ValveMaps.Gui.ViewModels;
@@ -48,6 +49,43 @@ public class GuiHeadlessTests
 			Assert.NotNull(window.CaptureRenderedFrame());
 			window.Close();
 		}, CancellationToken.None);
+	}
+
+	[Fact]
+	public async Task MapDataWindow_ConstructsAndRenders()
+	{
+		await _fixture.Session.Dispatch(() =>
+		{
+			var viewModel = new MapDataViewModel(new StubDataAcquisitionService(), new FakeDialogService(),
+				Path.GetTempPath(), "map");
+			viewModel.MinLatText = "47.49";
+			viewModel.MaxLatText = "47.51";
+			viewModel.MinLonText = "19.03";
+			viewModel.MaxLonText = "19.06";
+			var window = new MapDataWindow
+			{
+				DataContext = viewModel,
+				Width = 760,
+				Height = 820
+			};
+
+			window.Show();
+			Assert.NotNull(window.CaptureRenderedFrame());
+			Assert.Equal("map", viewModel.FileName);
+			window.Close();
+		}, CancellationToken.None);
+	}
+
+	private sealed class StubDataAcquisitionService : IDataAcquisitionService
+	{
+		public Task<IReadOnlyList<PlaceSearchResult>> SearchPlacesAsync(string query, CancellationToken ct = default) =>
+			Task.FromResult<IReadOnlyList<PlaceSearchResult>>([]);
+
+		public Task<DataDownloadResult> DownloadAsync(
+			DataDownloadRequest request,
+			IProgress<DataDownloadProgress>? progress = null,
+			CancellationToken ct = default) =>
+			throw new NotSupportedException();
 	}
 
 	[Fact]
