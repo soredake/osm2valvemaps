@@ -39,6 +39,15 @@ public class BspReaderTests
 	}
 
 	[Fact]
+	public void GoldSrc_Leaf_Records_Are_28_Bytes()
+	{
+		// GoldSrc dleaf_t is 28 bytes; a 40-byte reader rejects real compiled BSPs.
+		Assert.Equal(28, BspFile.LeafSize);
+		byte[] bytes = BuildSyntheticBsp();
+		Assert.Single(BspFile.Read(bytes).Leaves);
+	}
+
+	[Fact]
 	public void Rejects_Non_GoldSrc_Versions_With_A_Clear_Message()
 	{
 		byte[] bytes = BuildSyntheticBsp();

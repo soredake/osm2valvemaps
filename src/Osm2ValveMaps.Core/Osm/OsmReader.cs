@@ -599,13 +599,13 @@ public static class OsmReader
 			nodeVegetation.Add(veg);
 		}
 
-		if (nodeIsValid && ClassifyPoint(tags, out OsmPointKind kind, out OsmLayer layer))
+		if (nodeIsValid && OsmPointPipeline.TryClassify(tags, out OsmPointClassification classification))
 		{
 			pointFeatures.Add(new OsmPointFeature(
 				id,
 				id,
-				kind,
-				layer,
+				classification.Kind,
+				classification.Layer,
 				tags.TryGetValue(NameTag, out string? pointName) ? pointName : null,
 				tags.TryGetValue(TrafficSignalsDirectionTag, out string? dir1) ? dir1
 					: tags.TryGetValue(DirectionTag, out string? dir2) ? dir2 : null)
@@ -613,6 +613,8 @@ public static class OsmReader
 				Kerb = tags.TryGetValue("kerb", out string? kerb) ? kerb : null,
 				CrossingMarkings = tags.TryGetValue("crossing:markings", out string? markings) ? markings : null,
 				CrossingIsland = tags.TryGetValue("crossing:island", out string? island) && IsYes(island),
+				Variant = classification.Variant,
+				HeightMeters = classification.HeightMeters,
 			});
 		}
 
@@ -1446,164 +1448,6 @@ public static class OsmReader
 
 		// Keep unused-tag warnings away: naturalValue is retained for future layers.
 		_ = naturalValue;
-	}
-
-	/// <summary>Classifies a tagged node as an exportable point feature (sign, crossing, stop, gate, pole).</summary>
-	private static bool ClassifyPoint(IReadOnlyDictionary<string, string> tags, out OsmPointKind kind, out OsmLayer layer)
-	{
-		kind = default;
-		layer = OsmLayer.Nodes;
-
-		string Get(string key) => tags.TryGetValue(key, out string? value) ? value : string.Empty;
-
-		switch (Get(HighwayTag))
-		{
-			case "traffic_signals":
-				kind = OsmPointKind.TrafficSignals;
-				return true;
-			case "crossing":
-				kind = OsmPointKind.Crossing;
-				return true;
-			case "give_way":
-				kind = OsmPointKind.GiveWay;
-				return true;
-			case "stop":
-				kind = OsmPointKind.StopSign;
-				return true;
-			case "bus_stop":
-				kind = OsmPointKind.BusStop;
-				layer = OsmLayer.Amenities;
-				return true;
-		}
-
-		if (Get("public_transport") == "platform")
-		{
-			kind = OsmPointKind.BusStop;
-			layer = OsmLayer.Amenities;
-			return true;
-		}
-
-		switch (Get(RailwayTag))
-		{
-			case "tram_stop" or "station" or "halt":
-				kind = OsmPointKind.TramStop;
-				layer = OsmLayer.Amenities;
-				return true;
-			case "crossing" or "level_crossing" or "tram_level_crossing" or "tram_crossing":
-				kind = OsmPointKind.RailwayCrossing;
-				return true;
-			case "switch":
-				kind = OsmPointKind.RailwaySwitch;
-				return true;
-		}
-
-		// A stop_position on a tram line is already a tram_stop; only rail/road stop positions
-		// without a railway stop tag become the simple stop pole.
-		if (Get("public_transport") == "stop_position")
-		{
-			kind = OsmPointKind.StopPosition;
-			layer = OsmLayer.Amenities;
-			return true;
-		}
-
-		switch (Get(BarrierTag).ToLowerInvariant())
-		{
-			case "bollard":
-				kind = OsmPointKind.Bollard;
-				layer = OsmLayer.Boundaries;
-				return true;
-			case "block":
-				kind = OsmPointKind.Block;
-				layer = OsmLayer.Boundaries;
-				return true;
-			case "kerb":
-				kind = OsmPointKind.Kerb;
-				layer = OsmLayer.Boundaries;
-				return true;
-		}
-
-		if (Get(BarrierTag).Contains("gate", StringComparison.OrdinalIgnoreCase))
-		{
-			kind = OsmPointKind.Gate;
-			layer = OsmLayer.Boundaries;
-			return true;
-		}
-
-		if (Get("man_made") == "pole" || Get(PowerTag) == "pole")
-		{
-			kind = OsmPointKind.Pole;
-			layer = OsmLayer.PowerLines;
-			return true;
-		}
-
-		if (tags.ContainsKey("entrance"))
-		{
-			kind = OsmPointKind.Entrance;
-			layer = OsmLayer.IndoorMapping;
-			return true;
-		}
-
-		switch (Get("historic"))
-		{
-			case "memorial" or "monument":
-				kind = OsmPointKind.Memorial;
-				layer = OsmLayer.Amenities;
-				return true;
-		}
-
-		if (Get("tourism") == "artwork")
-		{
-			kind = OsmPointKind.Artwork;
-			layer = OsmLayer.Amenities;
-			return true;
-		}
-
-		if (Get(LeisureTag) == "park")
-		{
-			kind = OsmPointKind.ParkSign;
-			layer = OsmLayer.Amenities;
-			return true;
-		}
-
-		switch (Get("amenity").ToLowerInvariant())
-		{
-			case "bench":
-				kind = OsmPointKind.Bench;
-				layer = OsmLayer.Amenities;
-				return true;
-			case "cafe" or "restaurant" or "pub" or "bar" or "fast_food":
-				kind = OsmPointKind.Cafe;
-				layer = OsmLayer.Amenities;
-				return true;
-			case "toilets":
-				kind = OsmPointKind.Toilets;
-				layer = OsmLayer.Amenities;
-				return true;
-			case "waste_disposal" or "waste_basket":
-				kind = OsmPointKind.WasteBin;
-				layer = OsmLayer.Amenities;
-				return true;
-			case "pharmacy" or "bureau_de_change":
-				kind = OsmPointKind.ShopSign;
-				layer = OsmLayer.Amenities;
-				return true;
-		}
-
-		if (tags.ContainsKey("shop") || tags.ContainsKey("office"))
-		{
-			kind = OsmPointKind.ShopSign;
-			layer = OsmLayer.Amenities;
-			return true;
-		}
-
-		if (tags.ContainsKey("amenity") || tags.ContainsKey("tourism"))
-		{
-			kind = OsmPointKind.AmenityMarker;
-			layer = OsmLayer.Amenities;
-			return true;
-		}
-
-		return false;
 	}
 
 	/// <summary>True when a node-id sequence has at least three distinct nodes and can be read as a polygon ring.</summary>

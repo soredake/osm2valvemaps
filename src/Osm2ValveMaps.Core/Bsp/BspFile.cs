@@ -79,7 +79,8 @@ public sealed class BspFile
 	public const int TexInfoSize = 40;
 	public const int FaceSize = 20;
 	public const int ClipNodeSize = 8;
-	public const int LeafSize = 40;
+	// GoldSrc dleaf_t: contents/visofs (8) + mins/maxs (12) + marksurface counts (4) + ambient (4).
+	public const int LeafSize = 28;
 	public const int EdgeSize = 4;
 	public const int ModelSize = 64;
 

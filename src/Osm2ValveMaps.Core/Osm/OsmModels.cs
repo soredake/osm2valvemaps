@@ -621,7 +621,40 @@ public enum OsmPointKind
 	StopPosition,
 	Bollard,
 	Block,
-	Kerb
+	Kerb,
+
+	// Arnis "Everything else" families (amenities, street furniture, man_made, power,
+	// historic, emergency, advertising, tourism, doors).
+	DrinkingWater,
+	VendingMachine,
+	Atm,
+	RecyclingContainer,
+	BicycleParking,
+	Shelter,
+	Fountain,
+	PicnicTable,
+	Mast,
+	Chimney,
+	WaterTower,
+	Silo,
+	StorageTank,
+	WaterWell,
+	Lighthouse,
+	Crane,
+	SummitCross,
+	PowerTower,
+	WindTurbine,
+	SolarPanel,
+	WaysideCross,
+	WaysideShrine,
+	Pyramid,
+	FireHydrant,
+	Billboard,
+	AdvertisingColumn,
+	Flagpole,
+	PosterBox,
+	InformationBoard,
+	StreetLamp
 }
 
 /// <summary>A tagged OSM node classified for prop export.</summary>
@@ -649,6 +682,10 @@ public sealed class OsmPointFeature
 	public string? CrossingMarkings { get; init; }
 	/// <summary>True when a crossing has a refuge island (crossing:island=yes).</summary>
 	public bool CrossingIsland { get; init; }
+	/// <summary>Subtype tag captured by the matching processor: memorial/statue/obelisk, information=board/map, tower:type, shelter_type, etc.</summary>
+	public string? Variant { get; init; }
+	/// <summary>Parsed OSM height tag in metres when physically plausible; renderers fall back to realistic defaults.</summary>
+	public double? HeightMeters { get; init; }
 }
 
 /// <summary>A water polygon (natural=water, waterway=*bank) or linear waterway (river, stream, canal).</summary>

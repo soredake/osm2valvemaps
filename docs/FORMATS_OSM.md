@@ -184,26 +184,34 @@ is off, even if `vegetation` is on.
 | `landuse` | `landuse` in `residential`, `commercial`, `industrial`, `retail`, `construction`, `cemetery`, `garages`, `quarry`, `landfill`, `brownfield`; `leisure` in `park`, `garden`, `pitch`, `playground`, `sports_centre`, `stadium`, `nature_reserve`, `recreation_ground`; `amenity` in `parking`, `school`, `university`, `college`, `marketplace` | Ground patches. `landuse` wins over a `leisure`/`amenity` fallback. Grass surfaces (`IsGrassSurface`: parks, gardens, pitches, playgrounds, grass/meadow, etc.) use the grass material, `parking` uses the road material (`IsPavedSurface`), everything else the ground material. Multipolygon relations with these tags keep their inner rings as holes. A way that a building relation turns into a building is removed from the landuse list. |
 | `trees` | `natural=tree` nodes | Tree brushes in `.map`, `prop_static` models in `.vmf`. |
 | `vegetation` | `natural=wood`/`scrub`/`heath`, `landuse=forest` | Patch plus scattered trees. |
-| `amenities` | `amenity=*`, `tourism=*`, `historic=memorial/monument` nodes, `leisure=park` nodes, `shop=*`/`office=*` nodes, `public_transport=stop_position`, `public_transport=platform`, `highway=bus_stop`, `railway=tram_stop/station/halt` | Real-sized props: bench, cafe table with parasol, memorial, artwork, toilets, waste bin, shop sign, park board, stop pole, or a 1 m marker for other amenity/tourism values. |
-| `power lines` | `power=line/minor_line`, `power=pole` or `man_made=pole` nodes, `trolley_wire`; `voltage` parsed | Overhead ribbon at line height and pole props. |
+| `amenities` | `amenity=*`, `tourism=*`, `historic=memorial/monument/wayside_cross/wayside_shrine/pyramid/obelisk` nodes, `leisure=park/picnic_table/pavilion` nodes, `shop=*`/`office=*` nodes, `public_transport=stop_position`, `public_transport=platform`, `highway=bus_stop`, `railway=tram_stop/station/halt`, `man_made=mast/tower/chimney/water_tower/silo/storage_tank/water_well/lighthouse/crane/flagpole/summit_cross` nodes, `emergency=fire_hydrant`, `advertising=billboard/column/poster_box/flag` | Real-sized props: bench, cafe table with parasol, memorial, artwork, toilets, waste bin, shop sign, park board, stop pole, drinking water, vending machine, ATM, recycling container, bicycle parking, shelter, fountain, picnic table, mast, chimney, water tower, silo, storage tank, water well, lighthouse, crane, wayside cross/shrine, pyramid, fire hydrant, billboard, advertising column, poster box, flagpole, information board, or a 1 m marker for other amenity/tourism values. `variant` records `memorial`, `information`, `shelter_type`, `vending`, `recycling_type`, `bicycle_parking`, `tower:type`, `content`, `crane:type` and similar tags; a valid `height` (0 < h ≤ 1000 m) is parsed into `HeightMeters`. |
+| `power lines` | `power=line/minor_line`, `power=pole` or `man_made=pole` nodes, `power=tower/pylon` nodes, `power=generator` with `generator:source=wind/solar` (or `generator:method=wind-turbine`), `trolley_wire`; `voltage` parsed | Overhead ribbon at line height; pole, power tower, wind turbine and solar panel props. |
 | `boundaries` | `boundary=*` ways and relations (`admin_level` parsed); `barrier` in `wall`, `fence`, `hedge`, `retaining_wall`, `city_wall`, `guard_rail`, `barrier=*gate*`, `bollard`, `block`, `kerb` nodes | Painted ground lines (boundaries), low wall/fence ribbons (default heights by barrier type) and small props for bollards, blocks and kerbs. |
 | `addresses` | `addr:street`, `addr:housenumber`, building `name` | Carried on buildings; no extra geometry. |
-| `indoor mapping` | `indoor=*` areas and passages, `tunnel=building_passage`, nodes with `entrance` | Floor slab at `level × 3.0 m`, passage floor plus two walls. |
+| `indoor mapping` | `indoor=*` areas and passages, `tunnel=building_passage`, nodes with `entrance` or `door` | Floor slab at `level × 3.0 m`, passage floor plus two walls, door/entrance props. |
 | `relations` | `type=route` (member roles empty/`forward`/`backward`; `route_master` skipped), `type=restriction` with a `via` node | Route ribbons over member roads and railways/tram tracks (tram routes), restriction sign at `via`. Each route edge is filtered by its own midpoint under tiling. A street way shared by two route relations (one per direction) is drawn once: the ribbon has the same width, height and material for every route. |
-| `nodes` | `highway=traffic_signals/crossing/give_way/stop`, `railway=crossing/level_crossing/tram_level_crossing/tram_crossing/switch` | Post/plate, zebra stripes, barrier arm, switch box. |
+| `nodes` | `highway=traffic_signals/crossing/give_way/stop/street_lamp`, `railway=crossing/level_crossing/tram_level_crossing/tram_crossing/switch` | Post/plate, zebra stripes, barrier arm, switch box, street lamp. |
 
-Point features are collected from tagged nodes in `ClassifyPoint`. Only nodes
-whose coordinates are valid and that exist in the node table become features.
-Classification order (first match wins): highway signals/crossing/give_way/stop
-and `public_transport=platform`; railway stop/crossing/switch (so a
-`public_transport=stop_position` node with `railway=tram_stop` is still a
-`TramStop`); `public_transport=stop_position` → `StopPosition`;
-`barrier=bollard/block/kerb`; gates; poles; `entrance=*`; `historic=memorial/monument`
-→ `Memorial`; `tourism=artwork` → `Artwork`; `leisure=park` → `ParkSign`;
-`amenity=bench` → `Bench`; `cafe/restaurant/pub/bar/fast_food` → `Cafe`;
-`toilets` → `Toilets`; `waste_disposal/waste_basket` → `WasteBin`;
-`pharmacy/bureau_de_change`, any `shop=*` or `office=*` → `ShopSign`; any
-other `amenity`/`tourism` node → `AmenityMarker`.
+Point features are collected from tagged nodes by the ordered `OsmPointPipeline`,
+mirroring Arnis's element processors: one class per tag family in
+`Osm/Processing/`, first match wins. Only nodes whose coordinates are valid and
+that exist in the node table become features. Processor order: `highways`
+(signals, crossing, give_way, stop, bus_stop, street_lamp, `public_transport=platform`);
+`railways` (tram_stop/station/halt, crossings, switch, `public_transport=stop_position`,
+so a stop position with `railway=tram_stop` is still a `TramStop`); `barriers`
+(bollard, block, kerb, gates); `power` (pole, tower/pylon, wind/solar generator);
+`doors` (`entrance`/`door`); `historic` (memorial/monument/obelisk, wayside
+cross/shrine, pyramid, summit cross); `tourisms` (artwork, information board);
+`leisure` (park sign); `amenities` (bench, cafe, toilets, waste bin, shop sign,
+drinking water, vending machine, ATM, recycling, bicycle parking, shelter,
+fountain); `street_furniture` (picnic table, hut/pavilion shelter); `man_made`
+(mast/tower, chimney, water tower, silo, storage tank, well, lighthouse, crane);
+`emergency` (fire hydrant); `advertising` (billboard, column, poster box, flag,
+flagpole); and finally `fallback` (any `shop=*`/`office=*` → `ShopSign`, any
+other `amenity`/`tourism` node → `AmenityMarker`). Each match sets the point kind,
+its import layer (`amenities` for most property families, `power lines` for the
+power family and poles, `indoor mapping` for doors, `nodes` for signs/lamps,
+`boundaries` for barrier props), an optional `variant` and a parsed `height`.
 
 ## 8. Parser limits and gaps
 

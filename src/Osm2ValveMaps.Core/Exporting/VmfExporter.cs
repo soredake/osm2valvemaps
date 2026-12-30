@@ -5,6 +5,8 @@ public static class VmfExporter
 {
 	private const int LightmapScale = 32;
 	private const string Skyname = "sky_day01_01";
+	private const string DetailVbsp = "detail.vbsp";
+	private const string DetailMaterial = "detail/detailsprites";
 	private const double SourcePlayerSpawnHeight = 1.0; // Source player origin is at the feet.
 	private const double GoldSrcPlayerSpawnHeight = 36.0; // GoldSrc player hull is centred on the origin.
 
@@ -43,6 +45,8 @@ public static class VmfExporter
 		sw.Write("}\n");
 		sw.Write("world\n{\n");
 		sw.Write("\"id\" \"1\"\n\"classname\" \"worldspawn\"\n\"mapversion\" \"1\"\n\"skyname\" \"" + Skyname + "\"\n");
+		if (profile.Family == EngineFamily.Source)
+			sw.Write($"\"detailvbsp\" \"{DetailVbsp}\"\n\"detailmaterial\" \"{DetailMaterial}\"\n");
 
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
@@ -136,24 +140,30 @@ public static class VmfExporter
 		double bottomMeters = extent.BottomMeters + building.GroundHeightMeters;
 		double topMeters = extent.TopMeters + building.GroundHeightMeters;
 		bool pitched = RoofGeometry.IsPitched(building.Source.RoofShape);
-		double h1 = bottomMeters * unitsPerMeter;
 
-		foreach (Polygon part in building.Parts)
+		foreach (Polygon sourcePart in building.Parts)
 		{
+			Polygon? part = SimplifyVmfPolygon(sourcePart, unitsPerMeter);
+			if (part is null)
+				continue;
+
 			double roofHeight = pitched ? RoofGeometry.HeightMeters(building, part) : 0;
 			double eaveMeters = pitched
 				? RoofGeometry.EaveTopMeters(building.Source, bottomMeters, topMeters, roofHeight)
 				: topMeters;
-			double h2 = eaveMeters * unitsPerMeter;
+
+			// Local footprints are CCW in X/Z, but Hammer's +Y is north; reverse the ring so
+			// every wall plane normal points outward.
+			Polygon outline = part.EnsureCcw().Reversed();
 
 			sw.Write("solid\n{\n");
 			sw.Write($"\t\"id\" \"{nextId++}\"\n");
 			solidCount++;
 
-			for (int j = 0; j < part.Count; j++)
+			for (int j = 0; j < outline.Count; j++)
 			{
-				Vec3 a = part.At(j);
-				Vec3 b = part.At(j + 1);
+				Vec3 a = outline.At(j);
+				Vec3 b = outline.At(j + 1);
 
 				// Wall plane: two points at the bottom edge, one at the top of the next edge.
 				Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomMeters, unitsPerMeter);
@@ -164,34 +174,21 @@ public static class VmfExporter
 				WriteBuildingSide(sw, v1, v2, v3, uaxis, palette.Wall);
 			}
 
-			// Top and bottom planes use fixed triangles on the horizontal planes z = h2 / h1.
-			sw.Write("\tside\n\t{\n");
-			sw.Write($"\t\t\"plane\" \"({new Vec3(0, 50, h2)}) ({new Vec3(50, 50, h2)}) ({new Vec3(50, 0, h2)})\"\n");
-			sw.Write($"\t\t\"material\" \"{palette.Roof}\"\n");
-			sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
-			sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
-			sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
-			sw.Write("\t}\n");
-
-			sw.Write("\tside\n\t{\n");
-			sw.Write($"\t\t\"plane\" \"({new Vec3(0, 0, h1)}) ({new Vec3(50, 0, h1)}) ({new Vec3(50, 50, h1)})\"\n");
-			sw.Write($"\t\t\"material\" \"{palette.Ceiling}\"\n");
-			sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
-			sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
-			sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
-			sw.Write("\t}\n");
+			// One plane per horizontal cap: a convex brush cannot carry coplanar duplicate sides.
+			WriteCapSide(sw, outline, eaveMeters, palette.Roof, upward: true, unitsPerMeter);
+			WriteCapSide(sw, outline, bottomMeters, palette.Ceiling, upward: false, unitsPerMeter);
 
 			sw.Write("}\n");
 
 			if (pitched)
-				WriteRoofSolid(sw, part, eaveMeters, roofHeight, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
+				WriteRoofSolid(sw, outline, eaveMeters, roofHeight, palette.Roof, unitsPerMeter, ref nextId, ref solidCount);
 		}
 	}
 
 	/// <summary>Writes one pitched roof cap (pyramid) as a solid over a convex footprint part.</summary>
 	private static void WriteRoofSolid(
 		StreamWriter sw,
-		Polygon part,
+		Polygon outline,
 		double topMeters,
 		double roofHeightMeters,
 		string material,
@@ -199,35 +196,114 @@ public static class VmfExporter
 		ref long nextId,
 		ref int solidCount)
 	{
-		if (roofHeightMeters <= 0 || part.Count < 3)
+		if (roofHeightMeters <= 0 || outline.Count < 3)
 			return;
-		var points = new Vec3[part.Count];
-		for (int i = 0; i < part.Count; i++)
-			points[i] = part.At(i);
+		var points = new Vec3[outline.Count];
+		for (int i = 0; i < outline.Count; i++)
+			points[i] = outline.At(i);
 		Vec3 apexLocal = RoofGeometry.Apex(points);
 		Vec3 apex = ExportHelpers.ToMapCoordinates(apexLocal, topMeters + roofHeightMeters, unitsPerMeter);
 
 		sw.Write("solid\n{\n");
 		sw.Write($"\t\"id\" \"{nextId++}\"\n");
 		solidCount++;
-		for (int j = 0; j < part.Count; j++)
+		for (int j = 0; j < outline.Count; j++)
 		{
-			Vec3 a = part.At(j);
-			Vec3 b = part.At(j + 1);
+			Vec3 a = outline.At(j);
+			Vec3 b = outline.At(j + 1);
 			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, topMeters, unitsPerMeter);
 			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, topMeters, unitsPerMeter);
 			Vec3 uaxis = new Vec3(v2.X - v1.X, v2.Y - v1.Y, 0).Normalized();
 			WriteBuildingSide(sw, v1, v2, apex, uaxis, material);
 		}
-		double h = topMeters * unitsPerMeter;
-		sw.Write("\tside\n\t{\n");
-		sw.Write($"\t\t\"plane\" \"({new Vec3(0, 0, h)}) ({new Vec3(50, 0, h)}) ({new Vec3(50, 50, h)})\"\n");
-		sw.Write($"\t\t\"material\" \"{material}\"\n");
-		sw.Write("\t\t\"uaxis\" \"[1 0 0 0] 0.25\"\n");
-		sw.Write("\t\t\"vaxis\" \"[0 -1 0 0] 0.25\"\n");
-		sw.Write($"\t\t\"lightmapscale\" \"{LightmapScale}\"\n");
-		sw.Write("\t}\n");
+		WriteCapSide(sw, outline, topMeters, material, upward: false, unitsPerMeter);
 		sw.Write("}\n");
+	}
+
+	/// <summary>
+	/// Removes duplicate and near-collinear vertices. Adjacent collinear edges become two
+	/// coplanar side planes, which VBSP/BSP rejects as a duplicate plane in one brush.
+	/// </summary>
+	private static Polygon? SimplifyVmfPolygon(Polygon source, double unitsPerMeter)
+	{
+		if (source.Count < 3)
+			return null;
+
+		var vertices = new List<Vec3>(source.Count);
+		foreach (Vec3 vertex in source.Vertices)
+		{
+			var flat = new Vec3(vertex.X, 0, vertex.Z);
+			if (vertices.Count == 0 || Vec3.DistanceXZ(vertices[^1], flat) * unitsPerMeter > 1e-6)
+				vertices.Add(flat);
+		}
+		if (vertices.Count > 1 && Vec3.DistanceXZ(vertices[0], vertices[^1]) * unitsPerMeter <= 1e-6)
+			vertices.RemoveAt(vertices.Count - 1);
+
+		const double minimumAltitudeUnits = 0.01;
+		bool removed;
+		do
+		{
+			removed = false;
+			for (int i = 0; i < vertices.Count && vertices.Count >= 3; i++)
+			{
+				Vec3 previous = vertices[(i - 1 + vertices.Count) % vertices.Count];
+				Vec3 current = vertices[i];
+				Vec3 next = vertices[(i + 1) % vertices.Count];
+				double baseline = Vec3.DistanceXZ(previous, next);
+				double altitude = baseline <= 1e-9
+					? 0
+					: 2.0 * Math.Abs(Geometry2D.Area(previous, current, next)) / baseline;
+				if (altitude * unitsPerMeter <= minimumAltitudeUnits)
+				{
+					vertices.RemoveAt(i);
+					removed = true;
+					break;
+				}
+			}
+		}
+		while (removed && vertices.Count >= 3);
+
+		if (vertices.Count < 3)
+			return null;
+		Polygon simplified = new Polygon(vertices.ToArray()).EnsureCcw();
+		return Math.Abs(simplified.SignedArea()) * unitsPerMeter * unitsPerMeter > 1e-6 ? simplified : null;
+	}
+
+	/// <summary>Writes a horizontal cap plane through three non-collinear footprint vertices.</summary>
+	private static void WriteCapSide(
+		StreamWriter sw,
+		Polygon outline,
+		double heightMeters,
+		string material,
+		bool upward,
+		double unitsPerMeter)
+	{
+		if (!TryFindCapTriangle(outline, out Vec3 a, out Vec3 b, out Vec3 c))
+			return;
+
+		Vec3 v1 = ExportHelpers.ToMapCoordinates(a, heightMeters, unitsPerMeter);
+		Vec3 v2 = ExportHelpers.ToMapCoordinates(b, heightMeters, unitsPerMeter);
+		Vec3 v3 = ExportHelpers.ToMapCoordinates(c, heightMeters, unitsPerMeter);
+		// The outline is clockwise in Hammer XY, so (0,1,2) faces +Z; swap two points for -Z.
+		if (upward)
+			WriteFace(sw, v1, v2, v3, material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+		else
+			WriteFace(sw, v1, v3, v2, material, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
+	}
+
+	private static bool TryFindCapTriangle(Polygon outline, out Vec3 a, out Vec3 b, out Vec3 c)
+	{
+		a = outline.At(0);
+		for (int i = 1; i < outline.Count - 1; i++)
+		{
+			b = outline.At(i);
+			c = outline.At(i + 1);
+			if (Math.Abs(Geometry2D.Area(a, b, c)) > 1e-9)
+				return true;
+		}
+		b = default;
+		c = default;
+		return false;
 	}
 
 	private static void WriteBuildingSide(StreamWriter sw, Vec3 v1, Vec3 v2, Vec3 v3, Vec3 uaxis, string material)
@@ -417,32 +493,26 @@ public static class VmfExporter
 		double unitsPerMeter,
 		ref int solidCount)
 	{
+		Polygon? cleaned = SimplifyVmfPolygon(polygon, unitsPerMeter);
+		if (cleaned is null)
+			return;
+
+		// Local footprints are CCW in X/Z, but the exported Hammer Y axis points north.
+		// Reverse the ring so caps and walls all keep outward-pointing normals.
+		Polygon outline = cleaned.Reversed();
+
 		sw.Write("solid\n{\n");
 		sw.Write($"\t\"id\" \"{solidId}\"\n");
 
-		// Top face - triangulate from vertex 0
-		for (int i = 1; i < polygon.Count - 1; i++)
-		{
-			Vec3 top0 = ExportHelpers.ToMapCoordinates(polygon.At(0), topHeight, unitsPerMeter);
-			Vec3 top1 = ExportHelpers.ToMapCoordinates(polygon.At(i), topHeight, unitsPerMeter);
-			Vec3 top2 = ExportHelpers.ToMapCoordinates(polygon.At(i + 1), topHeight, unitsPerMeter);
-			WriteFace(sw, top0, top1, top2, topMaterial, new Vec3(1, 0, 0), new Vec3(0, -1, 0));
-		}
-
-		// Bottom face - triangulate from vertex 0 (reversed winding for correct normal)
-		for (int i = 1; i < polygon.Count - 1; i++)
-		{
-			Vec3 bottom0 = ExportHelpers.ToMapCoordinates(polygon.At(i + 1), bottomHeight, unitsPerMeter);
-			Vec3 bottom1 = ExportHelpers.ToMapCoordinates(polygon.At(i), bottomHeight, unitsPerMeter);
-			Vec3 bottom2 = ExportHelpers.ToMapCoordinates(polygon.At(0), bottomHeight, unitsPerMeter);
-			WriteFace(sw, bottom0, bottom1, bottom2, bottomMaterial, new Vec3(1, 0, 0), new Vec3(0, 1, 0));
-		}
+		// A convex brush face is a single plane; triangulating a cap would emit duplicate planes.
+		WriteCapSide(sw, outline, topHeight, topMaterial, upward: true, unitsPerMeter);
+		WriteCapSide(sw, outline, bottomHeight, bottomMaterial, upward: false, unitsPerMeter);
 
 		// Side faces
-		for (int i = 0; i < polygon.Count; i++)
+		for (int i = 0; i < outline.Count; i++)
 		{
-			Vec3 a = polygon.At(i);
-			Vec3 b = polygon.At(i + 1);
+			Vec3 a = outline.At(i);
+			Vec3 b = outline.At(i + 1);
 			Vec3 v1 = ExportHelpers.ToMapCoordinates(a, bottomHeight, unitsPerMeter);
 			Vec3 v2 = ExportHelpers.ToMapCoordinates(b, bottomHeight, unitsPerMeter);
 			Vec3 v3 = ExportHelpers.ToMapCoordinates(b, topHeight, unitsPerMeter);
@@ -601,10 +671,16 @@ public static class VmfExporter
 		ref long nextId,
 		ref int solidCount)
 	{
-		Polygon normalized = footprint.EnsureCcw();
+		Polygon? normalized = SimplifyVmfPolygon(footprint, unitsPerMeter);
+		if (normalized is null)
+			return;
 		IReadOnlyList<Polygon> parts = normalized.IsConvex() ? [normalized] : ConvexPartitioner.Partition(normalized);
-		foreach (Polygon part in parts)
-			WritePrismSolid(sw, nextId++, part, topHeight, bottomHeight, topMaterial, sideMaterial, bottomMaterial, unitsPerMeter, ref solidCount);
+		foreach (Polygon rawPart in parts)
+		{
+			Polygon? part = SimplifyVmfPolygon(rawPart, unitsPerMeter);
+			if (part is not null)
+				WritePrismSolid(sw, nextId++, part, topHeight, bottomHeight, topMaterial, sideMaterial, bottomMaterial, unitsPerMeter, ref solidCount);
+		}
 	}
 
 	private static void WriteLocalBoxSolid(
@@ -885,10 +961,32 @@ public static class VmfExporter
 				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.KerbLengthMeters, RealisticDimensions.KerbWidthMeters, RealisticDimensions.KerbHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
 				break;
 			default:
-				WriteLocalBoxSolid(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
+			{
+				IReadOnlyList<PointPropPart> parts = PointPropBuilder.Build(point);
+				if (parts.Count == 0)
+				{
+					WriteLocalBoxSolid(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
+					break;
+				}
+				foreach (PointPropPart part in parts)
+				{
+					double yaw = part.Across ? acrossYaw : alongYaw;
+					Vec3 center = RotateLocalOffset(pos, part.LocalX, part.LocalZ, yaw) with { Y = groundMeters };
+					WriteLocalBoxSolid(sw, center, part.BottomMeters, part.SizeXMeters, part.SizeZMeters, part.HeightMeters, PointMaterialForSlot(palette, part.Slot), unitsPerMeter, ref nextId, ref solidCount, yaw);
+				}
 				break;
+			}
 		}
 	}
+
+	private static string PointMaterialForSlot(MaterialPalette palette, PointPropSlot slot) => slot switch
+	{
+		PointPropSlot.Roof => palette.Roof,
+		PointPropSlot.Ground => palette.Ground,
+		PointPropSlot.Ceiling => palette.Ceiling,
+		PointPropSlot.RailSteel => palette.RailSteel,
+		_ => palette.Wall,
+	};
 
 	private static void ExportVegetationSolid(
 		StreamWriter sw,

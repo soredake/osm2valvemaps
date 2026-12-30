@@ -338,6 +338,56 @@ public class LayerImportTests
 	}
 
 	[Fact]
+	public void GrassLayer_AloneImportsGrassAndMeadow()
+	{
+		const string xml = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<osm version="0.6">
+			  <bounds minlat="0" minlon="0" maxlat="0.001" maxlon="0.001"/>
+			  <node id="1" lat="0.0001" lon="0.0001"/>
+			  <node id="2" lat="0.0001" lon="0.0002"/>
+			  <node id="3" lat="0.0002" lon="0.0002"/>
+			  <node id="4" lat="0.0002" lon="0.0001"/>
+			  <node id="5" lat="0.0003" lon="0.0003"/>
+			  <node id="6" lat="0.0003" lon="0.0004"/>
+			  <node id="7" lat="0.0004" lon="0.0004"/>
+			  <node id="8" lat="0.0004" lon="0.0003"/>
+			  <node id="9" lat="0.0005" lon="0.0005"/>
+			  <node id="10" lat="0.0005" lon="0.0006"/>
+			  <node id="11" lat="0.0006" lon="0.0006"/>
+			  <node id="12" lat="0.0006" lon="0.0005"/>
+			  <way id="10">
+			    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+			    <tag k="landuse" v="grass"/>
+			  </way>
+			  <way id="11">
+			    <nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/><nd ref="5"/>
+			    <tag k="landuse" v="meadow"/>
+			  </way>
+			  <way id="12">
+			    <nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="12"/><nd ref="9"/>
+			    <tag k="landuse" v="forest"/>
+			  </way>
+			</osm>
+			""";
+		OsmMap map = OsmReader.LoadXml(xml);
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+
+		MapLayout grassOnly = MapLayout.Build(map, projection, layers: OsmLayerSet.None.With(OsmLayer.Grass, true));
+		Assert.Equal(2, grassOnly.Vegetation.Count);
+		Assert.All(grassOnly.Vegetation, veg => Assert.True(veg.Type is VegetationType.Grass or VegetationType.Meadow));
+		Assert.All(grassOnly.Vegetation, veg => Assert.NotNull(veg.Footprint));
+
+		MapLayout vegetationOnly = MapLayout.Build(map, projection, layers: OsmLayerSet.None.With(OsmLayer.Vegetation, true));
+		Assert.DoesNotContain(vegetationOnly.Vegetation, veg => veg.Type is VegetationType.Grass or VegetationType.Meadow);
+		Assert.Contains(vegetationOnly.Vegetation, veg => veg.Type == VegetationType.Forest && veg.Footprint != null);
+
+		// The legacy import switch still disables the grass layer with default layers.
+		MapLayout legacyOff = MapLayout.Build(map, projection, importVegetation: false, layers: OsmLayerSet.All);
+		Assert.Empty(legacyOff.Vegetation);
+	}
+
+	[Fact]
 	public void Exporters_IncludeLayerGeometryAndTextures()
 	{
 		using var temp = new TempDirectory();

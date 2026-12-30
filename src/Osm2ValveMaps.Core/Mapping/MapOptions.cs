@@ -113,10 +113,12 @@ public sealed record MaterialPalette(string Wall, string Roof, string Ceiling, s
 	public const string DefaultVmfCeiling = "concrete/concretefloor001a";
 	public const string DefaultVmfGround = "concrete/concretefloor005a";
 	public const string DefaultVmfSky = "tools/toolsskybox";
-	public const string DefaultVmfWater = "water/water_grey01";
-	public const string DefaultVmfGrass = "nature/grassfloor001a";
-	// Stock HL2 asphalt material used on City 17 streets and highways.
-	public const string DefaultVmfRoad = "concrete/asphalt_001a";
+	// HL2 has no water/water_grey01; canals water is a stock Water material.
+	public const string DefaultVmfWater = "nature/water_canals_water_clear";
+	// HL2 ships grassfloor001a.vtf but no .vmt for it; 002a is the valid grass floor material.
+	public const string DefaultVmfGrass = "nature/grassfloor002a";
+	// HL2 has no concrete/asphalt_001a; concretefloor028c is the City 17 street asphalt.
+	public const string DefaultVmfRoad = "concrete/concretefloor028c";
 
 	/// <summary>Water surface texture/material (water bodies layer).</summary>
 	public string Water { get; init; } = DefaultHlWater;

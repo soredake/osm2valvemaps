@@ -330,6 +330,9 @@ public class ExporterTests
 		Assert.Contains("viewsettings\n{", vmf);
 		Assert.Contains("\"bSnapToGrid\" \"1\"", vmf);
 		Assert.Contains("\"id\" \"1\"\n\"classname\" \"worldspawn\"\n\"mapversion\" \"1\"", vmf);
+		Assert.Contains("\"skyname\" \"sky_day01_01\"", vmf);
+		Assert.Contains("\"detailvbsp\" \"detail.vbsp\"", vmf);
+		Assert.Contains("\"detailmaterial\" \"detail/detailsprites\"", vmf);
 		Assert.Contains("\"classname\" \"light_environment\"", vmf);
 		Assert.Contains("\"classname\" \"info_player_start\"", vmf);
 		Assert.Contains("\"classname\" \"func_detail\"", vmf);
@@ -370,6 +373,8 @@ public class ExporterTests
 		Assert.Contains("\"classname\" \"info_player_deathmatch\"", vmf);
 		Assert.DoesNotContain("\"classname\" \"info_player_start\"", vmf);
 		Assert.DoesNotContain("\"classname\" \"func_detail\"", vmf); // GoldSrc has no func_detail
+		Assert.DoesNotContain("\"detailvbsp\"", vmf); // Source detail props only
+		Assert.DoesNotContain("\"detailmaterial\"", vmf);
 		Assert.Contains("\"material\" \"OUT_WALL1A\"", vmf);
 		Assert.Contains("\"material\" \"SKY\"", vmf);
 		Assert.Equal(36.0, GetSpawnOriginZ(vmf));

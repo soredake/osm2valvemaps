@@ -76,7 +76,7 @@ public class FormatRegressionTests
 				File.Delete(path);
 		}
 
-		const string waterMaterial = "water/water_grey01";
+		const string waterMaterial = "nature/water_canals_water_clear";
 		int waterSolidCount = 0;
 		foreach (string solid in ExtractVmfSolids(vmf))
 		{

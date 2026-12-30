@@ -423,7 +423,7 @@ public sealed class MapLayout
 		bool roadsEnabled = importRoads && enabledLayers.Contains(OsmLayer.Roads);
 		bool treesEnabled = importVegetation && enabledLayers.Contains(OsmLayer.Trees);
 		bool vegetationEnabled = importVegetation && enabledLayers.Contains(OsmLayer.Vegetation);
-		bool grassEnabled = enabledLayers.Contains(OsmLayer.Grass);
+		bool grassEnabled = importVegetation && enabledLayers.Contains(OsmLayer.Grass);
 
 		var placedBuildings = new List<PlacedBuilding>();
 		var placedRoads = new List<PlacedRoad>();
@@ -649,7 +649,7 @@ public sealed class MapLayout
 		}
 
 		// Process vegetation
-		IEnumerable<OsmVegetation> vegetationToProcess = (treesEnabled || vegetationEnabled) ? map.Vegetation : Array.Empty<OsmVegetation>();
+		IEnumerable<OsmVegetation> vegetationToProcess = (treesEnabled || vegetationEnabled || grassEnabled) ? map.Vegetation : Array.Empty<OsmVegetation>();
 		foreach (OsmVegetation veg in vegetationToProcess)
 		{
 			if (veg.NodeIds.Length == 1)
@@ -676,9 +676,8 @@ public sealed class MapLayout
 			}
 			else if (veg.NodeIds.Length >= 3)
 			{
-				if (!vegetationEnabled)
-					continue;
-				if (veg.Type is VegetationType.Grass or VegetationType.Meadow && !grassEnabled)
+				bool isGrass = veg.Type is VegetationType.Grass or VegetationType.Meadow;
+				if (isGrass ? !grassEnabled : !vegetationEnabled)
 					continue;
 				// Polygon feature (forest, grass, etc.); a polygon crossing the region edge is
 				// clipped to the region instead of being dropped or kept whole.

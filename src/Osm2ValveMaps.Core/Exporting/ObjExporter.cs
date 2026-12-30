@@ -409,10 +409,31 @@ public static class ObjExporter
 				WriteBoxObj(sw, pos, ground, RealisticDimensions.KerbLengthMeters, RealisticDimensions.KerbWidthMeters, RealisticDimensions.KerbHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			default:
-				WriteBoxObj(sw, pos, ground, 0.4, 0.4, 1.0, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+			{
+				IReadOnlyList<PointPropPart> parts = PointPropBuilder.Build(point);
+				if (parts.Count == 0)
+				{
+					WriteBoxObj(sw, pos, ground, 0.4, 0.4, 1.0, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+					break;
+				}
+				foreach (PointPropPart part in parts)
+				{
+					var center = new Vec3(pos.X + part.LocalX, 0, pos.Z + part.LocalZ);
+					WriteBoxObj(sw, center, ground + part.BottomMeters, part.SizeXMeters, part.SizeZMeters, part.HeightMeters, PointMaterialForSlot(part.Slot), unitsPerMeter, ref vertexCount, ref faceCount);
+				}
 				break;
+			}
 		}
 	}
+
+	private static string PointMaterialForSlot(PointPropSlot slot) => slot switch
+	{
+		PointPropSlot.Roof => "roof_mat",
+		PointPropSlot.Ground => "ground_mat",
+		PointPropSlot.Ceiling => "ceiling_mat",
+		PointPropSlot.RailSteel => "steel_mat",
+		_ => "wall_mat",
+	};
 
 	/// <summary>Writes a convex footprint as an OBJ prism with top/bottom faces and walls.</summary>
 	private static void WritePrismObj(

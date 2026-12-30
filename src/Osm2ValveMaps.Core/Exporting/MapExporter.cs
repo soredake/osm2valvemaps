@@ -1891,10 +1891,32 @@ public static class MapExporter
 				WriteLocalBox(sw, pos, 0, RealisticDimensions.KerbLengthMeters, RealisticDimensions.KerbWidthMeters, RealisticDimensions.KerbHeightMeters, palette.Wall, unitsPerMeter, ref brushCount, ref planeDefinitions, alongYaw);
 				break;
 			default:
-				WriteLocalBox(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+			{
+				IReadOnlyList<PointPropPart> parts = PointPropBuilder.Build(point);
+				if (parts.Count == 0)
+				{
+					WriteLocalBox(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref brushCount, ref planeDefinitions, acrossYaw);
+					break;
+				}
+				foreach (PointPropPart part in parts)
+				{
+					double yaw = part.Across ? acrossYaw : alongYaw;
+					Vec3 center = RotateLocalOffset(pos, part.LocalX, part.LocalZ, yaw) with { Y = ground };
+					WriteLocalBox(sw, center, part.BottomMeters, part.SizeXMeters, part.SizeZMeters, part.HeightMeters, PointMaterialForSlot(palette, part.Slot), unitsPerMeter, ref brushCount, ref planeDefinitions, yaw);
+				}
 				break;
+			}
 		}
 	}
+
+	private static string PointMaterialForSlot(MaterialPalette palette, PointPropSlot slot) => slot switch
+	{
+		PointPropSlot.Roof => palette.Roof,
+		PointPropSlot.Ground => palette.Ground,
+		PointPropSlot.Ceiling => palette.Ceiling,
+		PointPropSlot.RailSteel => palette.RailSteel,
+		_ => palette.Wall,
+	};
 
 	private static void ExportForestPatch(
 		StreamWriter sw,

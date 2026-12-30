@@ -302,4 +302,127 @@ public static class RealisticDimensions
 	public const double KerbLengthMeters = 1.0;
 	public const double KerbWidthMeters = 0.2;
 	public const double KerbHeightMeters = 0.15;
+
+	// "Everything else" street furniture, man-made structures and utility props. Values are
+	// physical default sizes in metres; OSM height tags override the defaults on tall features
+	// through <see cref="PointHeightMeters"/>.
+
+	/// <summary>Drinking fountain: 0.4 m column with a 0.5 m basin.</summary>
+	public const double DrinkingWaterColumnSizeMeters = 0.4;
+	public const double DrinkingWaterColumnHeightMeters = 0.95;
+	public const double DrinkingWaterBasinSizeMeters = 0.55;
+	public const double DrinkingWaterBasinThicknessMeters = 0.14;
+
+	/// <summary>Vending machine cabinet 0.95 x 0.8 x 1.85 m with a 1.6 m front panel inset.</summary>
+	public const double VendingMachineWidthMeters = 0.95;
+	public const double VendingMachineDepthMeters = 0.8;
+	public const double VendingMachineHeightMeters = 1.85;
+
+	/// <summary>ATM cabinet 0.75 x 0.65 x 1.65 m.</summary>
+	public const double AtmWidthMeters = 0.75;
+	public const double AtmDepthMeters = 0.65;
+	public const double AtmHeightMeters = 1.65;
+
+	/// <summary>Recycling container 1.3 x 1.0 x 1.15 m with a lid.</summary>
+	public const double RecyclingWidthMeters = 1.3;
+	public const double RecyclingDepthMeters = 1.0;
+	public const double RecyclingHeightMeters = 1.15;
+
+	/// <summary>Bicycle rack: 1.3 m rail on 0.85 m posts.</summary>
+	public const double BicycleRackLengthMeters = 1.3;
+	public const double BicycleRackHeightMeters = 0.85;
+
+	/// <summary>Public shelter/pavilion/hut: 3.4 x 2.2 m floor, 2.4 m posts, 3.8 x 2.6 m roof.</summary>
+	public const double ShelterWidthMeters = 3.4;
+	public const double ShelterDepthMeters = 2.2;
+	public const double ShelterPostHeightMeters = 2.4;
+	public const double ShelterRoofWidthMeters = 3.8;
+	public const double ShelterRoofDepthMeters = 2.6;
+	public const double ShelterRoofThicknessMeters = 0.12;
+	public const double ShelterFloorThicknessMeters = 0.12;
+
+	/// <summary>Fountain: 1.8 m basin with a 0.6 m pedestal and 1.4 m bowl.</summary>
+	public const double FountainBasinSizeMeters = 1.8;
+	public const double FountainRimHeightMeters = 0.35;
+	public const double FountainPedestalSizeMeters = 0.55;
+	public const double FountainPedestalHeightMeters = 1.25;
+	public const double FountainBowlSizeMeters = 1.4;
+	public const double FountainBowlThicknessMeters = 0.18;
+
+	/// <summary>Picnic table: 1.8 x 0.75 m top at 0.72 m on two bench seats at 0.45 m.</summary>
+	public const double PicnicTableLengthMeters = 1.8;
+	public const double PicnicTableWidthMeters = 0.75;
+	public const double PicnicTableHeightMeters = 0.72;
+	public const double PicnicBenchSeatWidthMeters = 0.28;
+	public const double PicnicBenchSeatHeightMeters = 0.45;
+	public const double PicnicBenchOffsetMeters = 0.55;
+	public const double PicnicTableTopThicknessMeters = 0.06;
+
+	/// <summary>Mast/antenna default height 25 m, chimney 15 m, water tower 6 m, silo 8 m, tank 3 m, well 2.2 m, lighthouse 15 m, crane 20 m.</summary>
+	public const double MastDefaultHeightMeters = 25.0;
+	public const double ChimneyDefaultHeightMeters = 15.0;
+	public const double WaterTowerDefaultHeightMeters = 6.0;
+	public const double SiloDefaultHeightMeters = 8.0;
+	public const double StorageTankDefaultHeightMeters = 3.0;
+	public const double WaterWellDefaultHeightMeters = 2.2;
+	public const double LighthouseDefaultHeightMeters = 15.0;
+	public const double CraneDefaultHeightMeters = 20.0;
+
+	/// <summary>Power pylon default height 25 m, wind turbine 80 m, solar panel array 2.8 x 1.8 m at 0.8 m.</summary>
+	public const double PowerTowerDefaultHeightMeters = 25.0;
+	public const double WindTurbineDefaultHeightMeters = 80.0;
+	public const double SolarPanelWidthMeters = 2.8;
+	public const double SolarPanelDepthMeters = 1.8;
+	public const double SolarPanelHeightMeters = 0.8;
+	public const double SolarPanelThicknessMeters = 0.12;
+
+	/// <summary>Wayside cross: 2.6 m upright on a 0.7 m base; summit cross: 3.5 m; wayside shrine: 2.1 m case on a base.</summary>
+	public const double WaysideCrossHeightMeters = 2.6;
+	public const double SummitCrossHeightMeters = 3.5;
+	public const double WaysideShrineHeightMeters = 2.1;
+
+	/// <summary>Pyramid: 3 stepped tiers, 4 m base, 3.6 m total.</summary>
+	public const double PyramidBaseMeters = 4.0;
+	public const double PyramidTierHeightMeters = 1.2;
+
+	/// <summary>Fire hydrant: 0.65 m barrel with a 0.15 m cap.</summary>
+	public const double FireHydrantSizeMeters = 0.28;
+	public const double FireHydrantHeightMeters = 0.65;
+
+	/// <summary>Billboard: 4.5 x 2.4 m panel from 4.5 m on two 6.5 m posts.</summary>
+	public const double BillboardPanelWidthMeters = 4.5;
+	public const double BillboardPanelHeightMeters = 2.4;
+	public const double BillboardPanelBottomMeters = 4.5;
+	public const double BillboardPostHeightMeters = 6.5;
+	public const double BillboardPostSpacingMeters = 1.6;
+
+	/// <summary>Advertising column: 1.2 m drum, 3.2 m tall on a 1.5 m base and cap.</summary>
+	public const double AdvertisingColumnDiameterMeters = 1.2;
+	public const double AdvertisingColumnHeightMeters = 3.2;
+	public const double AdvertisingColumnBaseMeters = 1.5;
+
+	/// <summary>Flagpole: 8 m pole with a 1.5 x 0.9 m flag; poster box: 1.2 x 1.0 m case on a 2 m post.</summary>
+	public const double FlagpoleDefaultHeightMeters = 8.0;
+	public const double FlagWidthMeters = 1.5;
+	public const double FlagHeightMeters = 0.9;
+	public const double PosterBoxWidthMeters = 1.2;
+	public const double PosterBoxHeightMeters = 1.0;
+	public const double PosterBoxBottomMeters = 1.1;
+	public const double PosterBoxPostHeightMeters = 2.1;
+
+	/// <summary>Information board: 1.2 x 0.8 m panel at 1.2 m on two 2.0 m posts (same as the park board).</summary>
+	public const double InformationBoardWidthMeters = 1.2;
+	public const double InformationBoardHeightMeters = 0.8;
+	public const double InformationBoardBottomMeters = 1.2;
+	public const double InformationBoardPostHeightMeters = 2.0;
+
+	/// <summary>Street lamp: 6 m pole with a 1.2 m arm and lamp head.</summary>
+	public const double StreetLampHeightMeters = 6.0;
+	public const double StreetLampArmLengthMeters = 1.2;
+
+	/// <summary>Resolves the height of a tall point prop from its optional OSM <c>height</c> tag.</summary>
+	public static double PointHeightMeters(double? taggedHeightMeters, double defaultMeters) =>
+		double.IsFinite(taggedHeightMeters ?? double.NaN)
+			? Math.Clamp(taggedHeightMeters!.Value, 0.5, 300.0)
+			: defaultMeters;
 }

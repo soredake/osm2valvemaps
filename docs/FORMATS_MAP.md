@@ -139,7 +139,7 @@ its name hash. The console prints the legend for the textures in the image.
 | Barrier / fence | Ribbon `0.3 m` wide from ground to `height` | `--fence` |
 | Route | Ribbon `1.2 m` wide at `0.12..0.2 m` over the member road | `--route` |
 | Indoor passage | Floor slab and two side walls `2.8 m` high | `--ceiling`, `--wall` |
-| Point features | Posts, sign plates, signal masts, zebra stripes, bus shelters, gates, poles, entrances, and real-sized street furniture: bench (1.8 m seat at 0.45 m with back to 0.9 m), cafe table (0.8 m at 0.75 m) under a 2.6 m parasol at 2.2 m, memorial (1.2×0.3×2.2 m stele on a base), artwork (0.6 m sculpture on a 1.0 m pedestal), toilet kiosk (1.6 m booth, 2.4 m + roof), waste bin (0.5 m), shop sign (2.8 m pole, 0.7×0.5 m plate), park board (1.2×0.8 m on two 2.0 m posts), stop pole (3.0 m + 0.5 m flag), bollard/block/kerb; oriented by `direction` or the nearest way tangent | palette wall/roof/ground/ceiling (frames/posts `--wall`, seat/plate/canopy/pedestal top `--roof`); VMF uses `building_template` wall/roof materials, OBJ `wall_mat`/`roof_mat` |
+| Point features | Posts, sign plates, signal masts, zebra stripes, bus shelters, gates, poles, entrances, street lamps, and real-sized street furniture: bench (1.8 m seat at 0.45 m with back to 0.9 m), cafe table (0.8 m at 0.75 m) under a 2.6 m parasol at 2.2 m, memorial (1.2×0.3×2.2 m stele on a base), artwork (0.6 m sculpture on a 1.0 m pedestal), toilet kiosk (1.6 m booth, 2.4 m + roof), waste bin (0.5 m), shop sign (2.8 m pole, 0.7×0.5 m plate), park board (1.2×0.8 m on two 2.0 m posts), stop pole (3.0 m + 0.5 m flag), bollard/block/kerb; the remaining Arnis property families (drinking water, vending machine, ATM, recycling container, bicycle parking, shelter, fountain, picnic table, mast/tower, chimney, water tower, silo, storage tank, water well, lighthouse, crane, wayside cross/shrine, pyramid, summit cross, fire hydrant, billboard, advertising column, poster box, flagpole, information board, power tower, wind turbine, solar panel) share `PointPropBuilder` boxes and honour a tagged `height` on tall structures; oriented by `direction` or the nearest way tangent (`.map`/`.vmf`; OBJ places parts unrotated) | palette wall/roof/ground/ceiling (frames/posts `--wall`, seat/plate/canopy/pedestal top `--roof`); VMF uses `building_template` wall/roof materials, OBJ `wall_mat`/`roof_mat` |
 
 After the world block is written, the exporter reads it back and drops every
 brush that another solid brush fully covers: exact duplicates from OSM (several
@@ -198,18 +198,28 @@ The exporter writes:
 - `visgroups`, `viewsettings` (`bSnapToGrid`, `bShowGrid`,
   `bShowLogicalGrid`, `nGridSpacing`, `bShow3DGrid`), and `world` with
   `id`, `classname` `worldspawn`, `mapversion`, `skyname` and `solid`
-  blocks. Each solid has an `id`; side blocks carry `plane` (three points),
+  blocks. Source profiles also write `detailvbsp` (`detail.vbsp`) and
+  `detailmaterial` (`detail/detailsprites`) on worldspawn so VBSP can scatter
+  detail sprites on materials whose VMT declares `%detailtype`; this adds no
+  brushes or entities. Each solid has an `id`; side blocks carry `plane` (three points),
   `material`, `uaxis`, `vaxis`, and `lightmapscale`. The Source SDK 2013
   VBSP side parser reads `plane`, `material`, `uaxis`, `vaxis`,
   `lightmapscale`, `contents`, `flags`, `id`, `smoothing_groups`, and
   `dispinfo` (the exporter writes the geometry subset it needs).
 - Entity blocks with `id`, `classname`, `origin` / `angles` / `spawnflags`,
   and key/value properties. HL2 profiles use Source materials
-  (`building_template/*`, `concrete/*`, `nature/grassfloor001a`,
-  `concrete/asphalt_001a`, `water/water_grey01`, `tools/toolsskybox`) and
+  (`building_template/*`, `concrete/*`, `nature/grassfloor002a`,
+  `concrete/concretefloor028c`, `nature/water_canals_water_clear`,
+  `tools/toolsskybox`) and
   write `prop_static` for trees. Point props use the same wall/roof materials
-  as buildings; landuse areas use grass (`nature/grassfloor001a`), road
-  (`concrete/asphalt_001a`) or ground (`concrete/concretefloor005a`).
+  as buildings, and the shared `PointPropBuilder` geometry (including tagged
+  heights) is emitted as world brushes in both `.map` and `.vmf`; landuse areas
+  use grass (`nature/grassfloor002a`), road
+  (`concrete/concretefloor028c`) or ground (`concrete/concretefloor005a`).
+  HL2 ships `nature/grassfloor001a.vtf` without a matching `.vmt`, so
+  `grassfloor002a` is used as the default valid grass material; `asphalt_001a`
+  and `water/water_grey01` are not shipped either, so `concretefloor028c`
+  (City 17 street asphalt) and `water_canals_water_clear` are used instead.
 - VMF is also validated in tests by parsing it back and by the Avalonia preview.
 
 ### Target notes: Synergy and Left 4 Dead 2

@@ -60,6 +60,11 @@ public class MaterialSlotTests
 		MaterialPalette vmf = MaterialPalette.ForVmf(null);
 		Assert.Equal(MaterialPalette.DefaultVmfRoad, vmf.Road);
 		Assert.Equal(MaterialPalette.DefaultVmfGrass, vmf.Grass);
+		// grassfloor001a has only a .vtf in HL2; guard the valid .vmt default.
+		Assert.Equal("nature/grassfloor002a", MaterialPalette.DefaultVmfGrass);
+		// asphalt_001a and water/water_grey01 are not shipped with HL2; guard valid defaults.
+		Assert.Equal("concrete/concretefloor028c", MaterialPalette.DefaultVmfRoad);
+		Assert.Equal("nature/water_canals_water_clear", MaterialPalette.DefaultVmfWater);
 		Assert.Contains(vmf.Road, vmf.All());
 
 		var overrides = new MaterialOverrides

@@ -167,17 +167,7 @@ public sealed class ShellGeometry
 
 		foreach (PlacedPoint point in layout.Points)
 		{
-			(double radius, double top) = point.Source.Kind switch
-			{
-				OsmPointKind.Crossing => (3.5, 0.2),
-				OsmPointKind.BusStop or OsmPointKind.TramStop => (2.2, 2.6),
-				OsmPointKind.Pole => (0.9, 8.0),
-				OsmPointKind.TrafficSignals => (0.55, 5.0),
-				OsmPointKind.RailwayCrossing => (1.6, 3.4),
-				OsmPointKind.Gate => (1.5, 2.5),
-				OsmPointKind.AmenityMarker => (1.2, 2.0),
-				_ => (0.4, 2.65)
-			};
+			(double radius, double top) = PointExtents(point.Source);
 			IncludePoint(point.Position.X, point.Position.Z, radius, top);
 		}
 
@@ -250,6 +240,37 @@ public sealed class ShellGeometry
 		}
 
 		return new ShellGeometry(shellOuterMin, shellOuterMax, shellInnerMin, shellInnerMax, true);
+	}
+
+	private static (double Radius, double Top) PointExtents(OsmPointFeature point)
+	{
+		(double radius, double top) = point.Kind switch
+		{
+			OsmPointKind.Crossing => (3.5, 0.2),
+			OsmPointKind.BusStop or OsmPointKind.TramStop => (2.2, 2.6),
+			OsmPointKind.Pole => (0.9, 8.0),
+			OsmPointKind.TrafficSignals => (0.55, 5.0),
+			OsmPointKind.RailwayCrossing => (1.6, 3.4),
+			OsmPointKind.Gate => (1.5, 2.5),
+			OsmPointKind.AmenityMarker => (1.2, 2.0),
+			_ => (0.4, 2.65)
+		};
+
+		// "Everything else" props are built from shared boxes; derive the bound from them so
+		// tall tagged features (masts, turbines, billboards) fit inside the sky shell.
+		IReadOnlyList<PointPropPart> parts = PointPropBuilder.Build(point);
+		if (parts.Count > 0)
+		{
+			radius = 0;
+			top = 0;
+			foreach (PointPropPart part in parts)
+			{
+				radius = Math.Max(radius, Math.Max(Math.Abs(part.LocalX), Math.Abs(part.LocalZ)) + Math.Max(part.SizeXMeters, part.SizeZMeters) * 0.5);
+				top = Math.Max(top, part.BottomMeters + part.HeightMeters);
+			}
+		}
+
+		return (radius, top);
 	}
 
 	private static void ValidateBounds(Vec3 outerMin, Vec3 outerMax, MapOptions options, TargetProfile profile, string formatLabel)

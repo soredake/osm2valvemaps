@@ -320,17 +320,65 @@ public class RealisticSizeTests
 	public void GenericAmenityMarker_IsStillAManHeightPost()
 	{
 		List<Vec3> marker = ExportLayerVertices("""
-			  <node id="1" lat="0.0005" lon="0.0005"><tag k="amenity" v="atm"/></node>
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="amenity" v="police"/></node>
 			""");
 		Assert.Equal(1.0, marker.Max(v => v.Y), precision: 2);
 		Assert.Equal(0.4, XExtent(marker), precision: 2);
 		Assert.Equal(0.4, ZExtent(marker), precision: 2);
 	}
 
-	private static void AssertProp(string key, string value, double maxHeight, double x, double z)
+	[Fact]
+	public void EverythingElseProps_HaveRealisticExtents()
+	{
+		// Amenities
+		AssertProp("amenity", "drinking_water", maxHeight: 0.95, x: 0.55, z: 0.55);
+		AssertProp("amenity", "vending_machine", maxHeight: 1.85, x: 0.95, z: 0.85);
+		AssertProp("amenity", "atm", maxHeight: 1.65, x: 0.75, z: 0.70);
+		AssertProp("amenity", "recycling", maxHeight: 1.23, x: 1.36, z: 1.06);
+		AssertProp("amenity", "bicycle_parking", maxHeight: 0.85, x: 1.3, z: 0.08);
+		AssertProp("amenity", "shelter", maxHeight: 2.52, x: 3.8, z: 2.6);
+		AssertProp("amenity", "fountain", maxHeight: 1.43, x: 1.8, z: 1.8);
+		AssertProp("leisure", "picnic_table", maxHeight: 0.72, x: 1.8, z: 1.38);
+		// Man-made structures (default sizes without a height tag)
+		AssertProp("man_made", "mast", maxHeight: 25.0, x: 0.9, z: 0.8);
+		AssertProp("man_made", "chimney", maxHeight: 15.0, x: 0.9, z: 0.9);
+		AssertProp("man_made", "water_tower", maxHeight: 6.0, x: 3.5, z: 3.5);
+		AssertProp("man_made", "silo", maxHeight: 8.0, x: 3.0, z: 3.0);
+		AssertProp("man_made", "storage_tank", maxHeight: 3.0, x: 3.3, z: 3.3);
+		AssertProp("man_made", "water_well", maxHeight: 2.2, x: 1.6, z: 1.4);
+		AssertProp("man_made", "lighthouse", maxHeight: 15.0, x: 2.0, z: 2.0);
+		AssertProp("man_made", "crane", maxHeight: 20.0, x: 10.5, z: 1.2);
+		// Historic and religious
+		AssertProp("historic", "wayside_cross", maxHeight: 2.6, x: 1.1, z: 0.7);
+		AssertProp("historic", "wayside_shrine", maxHeight: 2.1, x: 1.2, z: 0.9);
+		AssertProp("historic", "pyramid", maxHeight: 3.6, x: 4.0, z: 4.0);
+		AssertProp("man_made", "summit_cross", maxHeight: 3.5, x: 1.4, z: 0.9);
+		// Emergency, advertising and signage
+		AssertProp("emergency", "fire_hydrant", maxHeight: 0.8, x: 0.48, z: 0.28);
+		AssertProp("advertising", "billboard", maxHeight: 6.9, x: 4.5, z: 0.2);
+		AssertProp("advertising", "column", maxHeight: 3.2, x: 1.5, z: 1.5);
+		AssertProp("advertising", "poster_box", maxHeight: 2.1, x: 1.2, z: 0.2);
+		AssertProp("man_made", "flagpole", maxHeight: 8.0, x: 1.79, z: 0.5);
+		AssertProp("tourism", "information", maxHeight: 2.0, x: 1.2, z: 0.08);
+		AssertProp("highway", "street_lamp", maxHeight: 6.0, x: 1.51, z: 0.26);
+		// Power family
+		AssertProp("power", "tower", maxHeight: 25.0, x: 3.0, z: 1.0);
+		AssertProp("power", "generator", maxHeight: 80.0, x: 1.88, z: 16.0, extraTags: "<tag k=\"generator:source\" v=\"wind\"/>");
+		AssertProp("power", "generator", maxHeight: 0.92, x: 2.8, z: 1.8, extraTags: "<tag k=\"generator:source\" v=\"solar\"/>");
+	}
+
+	[Fact]
+	public void NewProps_HonourTaggedHeight()
+	{
+		List<Vec3> mast = ExportLayerVertices("""
+		  <node id="1" lat="0.0005" lon="0.0005"><tag k="man_made" v="mast"/><tag k="height" v="42"/></node>
+		  """);
+		Assert.Equal(42.0, mast.Max(v => v.Y), precision: 1);
+	}
+	private static void AssertProp(string key, string value, double maxHeight, double x, double z, string extraTags = "")
 	{
 		List<Vec3> prop = ExportLayerVertices($$"""
-			  <node id="1" lat="0.0005" lon="0.0005"><tag k="{{key}}" v="{{value}}"/></node>
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="{{key}}" v="{{value}}"/>{{extraTags}}</node>
 			""");
 		Assert.Equal(maxHeight, prop.Max(v => v.Y), precision: 2);
 		Assert.Equal(x, XExtent(prop), precision: 2);

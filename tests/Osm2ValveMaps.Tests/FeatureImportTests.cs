@@ -90,7 +90,7 @@ public class FeatureImportTests
 			(doc.Node(0.0001, 0.0006, Tag("amenity", "pharmacy")), OsmPointKind.ShopSign, OsmLayer.Amenities),
 			(doc.Node(0.0001, 0.0007, Tag("shop", "books")), OsmPointKind.ShopSign, OsmLayer.Amenities),
 			(doc.Node(0.0001, 0.0008, Tag("office", "company")), OsmPointKind.ShopSign, OsmLayer.Amenities),
-			(doc.Node(0.0002, 0.0001, Tag("amenity", "atm")), OsmPointKind.AmenityMarker, OsmLayer.Amenities),
+			(doc.Node(0.0002, 0.0001, Tag("amenity", "atm")), OsmPointKind.Atm, OsmLayer.Amenities),
 			(doc.Node(0.0002, 0.0002, Tag("historic", "memorial")), OsmPointKind.Memorial, OsmLayer.Amenities),
 			(doc.Node(0.0002, 0.0003, Tag("historic", "monument")), OsmPointKind.Memorial, OsmLayer.Amenities),
 			(doc.Node(0.0002, 0.0004, Tag("tourism", "artwork")), OsmPointKind.Artwork, OsmLayer.Amenities),
@@ -101,6 +101,38 @@ public class FeatureImportTests
 			(doc.Node(0.0003, 0.0001, Tag("barrier", "block")), OsmPointKind.Block, OsmLayer.Boundaries),
 			(doc.Node(0.0003, 0.0002, Tag("barrier", "kerb")), OsmPointKind.Kerb, OsmLayer.Boundaries),
 			(doc.Node(0.0003, 0.0003, Tag("tourism", "viewpoint")), OsmPointKind.AmenityMarker, OsmLayer.Amenities),
+			// Arnis "Everything else" point families.
+			(doc.Node(0.0004, 0.0001, Tag("amenity", "drinking_water")), OsmPointKind.DrinkingWater, OsmLayer.Amenities),
+			(doc.Node(0.0004, 0.0002, Tag("amenity", "vending_machine") + Tag("vending", "drinks")), OsmPointKind.VendingMachine, OsmLayer.Amenities),
+			(doc.Node(0.0004, 0.0003, Tag("amenity", "recycling") + Tag("recycling_type", "container")), OsmPointKind.RecyclingContainer, OsmLayer.Amenities),
+			(doc.Node(0.0004, 0.0004, Tag("amenity", "bicycle_parking") + Tag("bicycle_parking", "stands")), OsmPointKind.BicycleParking, OsmLayer.Amenities),
+			(doc.Node(0.0004, 0.0005, Tag("amenity", "fountain")), OsmPointKind.Fountain, OsmLayer.Amenities),
+			(doc.Node(0.0004, 0.0006, Tag("amenity", "shelter") + Tag("shelter_type", "picnic_shelter")), OsmPointKind.Shelter, OsmLayer.Amenities),
+			(doc.Node(0.0004, 0.0007, Tag("leisure", "picnic_table")), OsmPointKind.PicnicTable, OsmLayer.Amenities),
+			(doc.Node(0.0004, 0.0008, Tag("man_made", "mast") + Tag("tower:type", "communication")), OsmPointKind.Mast, OsmLayer.Amenities),
+			(doc.Node(0.0005, 0.0001, Tag("man_made", "chimney")), OsmPointKind.Chimney, OsmLayer.Amenities),
+			(doc.Node(0.0005, 0.0002, Tag("man_made", "water_tower")), OsmPointKind.WaterTower, OsmLayer.Amenities),
+			(doc.Node(0.0005, 0.0003, Tag("man_made", "silo")), OsmPointKind.Silo, OsmLayer.Amenities),
+			(doc.Node(0.0005, 0.0004, Tag("man_made", "storage_tank")), OsmPointKind.StorageTank, OsmLayer.Amenities),
+			(doc.Node(0.0005, 0.0005, Tag("man_made", "water_well")), OsmPointKind.WaterWell, OsmLayer.Amenities),
+			(doc.Node(0.0005, 0.0006, Tag("man_made", "lighthouse")), OsmPointKind.Lighthouse, OsmLayer.Amenities),
+			(doc.Node(0.0005, 0.0007, Tag("man_made", "crane")), OsmPointKind.Crane, OsmLayer.Amenities),
+			(doc.Node(0.0005, 0.0008, Tag("historic", "wayside_cross")), OsmPointKind.WaysideCross, OsmLayer.Amenities),
+			(doc.Node(0.0006, 0.0001, Tag("historic", "wayside_shrine")), OsmPointKind.WaysideShrine, OsmLayer.Amenities),
+			(doc.Node(0.0006, 0.0002, Tag("historic", "pyramid")), OsmPointKind.Pyramid, OsmLayer.Amenities),
+			(doc.Node(0.0006, 0.0003, Tag("man_made", "summit_cross")), OsmPointKind.SummitCross, OsmLayer.Amenities),
+			(doc.Node(0.0006, 0.0004, Tag("emergency", "fire_hydrant")), OsmPointKind.FireHydrant, OsmLayer.Amenities),
+			(doc.Node(0.0006, 0.0005, Tag("advertising", "billboard")), OsmPointKind.Billboard, OsmLayer.Amenities),
+			(doc.Node(0.0006, 0.0006, Tag("advertising", "column")), OsmPointKind.AdvertisingColumn, OsmLayer.Amenities),
+			(doc.Node(0.0006, 0.0007, Tag("advertising", "poster_box")), OsmPointKind.PosterBox, OsmLayer.Amenities),
+			(doc.Node(0.0006, 0.0008, Tag("man_made", "flagpole")), OsmPointKind.Flagpole, OsmLayer.Amenities),
+			(doc.Node(0.0007, 0.0001, Tag("tourism", "information") + Tag("information", "board")), OsmPointKind.InformationBoard, OsmLayer.Amenities),
+			(doc.Node(0.0007, 0.0002, Tag("door", "yes")), OsmPointKind.Entrance, OsmLayer.IndoorMapping),
+			(doc.Node(0.0007, 0.0003, Tag("entrance", "main")), OsmPointKind.Entrance, OsmLayer.IndoorMapping),
+			(doc.Node(0.0007, 0.0004, Tag("power", "tower")), OsmPointKind.PowerTower, OsmLayer.PowerLines),
+			(doc.Node(0.0007, 0.0005, Tag("power", "generator") + Tag("generator:source", "wind")), OsmPointKind.WindTurbine, OsmLayer.PowerLines),
+			(doc.Node(0.0007, 0.0006, Tag("power", "generator") + Tag("generator:source", "solar")), OsmPointKind.SolarPanel, OsmLayer.PowerLines),
+			(doc.Node(0.0007, 0.0007, Tag("highway", "street_lamp")), OsmPointKind.StreetLamp, OsmLayer.Nodes),
 		};
 		long plain = doc.Node(0.0003, 0.0004, "");
 
@@ -286,6 +318,105 @@ public class FeatureImportTests
 		Assert.Contains(MaterialPalette.DefaultVmfRoof, vmfText);
 
 		string objPath = temp.File("props.obj");
+		ObjExporter.Export(objPath, layout, options);
+		string objText = File.ReadAllText(objPath);
+		Assert.Contains("usemtl wall_mat", objText);
+		Assert.Contains("usemtl roof_mat", objText);
+	}
+
+	[Fact]
+	public void PointPipeline_OrderAndMetadata_MirrorArnisFamilies()
+	{
+		string[] names = OsmPointPipeline.OrderedProcessors.Select(p => p.Name).ToArray();
+		Assert.Equal(new[]
+		{
+			"highways", "railways", "barriers", "power", "doors", "historic", "tourisms",
+			"leisure", "amenities", "street_furniture", "man_made", "emergency",
+			"advertising", "fallback"
+		}, names);
+
+		var doc = new OsmDoc();
+		long memorial = doc.Node(0.0001, 0.0001, Tag("historic", "memorial") + Tag("memorial", "statue") + Tag("height", "3.5"));
+		long info = doc.Node(0.0001, 0.0002, Tag("tourism", "information") + Tag("information", "map"));
+		long mast = doc.Node(0.0001, 0.0003, Tag("man_made", "mast") + Tag("tower:type", "communication"));
+		long lamp = doc.Node(0.0001, 0.0004, Tag("highway", "street_lamp") + Tag("amenity", "bench"));
+		long badHeight = doc.Node(0.0001, 0.0005, Tag("man_made", "chimney") + Tag("height", "abc"));
+		long kerb = doc.Node(0.0001, 0.0006, Tag("barrier", "kerb") + Tag("kerb", "lowered"));
+
+		OsmMap map = OsmReader.LoadXml(doc.Build(0, 0.001, 0, 0.001));
+		OsmPointFeature M(long id) => map.PointFeatures.Single(p => p.NodeId == id);
+
+		Assert.Equal("statue", M(memorial).Variant);
+		Assert.Equal(3.5, M(memorial).HeightMeters);
+		Assert.Equal("map", M(info).Variant);
+		Assert.Equal("communication", M(mast).Variant);
+		Assert.Null(M(mast).HeightMeters);
+		Assert.Equal(OsmPointKind.StreetLamp, M(lamp).Kind);
+		Assert.Null(M(badHeight).HeightMeters);
+		Assert.Equal("lowered", M(kerb).Variant);
+	}
+
+	[Fact]
+	public void NewPointProps_AreExportedToMapVmfAndObj()
+	{
+		var doc = new OsmDoc();
+		var rows = new (double Lat, double Lon, string Tags)[]
+		{
+			(0.0001, 0.0001, Tag("amenity", "drinking_water")),
+			(0.0001, 0.0002, Tag("amenity", "vending_machine") + Tag("vending", "drinks")),
+			(0.0001, 0.0003, Tag("amenity", "recycling") + Tag("recycling_type", "container")),
+			(0.0001, 0.0004, Tag("amenity", "bicycle_parking") + Tag("bicycle_parking", "stands")),
+			(0.0001, 0.0005, Tag("amenity", "fountain")),
+			(0.0001, 0.0006, Tag("amenity", "shelter")),
+			(0.0002, 0.0001, Tag("leisure", "picnic_table")),
+			(0.0002, 0.0002, Tag("man_made", "mast") + Tag("height", "40")),
+			(0.0002, 0.0003, Tag("man_made", "chimney")),
+			(0.0002, 0.0004, Tag("man_made", "water_tower")),
+			(0.0002, 0.0005, Tag("man_made", "silo")),
+			(0.0002, 0.0006, Tag("man_made", "storage_tank")),
+			(0.0003, 0.0001, Tag("man_made", "water_well")),
+			(0.0003, 0.0002, Tag("man_made", "lighthouse")),
+			(0.0003, 0.0003, Tag("man_made", "crane")),
+			(0.0003, 0.0004, Tag("historic", "wayside_cross")),
+			(0.0003, 0.0005, Tag("historic", "wayside_shrine")),
+			(0.0003, 0.0006, Tag("historic", "pyramid")),
+			(0.0004, 0.0001, Tag("man_made", "summit_cross")),
+			(0.0004, 0.0002, Tag("emergency", "fire_hydrant")),
+			(0.0004, 0.0003, Tag("advertising", "billboard")),
+			(0.0004, 0.0004, Tag("advertising", "column")),
+			(0.0004, 0.0005, Tag("advertising", "poster_box")),
+			(0.0004, 0.0006, Tag("man_made", "flagpole")),
+			(0.0005, 0.0001, Tag("tourism", "information") + Tag("information", "board")),
+			(0.0005, 0.0002, Tag("amenity", "atm")),
+			(0.0005, 0.0003, Tag("highway", "street_lamp")),
+			(0.0005, 0.0004, Tag("power", "tower")),
+			(0.0005, 0.0005, Tag("power", "generator") + Tag("generator:source", "wind") + Tag("height", "90")),
+			(0.0005, 0.0006, Tag("power", "generator") + Tag("generator:source", "solar")),
+		};
+		foreach ((double lat, double lon, string tags) in rows)
+			doc.Node(lat, lon, tags);
+		OsmMap map = OsmReader.LoadXml(doc.Build(0, 0.001, 0, 0.001));
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		MapLayout layout = MapLayout.Build(map, projection);
+		Assert.Equal(rows.Length, layout.Points.Count);
+
+		using var temp = new TempDirectory();
+		var options = new MapOptions { Target = MapTarget.Sven };
+
+		string mapPath = temp.File("newprops.map");
+		MapExporter.MapExportResult result = MapExporter.Export(mapPath, layout, options);
+		MapStats stats = (MapStats)result.Stats!;
+		Assert.True(stats.Layers.Single(l => l.Layer == "points").Brushes > rows.Length);
+		string mapText = File.ReadAllText(mapPath);
+		Assert.Contains(MaterialPalette.DefaultHlWall, mapText);
+
+		string vmfPath = temp.File("newprops.vmf");
+		VmfExporter.Export(vmfPath, layout, options.WithTarget(MapTarget.Hl2));
+		string vmfText = File.ReadAllText(vmfPath);
+		Assert.Contains(MaterialPalette.DefaultVmfWall, vmfText);
+		Assert.Contains(MaterialPalette.DefaultVmfRoof, vmfText);
+
+		string objPath = temp.File("newprops.obj");
 		ObjExporter.Export(objPath, layout, options);
 		string objText = File.ReadAllText(objPath);
 		Assert.Contains("usemtl wall_mat", objText);
