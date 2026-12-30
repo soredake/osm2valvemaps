@@ -359,15 +359,6 @@ public static class ObjExporter
 					WriteBoxObj(sw, new Vec3(pos.X + side, 0, pos.Z), ground, 0.08, RealisticDimensions.BenchDepthMeters, seatTop, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			}
-			case OsmPointKind.Cafe:
-			{
-				double tableTop = RealisticDimensions.CafeTableHeightMeters - RealisticDimensions.CafeTableTopThicknessMeters;
-				double parasolBottom = RealisticDimensions.CafeParasolHeightMeters - RealisticDimensions.CafeParasolThicknessMeters;
-				WriteBoxObj(sw, pos, ground + tableTop, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableTopThicknessMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, ground, RealisticDimensions.CafePoleSizeMeters, RealisticDimensions.CafePoleSizeMeters, parasolBottom, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, ground + parasolBottom, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolThicknessMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				break;
-			}
 			case OsmPointKind.Memorial:
 				WriteBoxObj(sw, pos, ground, RealisticDimensions.MemorialBaseLengthMeters, RealisticDimensions.MemorialBaseDepthMeters, RealisticDimensions.MemorialBaseHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				WriteBoxObj(sw, pos, ground + RealisticDimensions.MemorialBaseHeightMeters, RealisticDimensions.MemorialSteleWidthMeters, RealisticDimensions.MemorialSteleDepthMeters, RealisticDimensions.MemorialSteleHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
@@ -382,10 +373,6 @@ public static class ObjExporter
 				break;
 			case OsmPointKind.WasteBin:
 				WriteBoxObj(sw, pos, ground, RealisticDimensions.WasteBinSizeMeters, RealisticDimensions.WasteBinSizeMeters, RealisticDimensions.WasteBinHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				break;
-			case OsmPointKind.ShopSign:
-				WriteBoxObj(sw, pos, ground, 0.08, 0.08, RealisticDimensions.ShopSignPoleHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
-				WriteBoxObj(sw, pos, ground + RealisticDimensions.ShopSignPlateBottomMeters, RealisticDimensions.ShopSignPlateWidthMeters, RealisticDimensions.ShopSignPlateThicknessMeters, RealisticDimensions.ShopSignPlateHeightMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			case OsmPointKind.ParkSign:
 			{

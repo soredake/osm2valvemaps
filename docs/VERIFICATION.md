@@ -83,7 +83,7 @@ map gave 2,412 brushes and 15,820 face-plane definitions, and that plane count
 is what broke `SC-BSP`. With `--tile auto` the same extract became 4 maps of
 385, 365, 367 and 345 brushes after the plane cuts below; all four compile, and
 the largest tile uses 9,156 of 32,767 clipnodes (27.9%). The current export is
-smaller — 2,087 brushes and 12,671 face-plane definitions — because polygons are
+smaller — 2,096 brushes and 12,725 face-plane definitions — because polygons are
 now clipped to the extract bounds and street props, leisure/amenity areas and
 tram route ribbons changed the layer mix; the four-tile compile numbers were
 measured before those changes.
@@ -113,7 +113,7 @@ run on these four tiles took under 90 seconds with both flags.
 
 ### Plane budget after the export cuts
 
-`odesa.osm` now exports 2,087 brushes and 12,671 face-plane definitions at the
+`odesa.osm` now exports 2,096 brushes and 12,725 face-plane definitions at the
 current default scale, with the layout clipped to the extract bounds like the
 CLI does. The table below preserves the previous scale run as the baseline and
 records the current export. The counts are face lines per texture in each
@@ -121,19 +121,19 @@ records the current export. The counts are face lines per texture in each
 
 | Texture | What it draws | Baseline (old scale) | Current (52.49/39.37 HU/m) | Change |
 | --- | --- | ---: | ---: | ---: |
-| `OUT_WALL1A` | building walls, road and sidewalk sides, poles, signs, prop frames | 7,399 | 5,901 | −1,498 |
+| `OUT_WALL1A` | building walls, road and sidewalk sides, poles, signs, prop frames | 7,399 | 5,925 | −1,474 |
 | `OUT_SHRB1` | tree canopy (one cone per tree) | 4,590 | 470 | −4,120 |
 | `OUT_GALV1` | rails and rail steel | 2,376 | 588 | −1,788 |
-| `OUT_ROOF4` | roofs, pitched roof caps, signal heads, wire, prop tops | 1,815 | 2,577 | +762 |
+| `OUT_ROOF4` | roofs, pitched roof caps, signal heads, wire, prop tops | 1,815 | 2,601 | +786 |
 | `C1A0_LABFLRB` | building bottoms, crossing stripes, indoor slabs | 1,749 | 1,137 | −612 |
 | `TRRM_WOOD` | tree trunks | 1,530 | 470 | −1,060 |
-| `OUT_GRAVEL` | rail bed, ground patches and undersides | 852 | 626 | −226 |
+| `OUT_GRAVEL` | rail bed, ground patches and undersides | 852 | 632 | −220 |
 | `OUT_PAVE1` | route ribbons (bus and tram) and raised sidewalk tops | 780 | 528 | −252 |
 | `OUT_WALL8` | barriers and fences | 372 | 204 | −168 |
 | `OUT_PAVE2` | road and parking surfaces | 365 | 139 | −226 |
 | `SKY` | sky shell | 30 | 30 | 0 |
 | `OUT_GRND1` | grass patches | 1 | 1 | 0 |
-| **Total** | | **21,859** | **12,671** | **−9,188** |
+| **Total** | | **21,859** | **12,725** | **−9,134** |
 
 `tests/Osm2ValveMaps.Tests/OdesaExportTests.cs` pins the current column. Compared
 with the 2026-12-25 export (2,412 / 15,820), the bounds clip removes off-region
@@ -153,8 +153,8 @@ The report prints a layer table (brushes, planes, entities) and a texture table
 `--tile auto` run. Both tables end in a total that equals the numbers in the CLI
 summary line.
 
-Brushes fell from the 3,224-brush baseline to 2,087 (−1,137), and planes from
-21,859 to 12,671 (−9,188). The 2026-12-25 cut list below explains the first
+Brushes fell from the 3,224-brush baseline to 2,096 (−1,128), and planes from
+21,859 to 12,725 (−9,134). The 2026-12-25 cut list below explains the first
 reduction (to 2,412 / 15,820); the remaining drop comes from clipping polygons to
 the extract bounds and from the new feature layers. Eight blocks in the extract
 carry a multipolygon
@@ -194,7 +194,7 @@ ring stays closed. The crown lost its upper ring, which was a few centimetres of
 radius wide.
 
 The single map still sits above the measured `MAX_MAP_CLIPNODES` ceiling at
-12,671 planes (the cost is about 2.7 clipnodes per plane on these dense tiles,
+12,725 planes (the cost is about 2.7 clipnodes per plane on these dense tiles,
 so the safe single map is near 11,000-12,000 planes), therefore `--tile auto`
 stays the answer for this extract.
 

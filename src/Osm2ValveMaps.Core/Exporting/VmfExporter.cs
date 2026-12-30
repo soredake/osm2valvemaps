@@ -908,15 +908,6 @@ public static class VmfExporter
 				}
 				break;
 			}
-			case OsmPointKind.Cafe:
-			{
-				double tableTop = RealisticDimensions.CafeTableHeightMeters - RealisticDimensions.CafeTableTopThicknessMeters;
-				double parasolBottom = RealisticDimensions.CafeParasolHeightMeters - RealisticDimensions.CafeParasolThicknessMeters;
-				WriteLocalBoxSolid(sw, pos, tableTop, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableTopThicknessMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
-				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.CafePoleSizeMeters, RealisticDimensions.CafePoleSizeMeters, parasolBottom, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
-				WriteLocalBoxSolid(sw, pos, parasolBottom, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolThicknessMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
-				break;
-			}
 			case OsmPointKind.Memorial:
 				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.MemorialBaseLengthMeters, RealisticDimensions.MemorialBaseDepthMeters, RealisticDimensions.MemorialBaseHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
 				WriteLocalBoxSolid(sw, pos, RealisticDimensions.MemorialBaseHeightMeters, RealisticDimensions.MemorialSteleWidthMeters, RealisticDimensions.MemorialSteleDepthMeters, RealisticDimensions.MemorialSteleHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
@@ -931,10 +922,6 @@ public static class VmfExporter
 				break;
 			case OsmPointKind.WasteBin:
 				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.WasteBinSizeMeters, RealisticDimensions.WasteBinSizeMeters, RealisticDimensions.WasteBinHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
-				break;
-			case OsmPointKind.ShopSign:
-				WriteLocalBoxSolid(sw, pos, 0, 0.08, 0.08, RealisticDimensions.ShopSignPoleHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
-				WriteLocalBoxSolid(sw, pos, RealisticDimensions.ShopSignPlateBottomMeters, RealisticDimensions.ShopSignPlateWidthMeters, RealisticDimensions.ShopSignPlateThicknessMeters, RealisticDimensions.ShopSignPlateHeightMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
 				break;
 			case OsmPointKind.ParkSign:
 			{

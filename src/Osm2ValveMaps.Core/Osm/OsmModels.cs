@@ -737,7 +737,7 @@ public sealed class OsmLandusePolygon
 		or "nature_reserve" or "recreation_ground" or "sports_centre" or "stadium";
 
 	/// <summary>Paved landuse values exported with the road material.</summary>
-	public bool IsPavedSurface => string.Equals(Landuse, "parking", StringComparison.OrdinalIgnoreCase);
+	public bool IsPavedSurface => Landuse.ToLowerInvariant() is "parking" or "pedestrian";
 }
 
 /// <summary>A railway/tram centreline rendered as a track bed with two steel rails.</summary>

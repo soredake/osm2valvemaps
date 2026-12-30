@@ -30,6 +30,9 @@ public class FeatureImportTests
 		doc.Relation(201, Tag("type", "multipolygon") + Tag("leisure", "park"), (parkOuter, "outer"), (parkInner, "inner"));
 		doc.Relation(202, Tag("type", "multipolygon") + Tag("amenity", "parking"), (parkingOuter, "outer"));
 		doc.Relation(203, Tag("type", "multipolygon") + Tag("building", "yes"), (parkBuilding, "outer"));
+		long pedOuter = doc.Square(0.014, 0.000, 0.001, "");
+		long pedInner = doc.Square(0.0142, 0.0002, 0.0004, "");
+		doc.Relation(204, Tag("type", "multipolygon") + Tag("highway", "pedestrian"), (pedOuter, "outer"), (pedInner, "inner"));
 
 		OsmMap map = OsmReader.LoadXml(doc.Build(0, 0.02, 0, 0.02));
 		OsmLandusePolygon Get(long id) => map.LandusePolygons.Single(p => p.Id == id);
@@ -70,6 +73,13 @@ public class FeatureImportTests
 		OsmLandusePolygon parkingRelation = Get(202);
 		Assert.Equal("parking", parkingRelation.Landuse);
 		Assert.True(parkingRelation.IsPavedSurface);
+
+		// A pedestrian multipolygon becomes a paved ground patch with its holes.
+		OsmLandusePolygon pedestrianRelation = Get(204);
+		Assert.Equal("pedestrian", pedestrianRelation.Landuse);
+		Assert.True(pedestrianRelation.IsPavedSurface);
+		Assert.False(pedestrianRelation.IsGrassSurface);
+		Assert.Single(pedestrianRelation.InnerNodeIds);
 
 		// A park way that becomes a multipolygon building is filtered out of landuse.
 		Assert.DoesNotContain(map.LandusePolygons, p => p.Id == parkBuilding);
@@ -245,6 +255,25 @@ public class FeatureImportTests
 	}
 
 	[Fact]
+	public void RemovedRouteRelation_IsSkipped()
+	{
+		var doc = new OsmDoc();
+		long a = doc.Node(0.0001, 0.0001, "");
+		long b = doc.Node(0.0001, 0.0005, "");
+		doc.Way(10, [a, b], Tag("railway", "tram"));
+		doc.Relation(1, Tag("type", "route") + Tag("removed:route", "tram"), (10, ""));
+		doc.Relation(2, Tag("type", "route") + Tag("route", "tram") + Tag("ref", "7"), (10, ""));
+		OsmMap map = OsmReader.LoadXml(doc.Build(0, 0.001, 0, 0.001));
+		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
+		MapLayout layout = MapLayout.Build(map, projection);
+
+		Assert.DoesNotContain(map.Routes, r => r.Id == 1);
+		PlacedRoute route = Assert.Single(layout.Routes);
+		Assert.Equal(2, route.Source.Id);
+		Assert.Equal("7", route.Source.Ref);
+	}
+
+	[Fact]
 	public void LanduseMaterials_AreExportedToMapVmfAndObj()
 	{
 		var doc = new OsmDoc();
@@ -307,9 +336,10 @@ public class FeatureImportTests
 		string mapPath = temp.File("props.map");
 		MapExporter.MapExportResult result = MapExporter.Export(mapPath, layout, options);
 		MapStats stats = (MapStats)result.Stats!;
-		// bench 4, cafe 3, memorial 2, artwork 2, toilets 2, shop sign 2, park sign 3,
-		// stop position 2, bollard 1, block 1, kerb 1.
-		Assert.Equal(23, stats.Layers.Single(l => l.Layer == "points").Brushes);
+		// bench 4, cafe 10 (table, parasol, two chairs), memorial 2, artwork 2, toilets 2,
+		// shop sign 4 (base, pole, arm, plate), park sign 3, stop position 2,
+		// bollard 1, block 1, kerb 1.
+		Assert.Equal(32, stats.Layers.Single(l => l.Layer == "points").Brushes);
 
 		string vmfPath = temp.File("props.vmf");
 		VmfExporter.Export(vmfPath, layout, options.WithTarget(MapTarget.Hl2));

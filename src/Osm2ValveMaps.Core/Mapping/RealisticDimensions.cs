@@ -244,10 +244,21 @@ public static class RealisticDimensions
 	public const double CafeTableSizeMeters = 0.8;
 	public const double CafeTableHeightMeters = 0.75;
 	public const double CafeTableTopThicknessMeters = 0.05;
+	public const double CafeTablePedestalSizeMeters = 0.14;
 	public const double CafeParasolDiameterMeters = 2.6;
 	public const double CafeParasolHeightMeters = 2.2;
 	public const double CafeParasolThicknessMeters = 0.12;
 	public const double CafePoleSizeMeters = 0.08;
+
+	/// <summary>Cafe chair: 0.42 m seat at 0.45 m with a 0.9 m back, placed on both sides of the table.</summary>
+	public const double CafeChairSeatSizeMeters = 0.42;
+	public const double CafeChairSeatHeightMeters = 0.45;
+	public const double CafeChairSeatThicknessMeters = 0.05;
+	public const double CafeChairBackTopMeters = 0.9;
+	public const double CafeChairBackThicknessMeters = 0.05;
+	public const double CafeChairGapMeters = 0.06;
+	public const double CafeChairOffsetMeters = CafeTableSizeMeters * 0.5 + CafeChairSeatSizeMeters * 0.5 + CafeChairGapMeters;
+	public const double CafeChairBackCenterMeters = CafeChairOffsetMeters + CafeChairSeatSizeMeters * 0.5 - CafeChairBackThicknessMeters * 0.5;
 
 	/// <summary>Memorial: stone base 1.2 x 0.8 x 0.2 m with a 0.7 x 0.3 x 2.0 m stele on top.</summary>
 	public const double MemorialBaseLengthMeters = 1.2;
@@ -273,8 +284,15 @@ public static class RealisticDimensions
 	public const double WasteBinSizeMeters = 0.5;
 	public const double WasteBinHeightMeters = 0.9;
 
-	/// <summary>Shop/pharmacy sign: 2.8 m pole with a 0.7 x 0.5 m plate whose bottom edge is at 2.1 m.</summary>
+	/// <summary>Shop/pharmacy sign: base and 2.8 m pole with an arm carrying a 0.7 x 0.5 m plate at 2.1 m.</summary>
 	public const double ShopSignPoleHeightMeters = 2.8;
+	public const double ShopSignPoleSizeMeters = 0.08;
+	public const double ShopSignBaseSizeMeters = 0.4;
+	public const double ShopSignBaseHeightMeters = 0.12;
+	public const double ShopSignArmLengthMeters = 0.85;
+	public const double ShopSignArmThicknessMeters = 0.08;
+	public const double ShopSignArmHeightMeters = 0.08;
+	public const double ShopSignPanelOffsetMeters = 0.5;
 	public const double ShopSignPlateWidthMeters = 0.7;
 	public const double ShopSignPlateHeightMeters = 0.5;
 	public const double ShopSignPlateThicknessMeters = 0.08;

@@ -28,9 +28,9 @@ internal readonly record struct PointPropPart(
 }
 
 /// <summary>
-/// Builds the "Everything else" point props (amenities, street furniture, man_made, power,
-/// historic, emergency, advertising, tourism) once for all three exporters so .map, .vmf and
-/// .obj agree on sizes and part counts. Existing point kinds keep their own exporter cases.
+/// Builds the shared point props (cafes, shop signs, amenities, street furniture, man_made,
+/// power, historic, emergency, advertising, tourism) once for all three exporters so .map, .vmf
+/// and .obj agree on sizes and part counts. Other point kinds keep their own exporter cases.
 /// </summary>
 internal static class PointPropBuilder
 {
@@ -39,7 +39,36 @@ internal static class PointPropBuilder
 		var parts = new List<PointPropPart>();
 		switch (point.Kind)
 		{
-			case OsmPointKind.DrinkingWater:
+			case OsmPointKind.Cafe:
+		{
+			double tableTop = RealisticDimensions.CafeTableHeightMeters - RealisticDimensions.CafeTableTopThicknessMeters;
+			double parasolBottom = RealisticDimensions.CafeParasolHeightMeters - RealisticDimensions.CafeParasolThicknessMeters;
+			double seatBottom = RealisticDimensions.CafeChairSeatHeightMeters - RealisticDimensions.CafeChairSeatThicknessMeters;
+			Add(parts, 0, 0, 0, RealisticDimensions.CafeTablePedestalSizeMeters, RealisticDimensions.CafeTablePedestalSizeMeters, tableTop, PointPropSlot.Wall);
+			Add(parts, 0, 0, tableTop, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableTopThicknessMeters, PointPropSlot.Roof);
+			Add(parts, 0, 0, RealisticDimensions.CafeTableHeightMeters, RealisticDimensions.CafePoleSizeMeters, RealisticDimensions.CafePoleSizeMeters, parasolBottom - RealisticDimensions.CafeTableHeightMeters, PointPropSlot.Wall);
+			Add(parts, 0, 0, parasolBottom, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolThicknessMeters, PointPropSlot.Roof);
+			foreach (double side in new[] { -1.0, 1.0 })
+			{
+				double chairX = side * RealisticDimensions.CafeChairOffsetMeters;
+				Add(parts, chairX, 0, 0, 0.1, 0.1, seatBottom, PointPropSlot.Wall);
+				Add(parts, chairX, 0, seatBottom, RealisticDimensions.CafeChairSeatSizeMeters, RealisticDimensions.CafeChairSeatSizeMeters, RealisticDimensions.CafeChairSeatThicknessMeters, PointPropSlot.Roof);
+				Add(parts, side * RealisticDimensions.CafeChairBackCenterMeters, 0, RealisticDimensions.CafeChairSeatHeightMeters, RealisticDimensions.CafeChairBackThicknessMeters, RealisticDimensions.CafeChairSeatSizeMeters, RealisticDimensions.CafeChairBackTopMeters - RealisticDimensions.CafeChairSeatHeightMeters, PointPropSlot.Roof);
+			}
+			break;
+		}
+
+		case OsmPointKind.ShopSign:
+		{
+			double plateTop = RealisticDimensions.ShopSignPlateBottomMeters + RealisticDimensions.ShopSignPlateHeightMeters;
+			Add(parts, 0, 0, 0, RealisticDimensions.ShopSignBaseSizeMeters, RealisticDimensions.ShopSignBaseSizeMeters, RealisticDimensions.ShopSignBaseHeightMeters, PointPropSlot.Ground);
+			Add(parts, 0, 0, RealisticDimensions.ShopSignBaseHeightMeters, RealisticDimensions.ShopSignPoleSizeMeters, RealisticDimensions.ShopSignPoleSizeMeters, RealisticDimensions.ShopSignPoleHeightMeters - RealisticDimensions.ShopSignBaseHeightMeters, PointPropSlot.Wall);
+			Add(parts, RealisticDimensions.ShopSignArmLengthMeters * 0.5, 0, plateTop, RealisticDimensions.ShopSignArmLengthMeters, RealisticDimensions.ShopSignArmThicknessMeters, RealisticDimensions.ShopSignArmHeightMeters, PointPropSlot.Wall);
+			Add(parts, RealisticDimensions.ShopSignPanelOffsetMeters, 0, RealisticDimensions.ShopSignPlateBottomMeters, RealisticDimensions.ShopSignPlateWidthMeters, RealisticDimensions.ShopSignPlateThicknessMeters, RealisticDimensions.ShopSignPlateHeightMeters, PointPropSlot.Roof);
+			break;
+		}
+
+		case OsmPointKind.DrinkingWater:
 				Add(parts, 0, 0, 0, RealisticDimensions.DrinkingWaterColumnSizeMeters, RealisticDimensions.DrinkingWaterColumnSizeMeters, RealisticDimensions.DrinkingWaterColumnHeightMeters, PointPropSlot.Wall);
 				Add(parts, 0, 0, 0.81, RealisticDimensions.DrinkingWaterBasinSizeMeters, RealisticDimensions.DrinkingWaterBasinSizeMeters, RealisticDimensions.DrinkingWaterBasinThicknessMeters, PointPropSlot.Roof);
 				break;

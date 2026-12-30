@@ -296,6 +296,10 @@ public class RealisticSizeTests
 		Assert.NotEmpty(table);
 		Assert.Equal(0.8, XExtent(table), precision: 2);
 		Assert.Equal(0.8, ZExtent(table), precision: 2);
+		List<Vec3> chairBacks = Band(cafe, 0.85, 0.95);
+		Assert.NotEmpty(chairBacks);
+		Assert.Equal(2 * (RealisticDimensions.CafeChairBackCenterMeters + RealisticDimensions.CafeChairBackThicknessMeters * 0.5), XExtent(chairBacks), precision: 2);
+		Assert.Equal(RealisticDimensions.CafeChairSeatSizeMeters, ZExtent(chairBacks), precision: 2);
 	}
 
 	[Fact]
@@ -308,8 +312,8 @@ public class RealisticSizeTests
 		AssertProp("barrier", "bollard", maxHeight: 1.0, x: 0.16, z: 0.16);
 		AssertProp("barrier", "block", maxHeight: 0.6, x: 1.5, z: 0.6);
 		AssertProp("barrier", "kerb", maxHeight: 0.15, x: 1.0, z: 0.2);
-		// Shop sign: 2.8 m pole with an upright 0.7 x 0.5 m plate.
-		AssertProp("amenity", "pharmacy", maxHeight: 2.8, x: 0.7, z: 0.08);
+		// Shop sign: 2.8 m based pole with an arm carrying a 0.7 x 0.5 m plate.
+		AssertProp("amenity", "pharmacy", maxHeight: 2.8, x: 1.05, z: 0.4);
 		// Stop position: 3.0 m pole with a 0.5 m flag.
 		AssertProp("public_transport", "stop_position", maxHeight: 3.0, x: 0.5, z: 0.08);
 		// Park sign: 1.2 m board on two 2.0 m posts.

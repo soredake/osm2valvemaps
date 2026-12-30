@@ -1824,7 +1824,15 @@ public static class OsmReader
 			{
 				string routeType = GetTag("route");
 				if (routeType.Length == 0)
+				{
+					// Old routes are often kept in OSM with a lifecycle prefix instead of route=*.
+					// Drawing a fallback ribbon for them shows long-disused tram/bus lines.
+					if (GetTag("removed:route").Length > 0
+						|| GetTag("disused:route").Length > 0
+						|| GetTag("abandoned:route").Length > 0)
+						break;
 					routeType = "route";
+				}
 				var wayIds = new List<long>();
 				CollectRouteMemberWays(relation, relationsById, wayIds, new HashSet<long> { relation.Id });
 				if (wayIds.Count > 0)
@@ -2033,6 +2041,11 @@ public static class OsmReader
 		if (amenity.Length > 0 && AreaAmenityTypes.Contains(amenity))
 		{
 			AddLanduseRelationRings(relation.Id, outerRings, innerRings, amenity, name, parsed.Nodes, parsed.Layers.LandusePolygons);
+			return true;
+		}
+		if (string.Equals(GetTag(HighwayTag), "pedestrian", StringComparison.OrdinalIgnoreCase))
+		{
+			AddLanduseRelationRings(relation.Id, outerRings, innerRings, "pedestrian", name, parsed.Nodes, parsed.Layers.LandusePolygons);
 			return true;
 		}
 
