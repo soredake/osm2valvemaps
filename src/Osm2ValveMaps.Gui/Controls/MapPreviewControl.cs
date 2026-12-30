@@ -799,6 +799,9 @@ public sealed class MapPreviewControl : Control
 	private void DrawMarkers(DrawingContext context, PreviewShell shell, Size size)
 	{
 		Point light = WorldToScreen(shell.LightX, shell.LightY, size);
+		Point spawn = WorldToScreen(shell.SpawnX, shell.SpawnY, size);
+		bool colliding = Math.Abs(light.X - spawn.X) < 20 && Math.Abs(light.Y - spawn.Y) < 20;
+
 		if (IsNearViewport(light, size, 24))
 		{
 			context.DrawEllipse(LightBrush, MarkerPen, light, 6, 6);
@@ -806,14 +809,13 @@ public sealed class MapPreviewControl : Control
 			context.DrawLine(MarkerPen, new Point(light.X + 8, light.Y), new Point(light.X + 10, light.Y));
 			context.DrawLine(MarkerPen, new Point(light.X, light.Y - 10), new Point(light.X, light.Y - 8));
 			context.DrawLine(MarkerPen, new Point(light.X, light.Y + 8), new Point(light.X, light.Y + 10));
-			DrawLabel(context, "Light", new Point(light.X + 11, light.Y - 7), LightBrush);
+			DrawLabel(context, "Light", new Point(light.X + 11, light.Y + (colliding ? -18 : -7)), LightBrush);
 		}
 
-		Point spawn = WorldToScreen(shell.SpawnX, shell.SpawnY, size);
 		if (IsNearViewport(spawn, size, 24))
 		{
 			context.DrawEllipse(SpawnBrush, MarkerPen, spawn, 6, 6);
-			DrawLabel(context, "Spawn", new Point(spawn.X + 11, spawn.Y - 7), SpawnBrush);
+			DrawLabel(context, "Spawn", new Point(spawn.X + 11, spawn.Y + (colliding ? 4 : -7)), SpawnBrush);
 		}
 	}
 
