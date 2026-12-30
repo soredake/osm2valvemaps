@@ -39,6 +39,25 @@ public sealed class MapPreviewControl : Control
 	];
 	private static readonly IBrush RoadBrush = Brush(180, 180, 180);
 	private static readonly IBrush VegetationBrush = Brush(60, 140, 60);
+	private static readonly IBrush WaterBrush = Brush(59, 130, 246);
+	private static readonly IBrush LanduseBrush = Brush(78, 140, 87);
+	private static readonly IBrush RailwayBrush = Brush(156, 163, 175);
+	private static readonly IBrush BarrierBrush = Brush(161, 98, 7);
+	private static readonly IBrush PowerLineBrush = Brush(251, 191, 36);
+	private static readonly IBrush BoundaryBrush = Brush(232, 121, 249);
+	private static readonly IBrush IndoorBrush = Brush(168, 85, 247);
+	private static readonly IBrush RouteBrush = Brush(239, 68, 68);
+	private static readonly IBrush RestrictionBrush = Brush(239, 68, 68);
+	private static readonly IBrush PointFeatureBrush = Brush(245, 158, 11);
+	private static readonly IPen WaterPen = new Pen(Brush(41, 98, 255), 1.5);
+	private static readonly IPen RailwayPen = new Pen(Brush(130, 140, 155), 1.5);
+	private static readonly IPen BarrierPen = new Pen(Brush(130, 80, 5), 1.5);
+	private static readonly IPen BoundaryPen = new Pen(Brush(200, 100, 220), 1.5);
+	private static readonly IPen PowerLinePen = new Pen(Brush(220, 170, 30), 1.25);
+	private static readonly IPen IndoorPen = new Pen(Brush(140, 70, 220), 1.25);
+	private static readonly IPen RoutePen = new Pen(Brush(200, 50, 50), 2.0);
+	private static readonly IPen RestrictionPen = new Pen(Brush(200, 50, 50), 1.5);
+	private static readonly IPen PointFeaturePen = new Pen(Brush(200, 130, 5), 1.5);
 
 	public static readonly StyledProperty<ConversionPreview?> PreviewProperty =
 		AvaloniaProperty.Register<MapPreviewControl, ConversionPreview?>(nameof(Preview));
@@ -124,9 +143,19 @@ public sealed class MapPreviewControl : Control
 		DrawGrid(context, size, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY);
 		DrawWorldLimit(context, preview, size);
 		DrawShell(context, preview.Shell, size);
+		DrawWaterBodies(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawLanduse(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawRailways(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawBarriers(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawPowerLines(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawBoundaries(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawIndoor(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawRoutes(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
 		DrawRoads(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
 		DrawVegetation(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
 		DrawBuildings(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawRestrictions(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
+		DrawPointFeatures(context, preview, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY, size);
 		DrawMarkers(context, preview.Shell, size);
 		DrawScaleBar(context, preview, size);
 	}
@@ -372,6 +401,379 @@ public sealed class MapPreviewControl : Control
 			}
 		}
 	}
+
+	private void DrawWaterBodies(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.WaterBodies.Count == 0)
+			return;
+		foreach (PreviewWaterBody water in preview.WaterBodies)
+		{
+			if (water.Footprint is { Count: >= 3 } footprint)
+			{
+				if (!PartIntersects(footprint, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY))
+					continue;
+				var geometry = new StreamGeometry();
+				using (StreamGeometryContext partContext = geometry.Open())
+				{
+					Point first = WorldToScreen(footprint[0].X, footprint[0].Y, size);
+					partContext.BeginFigure(first, true);
+					for (int i = 1; i < footprint.Count; i++)
+						partContext.LineTo(WorldToScreen(footprint[i].X, footprint[i].Y, size));
+					partContext.EndFigure(true);
+				}
+				context.DrawGeometry(WaterBrush, WaterPen, geometry);
+			}
+			if (water.Centerline is { Count: >= 2 } centerline)
+			{
+				var geometry = new StreamGeometry();
+				using (StreamGeometryContext partContext = geometry.Open())
+				{
+					Point first = WorldToScreen(centerline[0].X, centerline[0].Y, size);
+					partContext.BeginFigure(first, false);
+					for (int i = 1; i < centerline.Count; i++)
+						partContext.LineTo(WorldToScreen(centerline[i].X, centerline[i].Y, size));
+					partContext.EndFigure(false);
+				}
+				context.DrawGeometry(null, WaterPen, geometry);
+			}
+		}
+	}
+
+	private void DrawLanduse(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.Landuse.Count == 0)
+			return;
+		foreach (PreviewLanduse area in preview.Landuse)
+		{
+			if (area.Footprint.Count < 3)
+				continue;
+			if (!PartIntersects(area.Footprint, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY))
+				continue;
+			var geometry = new StreamGeometry();
+			using (StreamGeometryContext partContext = geometry.Open())
+			{
+				Point first = WorldToScreen(area.Footprint[0].X, area.Footprint[0].Y, size);
+				partContext.BeginFigure(first, true);
+				for (int i = 1; i < area.Footprint.Count; i++)
+					partContext.LineTo(WorldToScreen(area.Footprint[i].X, area.Footprint[i].Y, size));
+				partContext.EndFigure(true);
+			}
+			// Use a semi-transparent brush for landuse
+			var brush = new SolidColorBrush(Color.FromArgb(0x60, 78, 140, 87));
+			context.DrawGeometry(brush, null, geometry);
+		}
+	}
+
+	private void DrawRailways(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.Railways.Count == 0)
+			return;
+		var geometry = new StreamGeometry();
+		using (StreamGeometryContext partContext = geometry.Open())
+		{
+			foreach (PreviewRailway railway in preview.Railways)
+			{
+				if (railway.Centerline.Count < 2)
+					continue;
+				PreviewPoint first = railway.Centerline[0];
+				PreviewPoint last = railway.Centerline[railway.Centerline.Count - 1];
+				if (first.X < visibleMinX && last.X < visibleMinX) continue;
+				if (first.X > visibleMaxX && last.X > visibleMaxX) continue;
+				if (first.Y < visibleMinY && last.Y < visibleMinY) continue;
+				if (first.Y > visibleMaxY && last.Y > visibleMaxY) continue;
+
+				Point screenFirst = WorldToScreen(first.X, first.Y, size);
+				partContext.BeginFigure(screenFirst, false);
+				for (int i = 1; i < railway.Centerline.Count; i++)
+				{
+					Point screenPoint = WorldToScreen(railway.Centerline[i].X, railway.Centerline[i].Y, size);
+					partContext.LineTo(screenPoint);
+				}
+				partContext.EndFigure(false);
+			}
+		}
+		context.DrawGeometry(null, RailwayPen, geometry);
+	}
+
+	private void DrawBarriers(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.Barriers.Count == 0)
+			return;
+		var geometry = new StreamGeometry();
+		using (StreamGeometryContext partContext = geometry.Open())
+		{
+			foreach (PreviewBarrier barrier in preview.Barriers)
+			{
+				if (barrier.Centerline.Count < 2)
+					continue;
+				PreviewPoint first = barrier.Centerline[0];
+				PreviewPoint last = barrier.Centerline[barrier.Centerline.Count - 1];
+				if (first.X < visibleMinX && last.X < visibleMinX) continue;
+				if (first.X > visibleMaxX && last.X > visibleMaxX) continue;
+				if (first.Y < visibleMinY && last.Y < visibleMinY) continue;
+				if (first.Y > visibleMaxY && last.Y > visibleMaxY) continue;
+
+				Point screenFirst = WorldToScreen(first.X, first.Y, size);
+				partContext.BeginFigure(screenFirst, false);
+				for (int i = 1; i < barrier.Centerline.Count; i++)
+				{
+					Point screenPoint = WorldToScreen(barrier.Centerline[i].X, barrier.Centerline[i].Y, size);
+					partContext.LineTo(screenPoint);
+				}
+				partContext.EndFigure(false);
+			}
+		}
+		context.DrawGeometry(null, BarrierPen, geometry);
+	}
+
+	private void DrawPowerLines(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.PowerLines.Count == 0)
+			return;
+		var geometry = new StreamGeometry();
+		using (StreamGeometryContext partContext = geometry.Open())
+		{
+			foreach (PreviewPowerLine line in preview.PowerLines)
+			{
+				if (line.Centerline.Count < 2)
+					continue;
+				PreviewPoint first = line.Centerline[0];
+				PreviewPoint last = line.Centerline[line.Centerline.Count - 1];
+				if (first.X < visibleMinX && last.X < visibleMinX) continue;
+				if (first.X > visibleMaxX && last.X > visibleMaxX) continue;
+				if (first.Y < visibleMinY && last.Y < visibleMinY) continue;
+				if (first.Y > visibleMaxY && last.Y > visibleMaxY) continue;
+
+				Point screenFirst = WorldToScreen(first.X, first.Y, size);
+				partContext.BeginFigure(screenFirst, false);
+				for (int i = 1; i < line.Centerline.Count; i++)
+				{
+					Point screenPoint = WorldToScreen(line.Centerline[i].X, line.Centerline[i].Y, size);
+					partContext.LineTo(screenPoint);
+				}
+				partContext.EndFigure(false);
+			}
+		}
+		context.DrawGeometry(null, PowerLinePen, geometry);
+	}
+
+	private void DrawBoundaries(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.Boundaries.Count == 0)
+			return;
+		var geometry = new StreamGeometry();
+		using (StreamGeometryContext partContext = geometry.Open())
+		{
+			foreach (PreviewBoundary boundary in preview.Boundaries)
+			{
+				if (boundary.Centerline.Count < 2)
+					continue;
+				PreviewPoint first = boundary.Centerline[0];
+				PreviewPoint last = boundary.Centerline[boundary.Centerline.Count - 1];
+				if (first.X < visibleMinX && last.X < visibleMinX) continue;
+				if (first.X > visibleMaxX && last.X > visibleMaxX) continue;
+				if (first.Y < visibleMinY && last.Y < visibleMinY) continue;
+				if (first.Y > visibleMaxY && last.Y > visibleMaxY) continue;
+
+				Point screenFirst = WorldToScreen(first.X, first.Y, size);
+				partContext.BeginFigure(screenFirst, false);
+				for (int i = 1; i < boundary.Centerline.Count; i++)
+				{
+					Point screenPoint = WorldToScreen(boundary.Centerline[i].X, boundary.Centerline[i].Y, size);
+					partContext.LineTo(screenPoint);
+				}
+				partContext.EndFigure(false);
+			}
+		}
+		context.DrawGeometry(null, BoundaryPen, geometry);
+	}
+
+	private void DrawRoutes(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.Routes.Count == 0)
+			return;
+		var geometry = new StreamGeometry();
+		using (StreamGeometryContext partContext = geometry.Open())
+		{
+			foreach (PreviewRoute route in preview.Routes)
+			{
+				foreach (IReadOnlyList<PreviewPoint> segment in route.Segments)
+				{
+					if (segment.Count < 2)
+						continue;
+					PreviewPoint first = segment[0];
+					PreviewPoint last = segment[segment.Count - 1];
+					if (first.X < visibleMinX && last.X < visibleMinX) continue;
+					if (first.X > visibleMaxX && last.X > visibleMaxX) continue;
+					if (first.Y < visibleMinY && last.Y < visibleMinY) continue;
+					if (first.Y > visibleMaxY && last.Y > visibleMaxY) continue;
+
+					Point screenFirst = WorldToScreen(first.X, first.Y, size);
+					partContext.BeginFigure(screenFirst, false);
+					for (int i = 1; i < segment.Count; i++)
+					{
+						Point screenPoint = WorldToScreen(segment[i].X, segment[i].Y, size);
+						partContext.LineTo(screenPoint);
+					}
+					partContext.EndFigure(false);
+				}
+			}
+		}
+		context.DrawGeometry(null, RoutePen, geometry);
+	}
+
+	private void DrawRestrictions(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.Restrictions.Count == 0)
+			return;
+		foreach (PreviewRestriction restriction in preview.Restrictions)
+		{
+			if (restriction.Position.X < visibleMinX || restriction.Position.X > visibleMaxX ||
+				restriction.Position.Y < visibleMinY || restriction.Position.Y > visibleMaxY)
+				continue;
+			Point center = WorldToScreen(restriction.Position.X, restriction.Position.Y, size);
+			context.DrawEllipse(RestrictionBrush, RestrictionPen, center, 4, 4);
+		}
+	}
+
+	private void DrawIndoor(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.IndoorPassages.Count > 0)
+		{
+			var geometry = new StreamGeometry();
+			using (StreamGeometryContext partContext = geometry.Open())
+			{
+				foreach (PreviewIndoorPassage passage in preview.IndoorPassages)
+				{
+					if (passage.Centerline.Count < 2)
+						continue;
+					PreviewPoint first = passage.Centerline[0];
+					PreviewPoint last = passage.Centerline[passage.Centerline.Count - 1];
+					if (first.X < visibleMinX && last.X < visibleMinX) continue;
+					if (first.X > visibleMaxX && last.X > visibleMaxX) continue;
+					if (first.Y < visibleMinY && last.Y < visibleMinY) continue;
+					if (first.Y > visibleMaxY && last.Y > visibleMaxY) continue;
+
+					Point screenFirst = WorldToScreen(first.X, first.Y, size);
+					partContext.BeginFigure(screenFirst, false);
+					for (int i = 1; i < passage.Centerline.Count; i++)
+					{
+						Point screenPoint = WorldToScreen(passage.Centerline[i].X, passage.Centerline[i].Y, size);
+						partContext.LineTo(screenPoint);
+					}
+					partContext.EndFigure(false);
+				}
+			}
+			context.DrawGeometry(null, IndoorPen, geometry);
+		}
+
+		if (preview.IndoorAreas.Count > 0)
+		{
+			foreach (PreviewIndoorArea area in preview.IndoorAreas)
+			{
+				if (area.Footprint.Count < 3)
+					continue;
+				if (!PartIntersects(area.Footprint, visibleMinX, visibleMaxX, visibleMinY, visibleMaxY))
+					continue;
+				var geometry = new StreamGeometry();
+				using (StreamGeometryContext partContext = geometry.Open())
+				{
+					Point first = WorldToScreen(area.Footprint[0].X, area.Footprint[0].Y, size);
+					partContext.BeginFigure(first, true);
+					for (int i = 1; i < area.Footprint.Count; i++)
+						partContext.LineTo(WorldToScreen(area.Footprint[i].X, area.Footprint[i].Y, size));
+					partContext.EndFigure(true);
+				}
+				var brush = new SolidColorBrush(Color.FromArgb(0x60, 168, 85, 247));
+				context.DrawGeometry(brush, null, geometry);
+			}
+		}
+	}
+
+	private void DrawPointFeatures(
+		DrawingContext context,
+		ConversionPreview preview,
+		double visibleMinX,
+		double visibleMaxX,
+		double visibleMinY,
+		double visibleMaxY,
+		Size size)
+	{
+		if (preview.PointFeatures.Count == 0)
+			return;
+		foreach (PreviewPointFeature point in preview.PointFeatures)
+		{
+			if (point.Position.X < visibleMinX || point.Position.X > visibleMaxX ||
+				point.Position.Y < visibleMinY || point.Position.Y > visibleMaxY)
+				continue;
+			Point center = WorldToScreen(point.Position.X, point.Position.Y, size);
+			context.DrawEllipse(PointFeatureBrush, PointFeaturePen, center, 3, 3);
+		}
+	}
+
 	private int HeightBucket(double topUnits)
 	{
 		if (_maxTopUnits <= _minTopUnits)
