@@ -26,9 +26,23 @@ public static class VmfExporter
 		int solidCount = 0;
 
 		using StreamWriter sw = ExportHelpers.CreateWriter(path);
-		sw.Write("versioninfo\n{\n\"formatversion\" \"100\"\n\"prefab\" \"1\"\n}\n");
+		sw.Write("versioninfo\n{\n");
+		sw.Write("\"editorversion\" \"400\"\n");
+		sw.Write("\"editorbuild\" \"8860\"\n");
+		sw.Write("\"mapversion\" \"1\"\n");
+		sw.Write("\"formatversion\" \"100\"\n");
+		sw.Write("\"prefab\" \"0\"\n");
+		sw.Write("}\n");
+		sw.Write("visgroups\n{\n}\n");
+		sw.Write("viewsettings\n{\n");
+		sw.Write("\"bSnapToGrid\" \"1\"\n");
+		sw.Write("\"bShowGrid\" \"1\"\n");
+		sw.Write("\"bShowLogicalGrid\" \"0\"\n");
+		sw.Write("\"nGridSpacing\" \"1\"\n");
+		sw.Write("\"bShow3DGrid\" \"0\"\n");
+		sw.Write("}\n");
 		sw.Write("world\n{\n");
-		sw.Write("\"id\" \"1\"\n\"classname\" \"worldspawn\"\n\"skyname\" \"" + Skyname + "\"\n");
+		sw.Write("\"id\" \"1\"\n\"classname\" \"worldspawn\"\n\"mapversion\" \"1\"\n\"skyname\" \"" + Skyname + "\"\n");
 
 		foreach (PlacedBuilding building in layout.Buildings)
 		{
@@ -651,7 +665,13 @@ public static class VmfExporter
 		}
 
 		foreach (PlacedLanduse area in layout.Landuse)
-			WritePrismFootprintSolid(sw, area.Footprint, -0.05, 0.04, palette.Ground, palette.Wall, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
+		{
+			string topMaterial = area.Source.IsGrassSurface ? palette.Grass
+				: area.Source.IsPavedSurface ? palette.Road
+				: palette.Ground;
+			string sideMaterial = area.Source.IsGrassSurface ? palette.Ground : palette.Wall;
+			WritePrismFootprintSolid(sw, area.Footprint, -0.05, 0.04, topMaterial, sideMaterial, palette.Ground, unitsPerMeter, ref nextId, ref solidCount);
+		}
 
 		foreach (PlacedRailway railway in layout.Railways)
 		{
@@ -797,6 +817,72 @@ public static class VmfExporter
 				break;
 			case OsmPointKind.Entrance:
 				WriteLocalBoxSolid(sw, pos, 0.02, 1.4, 0.4, 0.08, palette.Ceiling, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);
+				break;
+			case OsmPointKind.Bench:
+			{
+				double halfLength = RealisticDimensions.BenchLengthMeters * 0.5;
+				double seatTop = RealisticDimensions.BenchSeatHeightMeters - RealisticDimensions.BenchSeatThicknessMeters;
+				WriteLocalBoxSolid(sw, pos, seatTop, RealisticDimensions.BenchLengthMeters, RealisticDimensions.BenchDepthMeters, RealisticDimensions.BenchSeatThicknessMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				Vec3 back = RotateLocalOffset(pos, 0, (-RealisticDimensions.BenchDepthMeters + RealisticDimensions.BenchBackThicknessMeters) * 0.5, alongYaw) with { Y = groundMeters };
+				WriteLocalBoxSolid(sw, back, RealisticDimensions.BenchSeatHeightMeters, RealisticDimensions.BenchLengthMeters, RealisticDimensions.BenchBackThicknessMeters, RealisticDimensions.BenchBackHeightMeters - RealisticDimensions.BenchSeatHeightMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				foreach (double side in new[] { -halfLength + 0.1, halfLength - 0.1 })
+				{
+					Vec3 frame = RotateLocalOffset(pos, side, 0, alongYaw) with { Y = groundMeters };
+					WriteLocalBoxSolid(sw, frame, 0, 0.08, RealisticDimensions.BenchDepthMeters, seatTop, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				}
+				break;
+			}
+			case OsmPointKind.Cafe:
+			{
+				double tableTop = RealisticDimensions.CafeTableHeightMeters - RealisticDimensions.CafeTableTopThicknessMeters;
+				double parasolBottom = RealisticDimensions.CafeParasolHeightMeters - RealisticDimensions.CafeParasolThicknessMeters;
+				WriteLocalBoxSolid(sw, pos, tableTop, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableTopThicknessMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.CafePoleSizeMeters, RealisticDimensions.CafePoleSizeMeters, parasolBottom, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, pos, parasolBottom, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolThicknessMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			}
+			case OsmPointKind.Memorial:
+				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.MemorialBaseLengthMeters, RealisticDimensions.MemorialBaseDepthMeters, RealisticDimensions.MemorialBaseHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, pos, RealisticDimensions.MemorialBaseHeightMeters, RealisticDimensions.MemorialSteleWidthMeters, RealisticDimensions.MemorialSteleDepthMeters, RealisticDimensions.MemorialSteleHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			case OsmPointKind.Artwork:
+				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.ArtworkPedestalSizeMeters, RealisticDimensions.ArtworkPedestalSizeMeters, RealisticDimensions.ArtworkPedestalHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, pos, RealisticDimensions.ArtworkPedestalHeightMeters, RealisticDimensions.ArtworkSculptureSizeMeters, RealisticDimensions.ArtworkSculptureSizeMeters, RealisticDimensions.ArtworkSculptureHeightMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			case OsmPointKind.Toilets:
+				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.ToiletKioskSizeMeters, RealisticDimensions.ToiletKioskSizeMeters, RealisticDimensions.ToiletKioskHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, pos, RealisticDimensions.ToiletKioskHeightMeters, RealisticDimensions.ToiletKioskRoofSizeMeters, RealisticDimensions.ToiletKioskRoofSizeMeters, RealisticDimensions.ToiletKioskRoofThicknessMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			case OsmPointKind.WasteBin:
+				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.WasteBinSizeMeters, RealisticDimensions.WasteBinSizeMeters, RealisticDimensions.WasteBinHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			case OsmPointKind.ShopSign:
+				WriteLocalBoxSolid(sw, pos, 0, 0.08, 0.08, RealisticDimensions.ShopSignPoleHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, pos, RealisticDimensions.ShopSignPlateBottomMeters, RealisticDimensions.ShopSignPlateWidthMeters, RealisticDimensions.ShopSignPlateThicknessMeters, RealisticDimensions.ShopSignPlateHeightMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			case OsmPointKind.ParkSign:
+			{
+				double halfWidth = RealisticDimensions.ParkBoardWidthMeters * 0.5 - 0.1;
+				foreach (double side in new[] { -halfWidth, halfWidth })
+				{
+					Vec3 post = RotateLocalOffset(pos, side, 0, alongYaw) with { Y = groundMeters };
+					WriteLocalBoxSolid(sw, post, 0, 0.08, 0.08, RealisticDimensions.ParkPostHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				}
+				WriteLocalBoxSolid(sw, pos, RealisticDimensions.ParkBoardBottomMeters, RealisticDimensions.ParkBoardWidthMeters, RealisticDimensions.ParkBoardThicknessMeters, RealisticDimensions.ParkBoardHeightMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			}
+			case OsmPointKind.StopPosition:
+				WriteLocalBoxSolid(sw, pos, 0, 0.08, 0.08, RealisticDimensions.StopPoleHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				WriteLocalBoxSolid(sw, pos, RealisticDimensions.StopPoleHeightMeters - RealisticDimensions.StopFlagSizeMeters - 0.1, RealisticDimensions.StopFlagSizeMeters, 0.06, RealisticDimensions.StopFlagSizeMeters, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			case OsmPointKind.Bollard:
+				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.BollardDiameterMeters, RealisticDimensions.BollardDiameterMeters, RealisticDimensions.BollardHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			case OsmPointKind.Block:
+				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.BlockLengthMeters, RealisticDimensions.BlockDepthMeters, RealisticDimensions.BlockHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
+				break;
+			case OsmPointKind.Kerb:
+				WriteLocalBoxSolid(sw, pos, 0, RealisticDimensions.KerbLengthMeters, RealisticDimensions.KerbWidthMeters, RealisticDimensions.KerbHeightMeters, palette.Wall, unitsPerMeter, ref nextId, ref solidCount, alongYaw);
 				break;
 			default:
 				WriteLocalBoxSolid(sw, pos, 0, 0.4, 0.4, 1.0, palette.Roof, unitsPerMeter, ref nextId, ref solidCount, acrossYaw);

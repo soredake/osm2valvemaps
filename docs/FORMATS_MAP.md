@@ -131,7 +131,7 @@ its name hash. The console prints the legend for the textures in the image.
 | Road / path | One box prism per centreline segment, width from `width`/`lanes`/type | top `--road`, sides `--wall`, bottom `--ground` (road colour from `--road`) |
 | Railway | Ballast ribbon plus two steel rail ribbons at half gauge | `--rail-bed`, `--rail-steel` |
 | Water body | Footprint prism or ribbon at `-0.2..0.02 m`; all faces use the water texture | `--water` |
-| Landuse | Ground prism at `-0.05..0.04 m` | top `--ground`, sides `--wall` |
+| Landuse | Ground prism at `-0.05..0.04 m` | top `--grass` for grass surfaces (park, garden, pitch, playground, grass/meadow, nature reserve, stadium/sports centre), `--road` for `parking`, `--ground` otherwise; sides `--ground` for grass, `--wall` otherwise |
 | Tree | Tapered octagonal trunk (45% of height) plus one tapering canopy cone (shape shared with the OBJ exporter, from `RealisticDimensions.TreeCrownFor`) | trunk `TRRM_WOOD`, canopy `OUT_SHRB1` (foliage) |
 | Forest / grass / scrub | Convex partition of the polygon as a thin ground patch | `--ground` / `--grass` / wall |
 | Power line | Thin suspended ribbon from `height-0.08 m` to `height` | `--roof` |
@@ -139,7 +139,7 @@ its name hash. The console prints the legend for the textures in the image.
 | Barrier / fence | Ribbon `0.3 m` wide from ground to `height` | `--fence` |
 | Route | Ribbon `1.2 m` wide at `0.12..0.2 m` over the member road | `--route` |
 | Indoor passage | Floor slab and two side walls `2.8 m` high | `--ceiling`, `--wall` |
-| Point features | Posts, sign plates, signal masts, zebra stripes, bus shelters, gates, poles, entrances, oriented by `direction` or the nearest way tangent | palette wall/roof/ground/ceiling |
+| Point features | Posts, sign plates, signal masts, zebra stripes, bus shelters, gates, poles, entrances, and real-sized street furniture: bench (1.8 m seat at 0.45 m with back to 0.9 m), cafe table (0.8 m at 0.75 m) under a 2.6 m parasol at 2.2 m, memorial (1.2×0.3×2.2 m stele on a base), artwork (0.6 m sculpture on a 1.0 m pedestal), toilet kiosk (1.6 m booth, 2.4 m + roof), waste bin (0.5 m), shop sign (2.8 m pole, 0.7×0.5 m plate), park board (1.2×0.8 m on two 2.0 m posts), stop pole (3.0 m + 0.5 m flag), bollard/block/kerb; oriented by `direction` or the nearest way tangent | palette wall/roof/ground/ceiling (frames/posts `--wall`, seat/plate/canopy/pedestal top `--roof`); VMF uses `building_template` wall/roof materials, OBJ `wall_mat`/`roof_mat` |
 
 After the world block is written, the exporter reads it back and drops every
 brush that another solid brush fully covers: exact duplicates from OSM (several
@@ -180,20 +180,59 @@ Default GoldSrc palette (all names ≤ 15 characters, checked by
 
 ## 2. VMF (`.vmf`) grammar
 
-VMF is Valve's key-value text format with nested `{ }` blocks. The exporter
-writes:
+VMF is Valve's key-value text format with nested `{ }` blocks. Format 100
+VMFs use a `versioninfo` block (`"editorversion" "400"`, `"editorbuild"`,
+`"mapversion"`, `"formatversion" "100"`, and `"prefab" "0"` for a map or
+`"1"` for a prefab). Other top-level blocks found in Hammer VMFs include
+`visgroups`, `viewsettings`, `world`, `entity`, `hidden`, `cameras`, and
+either `cordon` (pre-L4D single-cordon form) or `cordons` (post-L4D plural
+block with multiple cordons; a real L4D2 sample has `"active" "0"`). The
+Source SDK 2013 VBSP baseline only registers root handlers for `world` and
+`entity` and ignores other root keys; it applies cordons only from a `.vmm`
+manifest, not from a normal `.vmf`. Hammer still expects the metadata above.
+
+The exporter writes:
 
 - `versioninfo` with `"editorversion" "400"`, `"editorbuild" "8860"`,
   `"mapversion" "1"`, `"formatversion" "100"`, `"prefab" "0"`.
-- `visgroups`, `viewsettings`, `world` with `id`, `classname` `worldspawn`,
-  `skyname` and `solid` blocks. Each solid has an `id`, side blocks with
-  `plane` (three points), `material`, `uaxis`, `vaxis`, `rotation`,
-  `lightmapscale`, `smoothing_groups`.
+- `visgroups`, `viewsettings` (`bSnapToGrid`, `bShowGrid`,
+  `bShowLogicalGrid`, `nGridSpacing`, `bShow3DGrid`), and `world` with
+  `id`, `classname` `worldspawn`, `mapversion`, `skyname` and `solid`
+  blocks. Each solid has an `id`; side blocks carry `plane` (three points),
+  `material`, `uaxis`, `vaxis`, and `lightmapscale`. The Source SDK 2013
+  VBSP side parser reads `plane`, `material`, `uaxis`, `vaxis`,
+  `lightmapscale`, `contents`, `flags`, `id`, `smoothing_groups`, and
+  `dispinfo` (the exporter writes the geometry subset it needs).
 - Entity blocks with `id`, `classname`, `origin` / `angles` / `spawnflags`,
   and key/value properties. HL2 profiles use Source materials
   (`building_template/*`, `concrete/*`, `nature/grassfloor001a`,
-  `water/water_grey01`, `tools/toolsskybox`) and write `prop_static` for trees.
+  `concrete/asphalt_001a`, `water/water_grey01`, `tools/toolsskybox`) and
+  write `prop_static` for trees. Point props use the same wall/roof materials
+  as buildings; landuse areas use grass (`nature/grassfloor001a`), road
+  (`concrete/asphalt_001a`) or ground (`concrete/concretefloor005a`).
 - VMF is also validated in tests by parsing it back and by the Avalonia preview.
+
+### Target notes: Synergy and Left 4 Dead 2
+
+- **Synergy:** mounts HL2 content (`|hl2_root|` in `synergy/gameinfo.txt`), so
+  `sky_day01_01`, HL2 materials, and `prop_static` tree models are available.
+  Synergy's `bin/GameConfig.txt` sets `info_player_coop` as Hammer's default
+  point entity and `func_detail` as the default solid entity; all 21 shipped
+  Synergy maps are BSP v20, with 14 containing `info_player_coop` and 12
+  containing `info_player_start`. There is no separate `synergy` export
+  profile; the `hl2` profile's VMF targets content Synergy mounts.
+- **Left 4 Dead 2:** L4D2 VMFs are also format 100, but L4D2 does not mount HL2
+  content. A real L4D2 Hammer sample (`editorbuild 9520`) uses
+  `skyname "sky_l4d_rural02_hdr"`, uppercase L4D2 materials such as
+  `DEV/DEV_WATER2` and `CONCRETE/BLACKTOP_EXT_04`, and
+  `info_survivor_position`; the current `hl2` exporter's sky, materials, and
+  tree model are not valid L4D2 assets. Initial player spawning in L4D2 uses
+  `info_player_start`; `info_survivor_position` is only for intro/finale or
+  forced survivor placement. A playable L4D2 map additionally needs a
+  navigation mesh with `PLAYER_START` for campaign starts (the Director also
+  needs a nav mesh to spawn infected). Do not treat the current VMF output as
+  L4D2-playable without retargeting. Compiler lump baselines and BSP v21
+  differences are in `docs/ENGINE_LIMITS.md` and `docs/FORMATS_BSP.md`.
 
 VMF is only valid for the `hl2` profile in the CLI; `-map` writes `.map` and is
 not allowed for `hl2`. The GUI enforces the same rule.
@@ -209,9 +248,10 @@ not allowed for `hl2`. The GUI enforces the same rule.
   carriageways 1.8–16 m, tree height 12 m default / 1–40 m, trunk radius
   1.7% of height clamped to 0.05–0.45 m, canopy radius 25% of height
   clamped to 0.7–6.5 m, ballast gauge + 1.2 m for tram/subway or + 2.8 m for rail).
-- `--bounds minLat,minLon,maxLat,maxLon` crops before projection and recentres
-  the projection on the crop. Tile exports use each tile's bounds as their
-  projection centre, so every tile map is centred near `(0,0,0)`.
+- `--bounds minLat,minLon,maxLat,maxLon` crops before projection: polygons are
+  clipped to the rectangle edge and recentres the projection on the crop. Tile
+  exports use each tile's bounds as their projection centre, so every tile map
+  is centred near `(0,0,0)`.
 
 ## 4. Tiling and campaign links
 
@@ -232,11 +272,13 @@ each edge midpoint, so a bus route that crosses a tile boundary is cut there
 instead of copying the whole way into one tile. Linear layers (roads, waterways,
 railways, barriers, power lines, boundaries, indoor passages, route members) are
 clipped to the tile rectangle with Liang–Barsky in geographic degrees, so long
-ways do not stretch a tile into its neighbours. Buildings stay whole and are
-assigned by their area-weighted ring centroid. That centroid is computed from
-coordinates shifted by the first vertex: the raw lon/lat shoelace formula loses
-precision at longitudes near ±70° (a small building’s centroid can jump hundreds
-of metres and land in the wrong tile, which made hlbsp crash on NYC tile 75).
+ways do not stretch a tile into its neighbours. Polygons (buildings, water,
+landuse, vegetation, indoor areas) are clipped at the tile edge with
+Sutherland–Hodgman in degrees; a polygon completely outside the tile is skipped
+silently. A building's area-weighted ring centroid, computed from coordinates
+shifted by the first vertex, keeps the raw lon/lat shoelace formula precise at
+longitudes near ±70° (a small building’s centroid can jump hundreds of metres
+and land in the wrong tile, which made hlbsp crash on NYC tile 75).
 Scattered forest trees are
 filtered by each tree's geographic position, so they do not duplicate across
 tiles.
@@ -263,6 +305,13 @@ The CLI (`--compile`) resolves compilers in `Compiling/ToolchainResolver.cs`:
 | `hl1`, `cs16`, `xash` | SDHLT (`sdHLCSG`, `sdHLBSP`, `sdHLVIS`, `sdHLRAD`, x64 preferred, `_x64.exe`) | CSG → BSP → VIS → RAD |
 | `sven` | Sven Co-op SDK compilers (`SC-CSG`, `SC-BSP`, `SC-VIS`, `SC-RAD`; AVX2 builds preferred when the CPU supports AVX2) | CSG → BSP → VIS → RAD |
 | `hl2` | Source SDK 2013 (`vbsp`, `vvis`, `vrad`) | VBSP → VVIS → VRAD |
+
+For Synergy, point VBSP at the folder containing `gameinfo.txt` with
+`-game "<Synergy>\synergy"`; running `Synergy\bin\vbsp.exe` without
+arguments falls back to auto-detection and fails with `Unable to find
+gameinfo.txt.` plus that `-game` hint. Left 4 Dead 2 compile tools were not
+available for local verification; see `docs/ENGINE_LIMITS.md` for the
+provisional shared baseline.
 
 Tool search uses `--tools`, environment variables (`SDHLT_DIR`, `SVEN_SDK_DIR`),
 Steam common directories (`Sven Co-op SDK/mapping/compilers`, `Half-Life 2/bin`),

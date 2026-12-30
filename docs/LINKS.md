@@ -140,7 +140,15 @@ measured limits.
 - [TWHL: GoldSource Error: Brush Outside World](https://twhl.info/wiki/page/GoldSource_Error%3A_Brush_Outside_World)
   — world-bound failure mode.
 - [VDC MAX_MAP_BRUSHSIDES](https://developer.valvesoftware.com/wiki/MAX_MAP_BRUSHSIDES)
-  — brush-side limit.
+  - brush-side limit.
+- [Left 4 Dead 2 VMF sample](https://pastebin.com/raw/qHVcG7HL) - real format 100
+  VMF (`editorbuild 9520`, plural `cordons`, L4D2 sky/materials, `info_survivor_position`).
+- [ValveBSP header structures](https://pysourcesdk.github.io/ValveBSP/datastructures/header.html)
+  - `lump_t_L4D2` / `dheader_t_L4D2` version-first field order.
+- [ValveBSP lump 19 (brush sides)](https://pysourcesdk.github.io/ValveBSP/datastructures/lumps/lump_19.html)
+  - original 8-byte `dbrushside_t` versus Portal 2's variant.
+- [icewind1991/vbsp issue #24](https://github.com/icewind1991/vbsp/issues/24)
+  - independent report that L4D2 v21's `lump_t` field order differs from other v21 games.
 ## Limits and milestones
 
 - [Half-Life 25th Anniversary update notes](https://www.half-life.com/en/halflife/25th)
@@ -256,7 +264,50 @@ measured limits.
 - [VDC Command Line Options](https://developer.valvesoftware.com/wiki/Command_Line_Options)
   — Source engine and tool flags.
 - [SteamDB: Half-Life 2 launch configuration](https://steamdb.info/app/220/config/)
-  — identifies `hl2.exe` and the `-game hl2` launch argument.
+  - identifies `hl2.exe` and the `-game hl2` launch argument.
+- [Source SDK 2013 VBSP `map.cpp`](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/utils/vbsp/map.cpp)
+  - `LoadMapFile` registers root handlers only for `world` and `entity`, and
+  applies cordons only through the `.vmm` manifest; side parser keys.
+
+## Synergy
+
+- [Synergy on Steam](https://store.steampowered.com/app/17520/Synergy/) - app
+  17520; requires Half-Life 2 ownership, mounts HL2 content, includes level
+  editor/Source SDK.
+- [Synergy Steam news hub](https://steamcommunity.com/app/17520/allnews/) -
+  player-cap updates (32 players in 2024, 64 in the December 2026 update).
+- [Steam discussion: Synergy player limit](https://steamcommunity.com/app/17520/discussions/0/4637114422843837365/)
+  - community confirmation of the 32-player cap and warnings that uncapping
+  servers can exhaust edicts.
+- Local install inspected 2026-12-30:
+  `C:\Program Files (x86)\Steam\steamapps\common\Synergy` -
+  `synergy/gameinfo.txt` (`SteamAppId 17520`, `|hl2_root|` mounts),
+  `synergy/steam.inf` (`ServerVersion=4300`, `PatchVersion=1.0.0.0`),
+  `bin/GameConfig.txt` (`MapFormat "4"`, default `info_player_coop`), shipped
+  compilers, and 21 `synergy/maps/*.bsp` all VBSP v20.
+
+## Left 4 Dead 2
+
+- [VDC: Left 4 Dead engine branch](https://developer.valvesoftware.com/wiki/Left_4_Dead_Engine_Branch)
+  - L4D2 runs on an updated Left 4 Dead branch with BSP version 21.
+- [VDC: Source BSP File Format/Game-Specific](https://developer.valvesoftware.com/wiki/Source_BSP_File_Format/Game-Specific#Left_4_Dead_2_.2F_Contagion)
+  - L4D2 lump changes and static prop version.
+- [bsp_tool L4D2 branch](https://github.com/snake-biscuits/bsp_tool/blob/master/bsp_tool/branches/valve/left4dead2.py)
+  - L4D2 lump list, version-first `LumpHeader`, `StaticPropv9`; see also
+  [left4dead.py](https://github.com/snake-biscuits/bsp_tool/blob/master/bsp_tool/branches/valve/left4dead.py),
+  [orange_box.py](https://github.com/snake-biscuits/bsp_tool/blob/master/bsp_tool/branches/valve/orange_box.py),
+  and [source.py](https://github.com/snake-biscuits/bsp_tool/blob/master/bsp_tool/branches/valve/source.py)
+  for shared leaf/brush-side structures and source limit constants.
+- [orinuse/BSPStructsL4D2-HexEditNeo](https://github.com/orinuse/BSPStructsL4D2-HexEditNeo)
+  - L4D2 v21 header/lump structures (`version` before `fileofs`).
+- [Void0312Aurora/l4d2-entity-4096](https://github.com/Void0312Aurora/l4d2-entity-4096)
+  - unofficial build-pinned 2,048-to-4,096 networked entity patch; documents
+  vanilla network range 0..2047, internal 4,096-slot table, and 8,192-slot mod.
+- [trufo2 L4D2 wiki mirror: info_survivor_position](https://www.trufo2.com/_b_hamr/DeValve_wiki_L4D2/wiki/Info_survivor_position.html)
+  - survivor position entity semantics (intro/finale/forced placement, not
+  normal spawn).
+- [trufo2 L4D2 wiki mirror: Checkpoint Rooms](https://www.trufo2.com/_b_hamr/DeValve_wiki_L4D2/wiki/L4D_Level_Design/Checkpoint_Rooms.html)
+  - practical L4D2 mapping workflow, including `info_survivor_position`.
 
 ## Compilers, editors, and tools
 

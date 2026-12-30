@@ -320,8 +320,16 @@ public class ExporterTests
 		Assert.Equal(7, result.Solids); // one building solid + six shell solids
 		Assert.Equal(2, result.Entities);
 		string vmf = File.ReadAllText(path);
+		Assert.Contains("\"editorversion\" \"400\"", vmf);
+		Assert.Contains("\"editorbuild\" \"8860\"", vmf);
+		Assert.Contains("\"mapversion\" \"1\"", vmf);
 		Assert.Contains("\"formatversion\" \"100\"", vmf);
-		Assert.Contains("\"id\" \"1\"\n\"classname\" \"worldspawn\"", vmf);
+		Assert.Contains("\"prefab\" \"0\"", vmf);
+		Assert.DoesNotContain("\"prefab\" \"1\"", vmf);
+		Assert.Contains("visgroups\n{\n}", vmf);
+		Assert.Contains("viewsettings\n{", vmf);
+		Assert.Contains("\"bSnapToGrid\" \"1\"", vmf);
+		Assert.Contains("\"id\" \"1\"\n\"classname\" \"worldspawn\"\n\"mapversion\" \"1\"", vmf);
 		Assert.Contains("\"classname\" \"light_environment\"", vmf);
 		Assert.Contains("\"classname\" \"info_player_start\"", vmf);
 		Assert.Contains("\"classname\" \"func_detail\"", vmf);

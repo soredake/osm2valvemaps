@@ -78,6 +78,18 @@ public static class OsmReader
 		"cemetery", "garages", "quarry", "landfill", "brownfield"
 	};
 
+	/// <summary>Leisure values rendered as landuse ground patches (park/pitch/parking-like areas).</summary>
+	private static readonly HashSet<string> LeisurePolygonTypes = new(StringComparer.OrdinalIgnoreCase)
+	{
+		"park", "garden", "pitch", "playground", "sports_centre", "stadium", "nature_reserve", "recreation_ground"
+	};
+
+	/// <summary>Amenity values that are areas rendered as landuse ground patches.</summary>
+	private static readonly HashSet<string> AreaAmenityTypes = new(StringComparer.OrdinalIgnoreCase)
+	{
+		"parking", "school", "university", "college", "marketplace"
+	};
+
 	/// <summary>Power values rendered as overhead lines.</summary>
 	private static readonly HashSet<string> OverheadPowerTypes = new(StringComparer.OrdinalIgnoreCase)
 	{
@@ -795,6 +807,11 @@ public static class OsmReader
 				buildings.Add(building);
 		}
 
+		// A way turned into a building by a multipolygon relation (for example a park outline
+		// reused as the building shape) must not also stay in the landuse layer.
+		var buildingWayIds = new HashSet<long>(buildings.Select(building => building.Id));
+		layers.LandusePolygons.RemoveAll(polygon => buildingWayIds.Contains(polygon.Id));
+
 		var buildsWater = parsed.MultipolygonWaters;
 		int waterInnerCount = 0;
 		foreach (MultipolygonWater relation in buildsWater)
@@ -981,6 +998,7 @@ public static class OsmReader
 		string? waterwayValue = null;
 		string? landuseValue = null;
 		string? leisureValue = null;
+		string? amenityValue = null;
 		string? railwayValue = null;
 		string? barrierValue = null;
 		string? boundaryValue = null;
@@ -1224,6 +1242,10 @@ public static class OsmReader
 					if (!string.IsNullOrWhiteSpace(value))
 						leisureValue = value;
 					break;
+				case "amenity":
+					if (!string.IsNullOrWhiteSpace(value))
+						amenityValue = value;
+					break;
 				case RailwayTag:
 					if (!string.IsNullOrWhiteSpace(value))
 						railwayValue = value;
@@ -1371,10 +1393,19 @@ public static class OsmReader
 			layers.WaterBodies.Add(new OsmWaterBody(id, OpenRing(nodeIds), waterwayValue, name, false, 0));
 		}
 
-		// Landuse ground patches (areas not already claimed by vegetation).
-		if (!vegType.HasValue && landuseValue is not null && LandusePolygonTypes.Contains(landuseValue) && IsPolygonRing(nodeIds))
+		// Landuse ground patches (areas not already claimed by vegetation). Parks, pitches and
+		// other leisure areas and amenity grounds (parking, school) are ground surfaces too.
+		if (!vegType.HasValue && IsPolygonRing(nodeIds))
 		{
-			layers.LandusePolygons.Add(new OsmLandusePolygon(id, OpenRing(nodeIds), landuseValue, name));
+			string? areaKind = null;
+			if (landuseValue is not null && LandusePolygonTypes.Contains(landuseValue))
+				areaKind = landuseValue;
+			else if (leisureValue is not null && LeisurePolygonTypes.Contains(leisureValue))
+				areaKind = leisureValue;
+			else if (amenityValue is not null && AreaAmenityTypes.Contains(amenityValue))
+				areaKind = amenityValue;
+			if (areaKind is not null)
+				layers.LandusePolygons.Add(new OsmLandusePolygon(id, OpenRing(nodeIds), areaKind, name));
 		}
 
 		// Railways / tram tracks.
@@ -1413,9 +1444,8 @@ public static class OsmReader
 			layers.PowerLines.Add(new OsmPowerLine(id, nodeIds, "trolley_wire", voltage, 5.5));
 		}
 
-		// Keep unused-tag warnings away: naturalValue/leisureValue are retained for future layers.
+		// Keep unused-tag warnings away: naturalValue is retained for future layers.
 		_ = naturalValue;
-		_ = leisureValue;
 	}
 
 	/// <summary>Classifies a tagged node as an exportable point feature (sign, crossing, stop, gate, pole).</summary>
@@ -1467,6 +1497,31 @@ public static class OsmReader
 				return true;
 		}
 
+		// A stop_position on a tram line is already a tram_stop; only rail/road stop positions
+		// without a railway stop tag become the simple stop pole.
+		if (Get("public_transport") == "stop_position")
+		{
+			kind = OsmPointKind.StopPosition;
+			layer = OsmLayer.Amenities;
+			return true;
+		}
+
+		switch (Get(BarrierTag).ToLowerInvariant())
+		{
+			case "bollard":
+				kind = OsmPointKind.Bollard;
+				layer = OsmLayer.Boundaries;
+				return true;
+			case "block":
+				kind = OsmPointKind.Block;
+				layer = OsmLayer.Boundaries;
+				return true;
+			case "kerb":
+				kind = OsmPointKind.Kerb;
+				layer = OsmLayer.Boundaries;
+				return true;
+		}
+
 		if (Get(BarrierTag).Contains("gate", StringComparison.OrdinalIgnoreCase))
 		{
 			kind = OsmPointKind.Gate;
@@ -1485,6 +1540,59 @@ public static class OsmReader
 		{
 			kind = OsmPointKind.Entrance;
 			layer = OsmLayer.IndoorMapping;
+			return true;
+		}
+
+		switch (Get("historic"))
+		{
+			case "memorial" or "monument":
+				kind = OsmPointKind.Memorial;
+				layer = OsmLayer.Amenities;
+				return true;
+		}
+
+		if (Get("tourism") == "artwork")
+		{
+			kind = OsmPointKind.Artwork;
+			layer = OsmLayer.Amenities;
+			return true;
+		}
+
+		if (Get(LeisureTag) == "park")
+		{
+			kind = OsmPointKind.ParkSign;
+			layer = OsmLayer.Amenities;
+			return true;
+		}
+
+		switch (Get("amenity").ToLowerInvariant())
+		{
+			case "bench":
+				kind = OsmPointKind.Bench;
+				layer = OsmLayer.Amenities;
+				return true;
+			case "cafe" or "restaurant" or "pub" or "bar" or "fast_food":
+				kind = OsmPointKind.Cafe;
+				layer = OsmLayer.Amenities;
+				return true;
+			case "toilets":
+				kind = OsmPointKind.Toilets;
+				layer = OsmLayer.Amenities;
+				return true;
+			case "waste_disposal" or "waste_basket":
+				kind = OsmPointKind.WasteBin;
+				layer = OsmLayer.Amenities;
+				return true;
+			case "pharmacy" or "bureau_de_change":
+				kind = OsmPointKind.ShopSign;
+				layer = OsmLayer.Amenities;
+				return true;
+		}
+
+		if (tags.ContainsKey("shop") || tags.ContainsKey("office"))
+		{
+			kind = OsmPointKind.ShopSign;
+			layer = OsmLayer.Amenities;
 			return true;
 		}
 
@@ -2075,6 +2183,12 @@ public static class OsmReader
 		if (leisure.Length > 0)
 		{
 			AddLanduseRelationRings(relation.Id, outerRings, innerRings, leisure, name, parsed.Nodes, parsed.Layers.LandusePolygons);
+			return true;
+		}
+		string amenity = GetTag("amenity");
+		if (amenity.Length > 0 && AreaAmenityTypes.Contains(amenity))
+		{
+			AddLanduseRelationRings(relation.Id, outerRings, innerRings, amenity, name, parsed.Nodes, parsed.Layers.LandusePolygons);
 			return true;
 		}
 

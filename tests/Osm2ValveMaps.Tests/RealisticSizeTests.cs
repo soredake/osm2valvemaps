@@ -265,13 +265,75 @@ public class RealisticSizeTests
 	}
 
 	[Fact]
-	public void AmenityMarker_IsAManHeightPost()
+	public void Bench_HasRealisticSeatAndBack()
 	{
+		// Park bench: 1.8 m long, 0.5 m deep seat at 0.45 m, backrest top at 0.9 m.
 		List<Vec3> bench = ExportLayerVertices("""
 			  <node id="1" lat="0.0005" lon="0.0005"><tag k="amenity" v="bench"/></node>
 			""");
-		Assert.Equal(1.0, bench.Max(v => v.Y), precision: 2);
-		Assert.Equal(0.4, XExtent(bench), precision: 2);
-		Assert.Equal(0.4, ZExtent(bench), precision: 2);
+		Assert.Equal(RealisticDimensions.BenchBackHeightMeters, bench.Max(v => v.Y), precision: 2);
+		Assert.Equal(1.8, XExtent(bench), precision: 2);
+		Assert.Equal(0.5, ZExtent(bench), precision: 2);
+		List<Vec3> seat = Band(bench, 0.39, 0.45);
+		Assert.NotEmpty(seat);
+		Assert.Equal(1.8, XExtent(seat), precision: 2);
+		Assert.Equal(0.5, ZExtent(seat), precision: 2);
+	}
+
+	[Fact]
+	public void Cafe_HasTableAndParasol()
+	{
+		// Cafe terrace: 0.8 m table at 0.75 m under a 2.6 m parasol at 2.2 m.
+		List<Vec3> cafe = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="amenity" v="cafe"/></node>
+			""");
+		Assert.Equal(RealisticDimensions.CafeParasolHeightMeters, cafe.Max(v => v.Y), precision: 2);
+		List<Vec3> canopy = Band(cafe, 2.08, 2.2);
+		Assert.NotEmpty(canopy);
+		Assert.Equal(2.6, XExtent(canopy), precision: 2);
+		Assert.Equal(2.6, ZExtent(canopy), precision: 2);
+		List<Vec3> table = Band(cafe, 0.7, 0.75);
+		Assert.NotEmpty(table);
+		Assert.Equal(0.8, XExtent(table), precision: 2);
+		Assert.Equal(0.8, ZExtent(table), precision: 2);
+	}
+
+	[Fact]
+	public void StreetProps_HaveRealisticExtents()
+	{
+		AssertProp("amenity", "toilets", maxHeight: 2.55, x: 1.9, z: 1.9);
+		AssertProp("amenity", "waste_disposal", maxHeight: 0.9, x: 0.5, z: 0.5);
+		AssertProp("historic", "memorial", maxHeight: 2.2, x: 1.2, z: 0.8);
+		AssertProp("tourism", "artwork", maxHeight: 2.1, x: 1.0, z: 1.0);
+		AssertProp("barrier", "bollard", maxHeight: 1.0, x: 0.16, z: 0.16);
+		AssertProp("barrier", "block", maxHeight: 0.6, x: 1.5, z: 0.6);
+		AssertProp("barrier", "kerb", maxHeight: 0.15, x: 1.0, z: 0.2);
+		// Shop sign: 2.8 m pole with an upright 0.7 x 0.5 m plate.
+		AssertProp("amenity", "pharmacy", maxHeight: 2.8, x: 0.7, z: 0.08);
+		// Stop position: 3.0 m pole with a 0.5 m flag.
+		AssertProp("public_transport", "stop_position", maxHeight: 3.0, x: 0.5, z: 0.08);
+		// Park sign: 1.2 m board on two 2.0 m posts.
+		AssertProp("leisure", "park", maxHeight: 2.0, x: 1.2, z: 0.08);
+	}
+
+	[Fact]
+	public void GenericAmenityMarker_IsStillAManHeightPost()
+	{
+		List<Vec3> marker = ExportLayerVertices("""
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="amenity" v="atm"/></node>
+			""");
+		Assert.Equal(1.0, marker.Max(v => v.Y), precision: 2);
+		Assert.Equal(0.4, XExtent(marker), precision: 2);
+		Assert.Equal(0.4, ZExtent(marker), precision: 2);
+	}
+
+	private static void AssertProp(string key, string value, double maxHeight, double x, double z)
+	{
+		List<Vec3> prop = ExportLayerVertices($$"""
+			  <node id="1" lat="0.0005" lon="0.0005"><tag k="{{key}}" v="{{value}}"/></node>
+			""");
+		Assert.Equal(maxHeight, prop.Max(v => v.Y), precision: 2);
+		Assert.Equal(x, XExtent(prop), precision: 2);
+		Assert.Equal(z, ZExtent(prop), precision: 2);
 	}
 }

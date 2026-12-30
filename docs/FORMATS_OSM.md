@@ -125,9 +125,13 @@ Processing in `OsmReader.Parse`:
    simplified by removing collinear points, and decomposed into convex polygons
    with the Bayazit partitioner (`ConvexPartitioner`). Degenerate footprints are
    skipped with a warning and `SkippedBuilding` count.
-4. Building nodes are not clipped to `--bounds` if the centroid is inside the
-   region; a building is assigned to a tile by its polygon centroid
-   (`RegionGeometry.GetCentroid`), so a building is never split between tiles.
+4. Polygons (buildings, water bodies, landuse, vegetation and indoor areas) are
+   clipped to the `--bounds`/tile rectangle with `RegionGeometry.ClipRingToBounds`
+   (Sutherland–Hodgman over lat/lon degrees). A polygon crossing the region edge is
+   kept and cut at the edge; one completely outside is skipped silently, without a
+   warning. Building and water holes are clipped with their outer rings. A building
+   is assigned to a tile by its centroid (`RegionGeometry.GetCentroid`), not split
+   between tiles.
 
 ## 5. Roads (`roads` layer)
 
@@ -177,29 +181,37 @@ is off, even if `vegetation` is on.
 | --- | --- | --- |
 | `roads` | Highways and linear railways | Railways: `railway` in `rail`, `tram`, `subway`, `light_rail`, `narrow_gauge`, `monorail`, `funicular`; `gauge` metres (default 1.435, tram 1.524), clamped 0.6–3.0 m. `electrified`, `trolley_wire` parsed. |
 | `water bodies` | `natural=water`, `water=*` polygons; `waterway` in `river`, `stream`, `canal`, `ditch`, `drain` | Linear width from `width` (clamped 0.5–60 m). Multipolygon `inner` rings are cut out as islands. |
-| `landuse` | `landuse` in `residential`, `commercial`, `industrial`, `retail`, `construction`, `cemetery`, `garages`, `quarry`, `landfill`, `brownfield` | Ground patches. |
+| `landuse` | `landuse` in `residential`, `commercial`, `industrial`, `retail`, `construction`, `cemetery`, `garages`, `quarry`, `landfill`, `brownfield`; `leisure` in `park`, `garden`, `pitch`, `playground`, `sports_centre`, `stadium`, `nature_reserve`, `recreation_ground`; `amenity` in `parking`, `school`, `university`, `college`, `marketplace` | Ground patches. `landuse` wins over a `leisure`/`amenity` fallback. Grass surfaces (`IsGrassSurface`: parks, gardens, pitches, playgrounds, grass/meadow, etc.) use the grass material, `parking` uses the road material (`IsPavedSurface`), everything else the ground material. Multipolygon relations with these tags keep their inner rings as holes. A way that a building relation turns into a building is removed from the landuse list. |
 | `trees` | `natural=tree` nodes | Tree brushes in `.map`, `prop_static` models in `.vmf`. |
 | `vegetation` | `natural=wood`/`scrub`/`heath`, `landuse=forest` | Patch plus scattered trees. |
-| `amenities` | `amenity=*`, `tourism=*`, `highway=bus_stop`, `public_transport=platform`, `railway=tram_stop/station/halt` | Marker props. |
+| `amenities` | `amenity=*`, `tourism=*`, `historic=memorial/monument` nodes, `leisure=park` nodes, `shop=*`/`office=*` nodes, `public_transport=stop_position`, `public_transport=platform`, `highway=bus_stop`, `railway=tram_stop/station/halt` | Real-sized props: bench, cafe table with parasol, memorial, artwork, toilets, waste bin, shop sign, park board, stop pole, or a 1 m marker for other amenity/tourism values. |
 | `power lines` | `power=line/minor_line`, `power=pole` or `man_made=pole` nodes, `trolley_wire`; `voltage` parsed | Overhead ribbon at line height and pole props. |
-| `boundaries` | `boundary=*` ways and relations (`admin_level` parsed); `barrier` in `wall`, `fence`, `hedge`, `retaining_wall`, `city_wall`, `guard_rail`, `barrier=*gate*` nodes | Painted ground lines (boundaries) and low wall/fence ribbons; default heights by barrier type. |
+| `boundaries` | `boundary=*` ways and relations (`admin_level` parsed); `barrier` in `wall`, `fence`, `hedge`, `retaining_wall`, `city_wall`, `guard_rail`, `barrier=*gate*`, `bollard`, `block`, `kerb` nodes | Painted ground lines (boundaries), low wall/fence ribbons (default heights by barrier type) and small props for bollards, blocks and kerbs. |
 | `addresses` | `addr:street`, `addr:housenumber`, building `name` | Carried on buildings; no extra geometry. |
 | `indoor mapping` | `indoor=*` areas and passages, `tunnel=building_passage`, nodes with `entrance` | Floor slab at `level × 3.0 m`, passage floor plus two walls. |
-| `relations` | `type=route` (member roles empty/`forward`/`backward`; `route_master` skipped), `type=restriction` with a `via` node | Route ribbons over member roads, restriction sign at `via`. Each route edge is filtered by its own midpoint under tiling. A street way shared by two route relations (one per direction) is drawn once: the ribbon has the same width, height and material for every route. |
+| `relations` | `type=route` (member roles empty/`forward`/`backward`; `route_master` skipped), `type=restriction` with a `via` node | Route ribbons over member roads and railways/tram tracks (tram routes), restriction sign at `via`. Each route edge is filtered by its own midpoint under tiling. A street way shared by two route relations (one per direction) is drawn once: the ribbon has the same width, height and material for every route. |
 | `nodes` | `highway=traffic_signals/crossing/give_way/stop`, `railway=crossing/level_crossing/tram_level_crossing/tram_crossing/switch` | Post/plate, zebra stripes, barrier arm, switch box. |
 
 Point features are collected from tagged nodes in `ClassifyPoint`. Only nodes
 whose coordinates are valid and that exist in the node table become features.
-Ambient `amenity`/`tourism` nodes are always `AmenityMarker` (they are not
-filtered by individual value).
+Classification order (first match wins): highway signals/crossing/give_way/stop
+and `public_transport=platform`; railway stop/crossing/switch (so a
+`public_transport=stop_position` node with `railway=tram_stop` is still a
+`TramStop`); `public_transport=stop_position` → `StopPosition`;
+`barrier=bollard/block/kerb`; gates; poles; `entrance=*`; `historic=memorial/monument`
+→ `Memorial`; `tourism=artwork` → `Artwork`; `leisure=park` → `ParkSign`;
+`amenity=bench` → `Bench`; `cafe/restaurant/pub/bar/fast_food` → `Cafe`;
+`toilets` → `Toilets`; `waste_disposal/waste_basket` → `WasteBin`;
+`pharmacy/bureau_de_change`, any `shop=*` or `office=*` → `ShopSign`; any
+other `amenity`/`tourism` node → `AmenityMarker`.
 
 ## 8. Parser limits and gaps
 
 - Only ways and node-referenced relations are used. Route members are projected
   from their referenced way's own nodes; if a way is not in the extract, it is
   skipped.
-- Multipolygon inner rings for buildings and water bodies are subtracted;
-  other relation types still skip `inner` geometry (a warning is emitted).
+- Multipolygon inner rings are cut out as holes for buildings, water bodies,
+  landuse and vegetation areas.
 - Relations other than `building`, `multipolygon`, `route`, `restriction`, and
   `boundary` are ignored (`site`, `military`, etc.).
 - Node/way `ele` is parsed and kept per node, and road `embankment`/`cutting`

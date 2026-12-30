@@ -5,22 +5,23 @@ namespace Osm2ValveMaps.Tests;
 /// <summary>
 /// Pins the Odessa export to known numbers. Every plane cut, shape change or new layer shows up
 /// here as a failing count, so the size of the output cannot drift without a reviewer noticing.
-/// The numbers match the tables in docs/VERIFICATION.md; update both together on purpose.
+/// The layout is built with the extract bounds as region, like the CLI does, so these numbers
+/// match the tables in docs/VERIFICATION.md; update both together on purpose.
 /// </summary>
 public class OdesaExportTests
 {
 	private static readonly Dictionary<string, int> ExpectedFacesPerTexture = new(StringComparer.Ordinal)
 	{
-		["OUT_WALL1A"] = 6523,     // building walls, road/sidewalk sides, poles, signs
-		["OUT_GALV1"] = 1608,      // rails
-		["OUT_SHRB1"] = 1610,     // one crown cone per tree
-		["OUT_ROOF4"] = 3124,     // roofs, pitched roof caps, signal heads, wire
-		["TRRM_WOOD"] = 1610,      // tree trunks
-		["C1A0_LABFLRB"] = 1370,  // building bottoms, zebra stripes, indoor slabs
-		["OUT_GRAVEL"] = 734,      // ground patches, road and sidewalk undersides
-		["OUT_WALL8"] = 258,      // barriers and fences
-		["OUT_PAVE2"] = 159,      // road surfaces
-		["OUT_PAVE1"] = 368,      // route ribbons and raised sidewalk tops
+		["OUT_WALL1A"] = 5889,     // building walls, road/sidewalk sides, poles, signs, prop frames
+		["OUT_GALV1"] = 588,       // rails
+		["OUT_SHRB1"] = 470,       // one crown cone per tree
+		["OUT_ROOF4"] = 2577,      // roofs, pitched roof caps, signal heads, wire, prop tops
+		["TRRM_WOOD"] = 470,       // tree trunks
+		["C1A0_LABFLRB"] = 1137,   // building bottoms, zebra stripes, indoor slabs
+		["OUT_GRAVEL"] = 620,      // ground patches, road and sidewalk undersides
+		["OUT_WALL8"] = 204,       // barriers and fences
+		["OUT_PAVE2"] = 139,       // road and parking surfaces
+		["OUT_PAVE1"] = 528,       // route ribbons (bus and tram) and raised sidewalk tops
 		["SKY"] = 30,              // six shell boxes
 		["OUT_GRND1"] = 1,         // grass patch
 	};
@@ -37,9 +38,9 @@ public class OdesaExportTests
 			layout,
 			new MapOptions { Target = MapTarget.Sven });
 
-		Assert.Equal(2720, result.Brushes);
-		Assert.Equal(17395, result.PlaneDefinitions);
-		Assert.Equal(68, result.HiddenBrushesRemoved);
+		Assert.Equal(2084, result.Brushes);
+		Assert.Equal(12653, result.PlaneDefinitions);
+		Assert.Equal(109, result.HiddenBrushesRemoved);
 		Assert.Equal(5, result.DiscardedDegenerateParts);
 		Assert.Equal(result.Brushes, MapExporter.CountSledgeSolids(mapPath));
 
@@ -61,7 +62,7 @@ public class OdesaExportTests
 		foreach ((string texture, int expected) in faces)
 			Assert.Equal(expected, stats.FacesPerTexture[texture]);
 		Assert.Contains(stats.Layers, layer => layer.Layer == "buildings" && layer.Brushes > 0);
-		Assert.Contains(stats.Layers, layer => layer.Layer == "routes" && layer.Planes == 78);
+		Assert.Contains(stats.Layers, layer => layer.Layer == "routes" && layer.Planes == 270);
 	}
 
 	[Fact]
@@ -96,7 +97,7 @@ public class OdesaExportTests
 		string path = FindFixture();
 		OsmMap map = OsmReader.LoadXml(File.ReadAllText(path));
 		var projection = new MapProjection(map.Bounds.CenterLat, map.Bounds.CenterLon, 0);
-		return MapLayout.Build(map, projection);
+		return MapLayout.Build(map, projection, map.Bounds);
 	}
 
 	private static string FindFixture()

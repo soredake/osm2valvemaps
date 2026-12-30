@@ -609,7 +609,19 @@ public enum OsmPointKind
 	Pole,
 	Entrance,
 	AmenityMarker,
-	RestrictionSign
+	RestrictionSign,
+	Bench,
+	Cafe,
+	Memorial,
+	Artwork,
+	ShopSign,
+	Toilets,
+	WasteBin,
+	ParkSign,
+	StopPosition,
+	Bollard,
+	Block,
+	Kerb
 }
 
 /// <summary>A tagged OSM node classified for prop export.</summary>
@@ -681,6 +693,14 @@ public sealed class OsmLandusePolygon
 
 	/// <summary>Inner rings (holes) for a multipolygon area, as open node-id rings.</summary>
 	public IReadOnlyList<long[]> InnerNodeIds { get; init; } = Array.Empty<long[]>();
+
+	/// <summary>Leisure and grass-like landuse values exported with the grass material.</summary>
+	public bool IsGrassSurface => Landuse.ToLowerInvariant() is
+		"park" or "garden" or "playground" or "pitch" or "grass" or "meadow"
+		or "nature_reserve" or "recreation_ground" or "sports_centre" or "stadium";
+
+	/// <summary>Paved landuse values exported with the road material.</summary>
+	public bool IsPavedSurface => string.Equals(Landuse, "parking", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>A railway/tram centreline rendered as a track bed with two steel rails.</summary>

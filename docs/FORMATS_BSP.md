@@ -20,6 +20,25 @@ in this repository. Format source: Valve HLSDK `utils/common/bspfile.h` and
   (`uncompressedSize != 0`) on the parsed geometry lumps. `BspFile` (the GoldSrc
   writer/reader) still rejects Source versions rather than mis-parsing them as
   GoldSrc.
+- **Source version 21 (Left 4 Dead 2):** L4D2 uses `VBSP` v21 and the same
+  1036-byte/64-lump header size, but its `lump_t` fields are ordered
+  **`version`, `fileofs`, `filelen`, `fourCC`** instead of
+  `fileofs`, `filelen`, `version`, `uncompressedSize`. This is confirmed
+  independently by ValveBSP's `lump_t_L4D2`/`dheader_t_L4D2`, bsp_tool's
+  `left4dead2.LumpHeader`, `orinuse/BSPStructsL4D2-HexEditNeo`, and
+  `icewind1991/vbsp` issue #24. Other v21 games (Portal 2, Alien Swarm,
+  CS:GO, The Stanley Parable) keep the standard order, so **version 21 alone
+  must not select the L4D2 layout**. L4D2-specific differences:
+  - Lump 10 (`LEAVES`) is version 1 with the 32-byte Orange Box-style
+    `dleaf_t`, not the older 56-byte v0 leaf.
+  - Game lump 35 `sprp` (static props) is version 9 (`StaticPropv9`).
+  - Lumps 22–25 are `PROP_COLLISION`, `PROP_HULLS`, `PROP_HULL_VERTS`,
+    `PROP_HULL_TRIS`; lump 49 is `PROP_BLOB`; lump 62 is
+    `PHYSICS_LEVEL`.
+  - Brush sides (lump 19) keep the original 8-byte `dbrushside_t` layout
+    (`planeNum`, `texInfo`, `dispInfo`, `bevel`), not Portal 2's variant.
+  `SourceBspFile` does not implement this L4D2 layout; parsing L4D2 v21 needs a
+  separate profile/lump parser rather than relaxing the v19/v20 check.
 - Quake beta BSPs (version 29) are also rejected.
 
 ## 2. File layout
@@ -139,8 +158,9 @@ Source: `src/Osm2ValveMaps.BspInfo/Program.cs`, using
 `src/Osm2ValveMaps.Core/Bsp/SourceBspFile.cs` for Source VBSP (no third-party
 libraries). The format is chosen from the file header automatically: GoldSrc
 BSPs carry version 30, while Source VBSPs start with the `VBSP` magic and
-version 19/20. Unsupported versions (including Source version 21, Quake beta
-version 29, and unknown headers) fail with a clear diagnostic and exit status 2.
+version 19/20. Unsupported versions (including Source version 21 — both the
+standard layout and L4D2's version-first `lump_t` order — Quake beta version
+29, and unknown headers) fail with a clear diagnostic and exit status 2.
 
 ```bash
 dotnet run --project src/Osm2ValveMaps.BspInfo -- map.bsp
@@ -217,7 +237,8 @@ headers, unsupported versions, lump offsets/lengths outside the file, texture
 directories that do not fit, and miptex headers outside the texture lump.
 `SourceBspFile.Read` throws the same exception for source files with a header
 shorter than the 1036-byte directory, versions other than 19/20 (version 21 has
-its own unsupported message), lump offsets/lengths outside the file, lump sizes
+its own unsupported message and covers both the standard and L4D2 lump-directory
+layouts), lump offsets/lengths outside the file, lump sizes
 that are not a multiple of their record size, unsupported leaf versions, broken
 NUL-terminated texdata strings, compressed parsed geometry lumps, and invalid
 cross-references (texinfo, nodes, leaves, models, edges, surfedges and

@@ -459,19 +459,70 @@ public sealed class MapLayout
 			return heights;
 		}
 
+		// Reads a node ring as geographic points; reports the first missing node id.
+		List<(double Lat, double Lon)>? ReadGeoRing(IReadOnlyList<long> nodeIds, out long? missingNodeId)
+		{
+			var geo = new List<(double Lat, double Lon)>(nodeIds.Count);
+			missingNodeId = null;
+			foreach (long nodeId in nodeIds)
+			{
+				if (!map.Nodes.TryGetValue(nodeId, out OsmNode? node))
+				{
+					missingNodeId = nodeId;
+					return null;
+				}
+				geo.Add((node.Lat, node.Lon));
+			}
+			return geo;
+		}
+
+		// Clips a geographic ring to the region rectangle; null means it lies outside.
+		List<(double Lat, double Lon)>? ClipGeoRing(List<(double Lat, double Lon)> geo)
+		{
+			if (regionBounds is not GeoBounds region)
+				return geo;
+			List<(double Lat, double Lon)> clipped = RegionGeometry.ClipRingToBounds(geo, region);
+			return clipped.Count >= 3 ? clipped : null;
+		}
+
+		Polygon? ProjectGeoPolygon(IReadOnlyList<(double Lat, double Lon)> geo)
+		{
+			var projected = new List<Vec3>(geo.Count);
+			foreach ((double lat, double lon) in geo)
+			{
+				Vec3 point = projection.Project(lon, lat);
+				if (projected.Count == 0 || Vec3.DistanceXZ(projected[^1], point) > DuplicateVertexTolerance)
+					projected.Add(point);
+			}
+			if (projected.Count > 1 && Vec3.DistanceXZ(projected[0], projected[^1]) <= DuplicateVertexTolerance)
+				projected.RemoveAt(projected.Count - 1);
+			if (projected.Count < 3)
+				return null;
+			Polygon polygon = new Polygon(projected.ToArray()).EnsureCcw();
+			return polygon.SignedArea() > ConvexPartitioner.DefaultCollinearTolerance ? polygon : null;
+		}
+
 		foreach (OsmBuilding building in map.Buildings)
 		{
-			if (regionBounds is GeoBounds region)
+			List<(double Lat, double Lon)>? buildingGeo = ReadGeoRing(building.NodeIds, out long? buildingMissingNode);
+			if (buildingGeo is null)
 			{
-				(double lat, double lon) = RegionGeometry.GetCentroid(map, building);
-				if (!region.Contains(lat, lon))
+				warnings.Add($"Skipped building way {building.Id}: referenced node {buildingMissingNode} is missing.");
+				skippedBuildings++;
+				continue;
+			}
+			bool buildingClipped = regionBounds is not null;
+			if (buildingClipped)
+			{
+				buildingGeo = ClipGeoRing(buildingGeo);
+				if (buildingGeo is null)
 					continue;
 			}
 
-			var projected = new List<Vec3>(building.NodeIds.Length);
-			foreach (long nodeId in building.NodeIds)
+			var projected = new List<Vec3>(buildingGeo!.Count);
+			foreach ((double lat, double lon) in buildingGeo)
 			{
-				Vec3 point = projection.Project(map.Nodes[nodeId]);
+				Vec3 point = projection.Project(lon, lat);
 				if (projected.Count == 0 || Vec3.DistanceXZ(projected[^1], point) > DuplicateVertexTolerance)
 					projected.Add(point);
 			}
@@ -481,8 +532,11 @@ public sealed class MapLayout
 
 			if (projected.Count < 3)
 			{
-				warnings.Add($"Skipped building way {building.Id}: footprint collapses to fewer than three distinct points.");
-				skippedBuildings++;
+				if (!buildingClipped)
+				{
+					warnings.Add($"Skipped building way {building.Id}: footprint collapses to fewer than three distinct points.");
+					skippedBuildings++;
+				}
 				continue;
 			}
 
@@ -490,24 +544,33 @@ public sealed class MapLayout
 			Polygon? simplified = footprint.SimplifyCollinear(ConvexPartitioner.DefaultCollinearTolerance);
 			if (simplified is null)
 			{
-				warnings.Add($"Skipped building way {building.Id}: footprint is degenerate.");
-				skippedBuildings++;
+				if (!buildingClipped)
+				{
+					warnings.Add($"Skipped building way {building.Id}: footprint is degenerate.");
+					skippedBuildings++;
+				}
 				continue;
 			}
 
 			footprint = simplified.EnsureCcw();
 			if (footprint.SignedArea() <= ConvexPartitioner.DefaultCollinearTolerance)
 			{
-				warnings.Add($"Skipped building way {building.Id}: footprint has no area.");
-				skippedBuildings++;
+				if (!buildingClipped)
+				{
+					warnings.Add($"Skipped building way {building.Id}: footprint has no area.");
+					skippedBuildings++;
+				}
 				continue;
 			}
 
 			List<Polygon> parts = ConvexPartitioner.Partition(footprint);
 			if (parts.Count == 0)
 			{
-				warnings.Add($"Skipped building way {building.Id}: could not decompose footprint into convex pieces.");
-				skippedBuildings++;
+				if (!buildingClipped)
+				{
+					warnings.Add($"Skipped building way {building.Id}: could not decompose footprint into convex pieces.");
+					skippedBuildings++;
+				}
 				continue;
 			}
 
@@ -518,20 +581,16 @@ public sealed class MapLayout
 				var holes = new List<Polygon>(building.InnerNodeIds.Count);
 				foreach (long[] innerRing in building.InnerNodeIds)
 				{
-					var holePoints = new List<Vec3>(innerRing.Length);
-					foreach (long nodeId in innerRing)
+					List<(double Lat, double Lon)>? holeGeo = ReadGeoRing(innerRing, out _);
+					if (holeGeo is null)
+						continue;
+					if (buildingClipped)
 					{
-						if (!map.Nodes.TryGetValue(nodeId, out OsmNode? holeNode))
+						holeGeo = ClipGeoRing(holeGeo);
+						if (holeGeo is null)
 							continue;
-						Vec3 point = projection.Project(holeNode);
-						if (holePoints.Count == 0 || Vec3.DistanceXZ(holePoints[^1], point) > DuplicateVertexTolerance)
-							holePoints.Add(point);
 					}
-
-					if (holePoints.Count > 1 && Vec3.DistanceXZ(holePoints[0], holePoints[^1]) <= DuplicateVertexTolerance)
-						holePoints.RemoveAt(holePoints.Count - 1);
-
-					Polygon? hole = holePoints.Count >= 3 ? new Polygon(holePoints.ToArray()).SimplifyCollinear(ConvexPartitioner.DefaultCollinearTolerance) : null;
+					Polygon? hole = ProjectGeoPolygon(holeGeo)?.SimplifyCollinear(ConvexPartitioner.DefaultCollinearTolerance);
 					if (hole is null || Math.Abs(hole.SignedArea()) <= ConvexPartitioner.DefaultCollinearTolerance)
 						continue;
 					holes.Add(hole.EnsureCcw());
@@ -621,41 +680,34 @@ public sealed class MapLayout
 					continue;
 				if (veg.Type is VegetationType.Grass or VegetationType.Meadow && !grassEnabled)
 					continue;
-				// Polygon feature (forest, grass, etc.)
-				if (regionBounds is GeoBounds region)
+				// Polygon feature (forest, grass, etc.); a polygon crossing the region edge is
+				// clipped to the region instead of being dropped or kept whole.
+				List<(double Lat, double Lon)>? vegGeo = ReadGeoRing(veg.NodeIds, out long? vegMissingNode);
+				if (vegGeo is null)
 				{
-					// Use centroid for region check
-					(double lat, double lon) = RegionGeometry.GetPolygonCentroid(map, veg.NodeIds);
-					if (!region.Contains(lat, lon))
-						continue;
-				}
-
-				var projected = new List<Vec3>(veg.NodeIds.Length);
-				foreach (long nodeId in veg.NodeIds)
-				{
-					if (!map.Nodes.TryGetValue(nodeId, out OsmNode? node))
-					{
-						warnings.Add($"Skipped vegetation {veg.Id}: referenced node {nodeId} is missing.");
-						skippedVegetation++;
-						projected.Clear();
-						break;
-					}
-					Vec3 point = projection.Project(node);
-					if (projected.Count == 0 || Vec3.DistanceXZ(projected[^1], point) > DuplicateVertexTolerance)
-						projected.Add(point);
-				}
-
-				if (projected.Count > 1 && Vec3.DistanceXZ(projected[0], projected[^1]) <= DuplicateVertexTolerance)
-					projected.RemoveAt(projected.Count - 1);
-
-				if (projected.Count < 3)
-				{
-					warnings.Add($"Skipped vegetation {veg.Id}: polygon collapses to fewer than three distinct points.");
+					warnings.Add($"Skipped vegetation {veg.Id}: referenced node {vegMissingNode} is missing.");
 					skippedVegetation++;
 					continue;
 				}
+				bool vegClipped = regionBounds is not null;
+				if (vegClipped)
+				{
+					vegGeo = ClipGeoRing(vegGeo);
+					if (vegGeo is null)
+						continue;
+				}
 
-				Polygon footprint = new Polygon(projected.ToArray()).EnsureCcw();
+				Polygon? footprint = ProjectGeoPolygon(vegGeo);
+				if (footprint is null)
+				{
+					if (!vegClipped)
+					{
+						warnings.Add($"Skipped vegetation {veg.Id}: polygon collapses to fewer than three distinct points.");
+						skippedVegetation++;
+					}
+					continue;
+				}
+
 				Vec3 centroid = footprint.Centroid();
 				placedVegetation.Add(new PlacedVegetation(veg, centroid, footprint, veg.Type)
 				{
@@ -673,14 +725,6 @@ public sealed class MapLayout
 		{
 			warnings.Add($"Skipped {feature} {id}: {reason}");
 			skippedLayerFeatures++;
-		}
-
-		bool PolygonInRegion(IReadOnlyList<long> nodeIds)
-		{
-			if (regionBounds is not GeoBounds region)
-				return true;
-			(double lat, double lon) = RegionGeometry.GetPolygonCentroid(map, [.. nodeIds]);
-			return region.Contains(lat, lon);
 		}
 
 		/// <summary>
@@ -831,29 +875,26 @@ public sealed class MapLayout
 
 		Polygon? ProjectPolygon(IReadOnlyList<long> nodeIds, string feature, long id)
 		{
-			var projected = new List<Vec3>(nodeIds.Count);
-			foreach (long nodeId in nodeIds)
+			List<(double Lat, double Lon)>? geo = ReadGeoRing(nodeIds, out long? missingNode);
+			if (geo is null)
 			{
-				if (!map.Nodes.TryGetValue(nodeId, out OsmNode? node))
-				{
-					WarnSkipped(feature, id, $"referenced node {nodeId} is missing");
-					return null;
-				}
-				Vec3 point = projection.Project(node);
-				if (projected.Count == 0 || Vec3.DistanceXZ(projected[^1], point) > DuplicateVertexTolerance)
-					projected.Add(point);
-			}
-			if (projected.Count > 1 && Vec3.DistanceXZ(projected[0], projected[^1]) <= DuplicateVertexTolerance)
-				projected.RemoveAt(projected.Count - 1);
-			if (projected.Count < 3)
-			{
-				WarnSkipped(feature, id, "polygon collapses to fewer than three distinct points");
+				WarnSkipped(feature, id, $"referenced node {missingNode} is missing");
 				return null;
 			}
-			Polygon polygon = new Polygon(projected.ToArray()).EnsureCcw();
-			if (polygon.SignedArea() <= ConvexPartitioner.DefaultCollinearTolerance)
+			bool clipped = regionBounds is not null;
+			if (clipped)
 			{
-				WarnSkipped(feature, id, "polygon has no area");
+				// Polygons crossing the region edge are cut at the edge; those completely
+				// outside disappear silently rather than counting as skipped features.
+				geo = ClipGeoRing(geo);
+				if (geo is null)
+					return null;
+			}
+			Polygon? polygon = ProjectGeoPolygon(geo);
+			if (polygon is null)
+			{
+				if (!clipped)
+					WarnSkipped(feature, id, "polygon collapses to fewer than three distinct points or has no area");
 				return null;
 			}
 			return polygon;
@@ -875,8 +916,6 @@ public sealed class MapLayout
 				}
 				else
 				{
-					if (!PolygonInRegion(water.NodeIds))
-						continue;
 					Polygon? footprint = ProjectPolygon(water.NodeIds, "water body", water.Id);
 					if (footprint is not null)
 					{
@@ -913,8 +952,6 @@ public sealed class MapLayout
 		{
 			foreach (OsmLandusePolygon area in map.LandusePolygons)
 			{
-				if (!PolygonInRegion(area.NodeIds))
-					continue;
 				Polygon? footprint = ProjectPolygon(area.NodeIds, "landuse area", area.Id);
 				if (footprint is not null)
 				{
@@ -1013,12 +1050,14 @@ public sealed class MapLayout
 			}
 		}
 
-		// Routes (relations) resolved over member road centrelines
+		// Routes (relations) resolved over member road and railway centrelines (tram routes)
 		if (enabledLayers.Contains(OsmLayer.Relations))
 		{
-			var roadsById = new Dictionary<long, OsmRoad>();
+			var routeMemberWays = new Dictionary<long, long[]>();
 			foreach (OsmRoad road in map.Roads)
-				roadsById[road.Id] = road;
+				routeMemberWays[road.Id] = road.NodeIds;
+			foreach (OsmRailway railway in map.Railways)
+				routeMemberWays.TryAdd(railway.Id, railway.NodeIds);
 
 			// OSM maps each direction of a line as its own relation, so one street way is often a
 			// member of two or more routes. Every exporter draws a route ribbon with the same
@@ -1030,11 +1069,11 @@ public sealed class MapLayout
 				var segments = new List<Vec3[]>();
 				foreach (long wayId in route.MemberWayIds)
 				{
-					if (!roadsById.TryGetValue(wayId, out OsmRoad? memberRoad))
+					if (!routeMemberWays.TryGetValue(wayId, out long[]? memberNodeIds))
 						continue;
 					if (!drawnRouteWays.Add(wayId))
 						continue;
-					Vec3[]? routeLine = ProjectLineClipped(memberRoad.NodeIds, "route segment", wayId);
+					Vec3[]? routeLine = ProjectLineClipped(memberNodeIds, "route segment", wayId);
 					if (routeLine is null)
 						continue;
 					// The tile rectangle clips each member way, so a bus route that follows a road
@@ -1075,8 +1114,6 @@ public sealed class MapLayout
 
 			foreach (OsmIndoorArea area in map.IndoorAreas)
 			{
-				if (!PolygonInRegion(area.NodeIds))
-					continue;
 				Polygon? footprint = ProjectPolygon(area.NodeIds, "indoor area", area.Id);
 				if (footprint is not null)
 					placedIndoorAreas.Add(new PlacedIndoorArea(area, footprint, area.LevelMeters));

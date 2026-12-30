@@ -228,4 +228,78 @@ public static class RealisticDimensions
 			"rail" or "narrow_gauge" or "monorail" or "funicular" => 2.8,
 			_ => 1.6
 		});
+
+	// Street furniture and small point props. Sizes follow common park/city furniture:
+	// park bench, cafe table with parasol, memorial, sculpture, kiosk, litter bin, sign board.
+
+	/// <summary>Park bench: seat length, depth, seat height and thickness, backrest top height and thickness.</summary>
+	public const double BenchLengthMeters = 1.8;
+	public const double BenchDepthMeters = 0.5;
+	public const double BenchSeatHeightMeters = 0.45;
+	public const double BenchSeatThicknessMeters = 0.06;
+	public const double BenchBackHeightMeters = 0.9;
+	public const double BenchBackThicknessMeters = 0.08;
+
+	/// <summary>Cafe/restaurant terrace table (0.8 m square top at 0.75 m) and parasol (2.6 m canopy at 2.2 m).</summary>
+	public const double CafeTableSizeMeters = 0.8;
+	public const double CafeTableHeightMeters = 0.75;
+	public const double CafeTableTopThicknessMeters = 0.05;
+	public const double CafeParasolDiameterMeters = 2.6;
+	public const double CafeParasolHeightMeters = 2.2;
+	public const double CafeParasolThicknessMeters = 0.12;
+	public const double CafePoleSizeMeters = 0.08;
+
+	/// <summary>Memorial: stone base 1.2 x 0.8 x 0.2 m with a 0.7 x 0.3 x 2.0 m stele on top.</summary>
+	public const double MemorialBaseLengthMeters = 1.2;
+	public const double MemorialBaseDepthMeters = 0.8;
+	public const double MemorialBaseHeightMeters = 0.2;
+	public const double MemorialSteleWidthMeters = 0.7;
+	public const double MemorialSteleDepthMeters = 0.3;
+	public const double MemorialSteleHeightMeters = 2.0;
+
+	/// <summary>Outdoor sculpture: 1.0 m square pedestal 0.9 m high with a 0.6 m sculpture 1.2 m high.</summary>
+	public const double ArtworkPedestalSizeMeters = 1.0;
+	public const double ArtworkPedestalHeightMeters = 0.9;
+	public const double ArtworkSculptureSizeMeters = 0.6;
+	public const double ArtworkSculptureHeightMeters = 1.2;
+
+	/// <summary>Public toilet kiosk: 1.6 m square booth 2.4 m high with a 1.9 m roof slab.</summary>
+	public const double ToiletKioskSizeMeters = 1.6;
+	public const double ToiletKioskHeightMeters = 2.4;
+	public const double ToiletKioskRoofSizeMeters = 1.9;
+	public const double ToiletKioskRoofThicknessMeters = 0.15;
+
+	/// <summary>Litter/waste bin: 0.5 m wide, 0.9 m high.</summary>
+	public const double WasteBinSizeMeters = 0.5;
+	public const double WasteBinHeightMeters = 0.9;
+
+	/// <summary>Shop/pharmacy sign: 2.8 m pole with a 0.7 x 0.5 m plate whose bottom edge is at 2.1 m.</summary>
+	public const double ShopSignPoleHeightMeters = 2.8;
+	public const double ShopSignPlateWidthMeters = 0.7;
+	public const double ShopSignPlateHeightMeters = 0.5;
+	public const double ShopSignPlateThicknessMeters = 0.08;
+	public const double ShopSignPlateBottomMeters = 2.1;
+
+	/// <summary>Park information board: 1.2 x 0.8 m panel on two 2.0 m posts, panel bottom at 1.2 m.</summary>
+	public const double ParkBoardWidthMeters = 1.2;
+	public const double ParkBoardHeightMeters = 0.8;
+	public const double ParkBoardThicknessMeters = 0.08;
+	public const double ParkBoardBottomMeters = 1.2;
+	public const double ParkPostHeightMeters = 2.0;
+
+	/// <summary>Transit stop position pole: 3.0 m pole with a 0.5 m flag.</summary>
+	public const double StopPoleHeightMeters = 3.0;
+	public const double StopFlagSizeMeters = 0.5;
+
+	/// <summary>Bollard: 0.16 m diameter, 1.0 m high. Concrete block: 1.5 x 0.6 x 0.6 m.</summary>
+	public const double BollardDiameterMeters = 0.16;
+	public const double BollardHeightMeters = 1.0;
+	public const double BlockLengthMeters = 1.5;
+	public const double BlockDepthMeters = 0.6;
+	public const double BlockHeightMeters = 0.6;
+
+	/// <summary>Kerb stone: 1.0 m long, 0.2 m wide, 0.15 m high.</summary>
+	public const double KerbLengthMeters = 1.0;
+	public const double KerbWidthMeters = 0.2;
+	public const double KerbHeightMeters = 0.15;
 }

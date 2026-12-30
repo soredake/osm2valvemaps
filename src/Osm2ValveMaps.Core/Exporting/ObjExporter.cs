@@ -234,7 +234,12 @@ public static class ObjExporter
 		}
 
 		foreach (PlacedLanduse area in layout.Landuse)
-			WritePrismObj(sw, area.Footprint, area.GroundHeightMeters - 0.05, area.GroundHeightMeters + 0.04, "ground_mat", "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+		{
+			string topMaterial = area.Source.IsGrassSurface ? "grass_mat"
+				: area.Source.IsPavedSurface ? "road_mat"
+				: "ground_mat";
+			WritePrismObj(sw, area.Footprint, area.GroundHeightMeters - 0.05, area.GroundHeightMeters + 0.04, topMaterial, "ground_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+		}
 
 		foreach (PlacedRailway railway in layout.Railways)
 		{
@@ -342,6 +347,66 @@ public static class ObjExporter
 				break;
 			case OsmPointKind.Entrance:
 				WriteBoxObj(sw, pos, ground + 0.02, 1.4, 0.4, 0.08, "ceiling_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.Bench:
+			{
+				double halfLength = RealisticDimensions.BenchLengthMeters * 0.5;
+				double seatTop = RealisticDimensions.BenchSeatHeightMeters - RealisticDimensions.BenchSeatThicknessMeters;
+				WriteBoxObj(sw, pos, ground + seatTop, RealisticDimensions.BenchLengthMeters, RealisticDimensions.BenchDepthMeters, RealisticDimensions.BenchSeatThicknessMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				double backZ = (-RealisticDimensions.BenchDepthMeters + RealisticDimensions.BenchBackThicknessMeters) * 0.5;
+				WriteBoxObj(sw, new Vec3(pos.X, 0, pos.Z + backZ), ground + RealisticDimensions.BenchSeatHeightMeters, RealisticDimensions.BenchLengthMeters, RealisticDimensions.BenchBackThicknessMeters, RealisticDimensions.BenchBackHeightMeters - RealisticDimensions.BenchSeatHeightMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				foreach (double side in new[] { -halfLength + 0.1, halfLength - 0.1 })
+					WriteBoxObj(sw, new Vec3(pos.X + side, 0, pos.Z), ground, 0.08, RealisticDimensions.BenchDepthMeters, seatTop, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			}
+			case OsmPointKind.Cafe:
+			{
+				double tableTop = RealisticDimensions.CafeTableHeightMeters - RealisticDimensions.CafeTableTopThicknessMeters;
+				double parasolBottom = RealisticDimensions.CafeParasolHeightMeters - RealisticDimensions.CafeParasolThicknessMeters;
+				WriteBoxObj(sw, pos, ground + tableTop, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableSizeMeters, RealisticDimensions.CafeTableTopThicknessMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground, RealisticDimensions.CafePoleSizeMeters, RealisticDimensions.CafePoleSizeMeters, parasolBottom, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + parasolBottom, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolDiameterMeters, RealisticDimensions.CafeParasolThicknessMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			}
+			case OsmPointKind.Memorial:
+				WriteBoxObj(sw, pos, ground, RealisticDimensions.MemorialBaseLengthMeters, RealisticDimensions.MemorialBaseDepthMeters, RealisticDimensions.MemorialBaseHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + RealisticDimensions.MemorialBaseHeightMeters, RealisticDimensions.MemorialSteleWidthMeters, RealisticDimensions.MemorialSteleDepthMeters, RealisticDimensions.MemorialSteleHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.Artwork:
+				WriteBoxObj(sw, pos, ground, RealisticDimensions.ArtworkPedestalSizeMeters, RealisticDimensions.ArtworkPedestalSizeMeters, RealisticDimensions.ArtworkPedestalHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + RealisticDimensions.ArtworkPedestalHeightMeters, RealisticDimensions.ArtworkSculptureSizeMeters, RealisticDimensions.ArtworkSculptureSizeMeters, RealisticDimensions.ArtworkSculptureHeightMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.Toilets:
+				WriteBoxObj(sw, pos, ground, RealisticDimensions.ToiletKioskSizeMeters, RealisticDimensions.ToiletKioskSizeMeters, RealisticDimensions.ToiletKioskHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + RealisticDimensions.ToiletKioskHeightMeters, RealisticDimensions.ToiletKioskRoofSizeMeters, RealisticDimensions.ToiletKioskRoofSizeMeters, RealisticDimensions.ToiletKioskRoofThicknessMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.WasteBin:
+				WriteBoxObj(sw, pos, ground, RealisticDimensions.WasteBinSizeMeters, RealisticDimensions.WasteBinSizeMeters, RealisticDimensions.WasteBinHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.ShopSign:
+				WriteBoxObj(sw, pos, ground, 0.08, 0.08, RealisticDimensions.ShopSignPoleHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + RealisticDimensions.ShopSignPlateBottomMeters, RealisticDimensions.ShopSignPlateWidthMeters, RealisticDimensions.ShopSignPlateThicknessMeters, RealisticDimensions.ShopSignPlateHeightMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.ParkSign:
+			{
+				double halfWidth = RealisticDimensions.ParkBoardWidthMeters * 0.5 - 0.1;
+				foreach (double side in new[] { -halfWidth, halfWidth })
+					WriteBoxObj(sw, new Vec3(pos.X + side, 0, pos.Z), ground, 0.08, 0.08, RealisticDimensions.ParkPostHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + RealisticDimensions.ParkBoardBottomMeters, RealisticDimensions.ParkBoardWidthMeters, RealisticDimensions.ParkBoardThicknessMeters, RealisticDimensions.ParkBoardHeightMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			}
+			case OsmPointKind.StopPosition:
+				WriteBoxObj(sw, pos, ground, 0.08, 0.08, RealisticDimensions.StopPoleHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				WriteBoxObj(sw, pos, ground + RealisticDimensions.StopPoleHeightMeters - RealisticDimensions.StopFlagSizeMeters - 0.1, RealisticDimensions.StopFlagSizeMeters, 0.06, RealisticDimensions.StopFlagSizeMeters, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.Bollard:
+				WriteBoxObj(sw, pos, ground, RealisticDimensions.BollardDiameterMeters, RealisticDimensions.BollardDiameterMeters, RealisticDimensions.BollardHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.Block:
+				WriteBoxObj(sw, pos, ground, RealisticDimensions.BlockLengthMeters, RealisticDimensions.BlockDepthMeters, RealisticDimensions.BlockHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
+				break;
+			case OsmPointKind.Kerb:
+				WriteBoxObj(sw, pos, ground, RealisticDimensions.KerbLengthMeters, RealisticDimensions.KerbWidthMeters, RealisticDimensions.KerbHeightMeters, "wall_mat", unitsPerMeter, ref vertexCount, ref faceCount);
 				break;
 			default:
 				WriteBoxObj(sw, pos, ground, 0.4, 0.4, 1.0, "roof_mat", unitsPerMeter, ref vertexCount, ref faceCount);

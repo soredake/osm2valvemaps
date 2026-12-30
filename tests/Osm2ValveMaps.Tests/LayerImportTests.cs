@@ -229,7 +229,7 @@ public class LayerImportTests
 		Assert.Contains(map.PointFeatures, point => point.Kind == OsmPointKind.TrafficSignals);
 		Assert.Contains(map.PointFeatures, point => point.Kind == OsmPointKind.TramStop && point.Layer == OsmLayer.Amenities);
 		Assert.Contains(map.PointFeatures, point => point.Kind == OsmPointKind.Gate && point.Layer == OsmLayer.Boundaries);
-		Assert.Contains(map.PointFeatures, point => point.Kind == OsmPointKind.AmenityMarker && point.Layer == OsmLayer.Amenities);
+		Assert.Contains(map.PointFeatures, point => point.Kind == OsmPointKind.Cafe && point.Layer == OsmLayer.Amenities);
 
 		OsmRoute route = Assert.Single(map.Routes);
 		Assert.Equal("7", route.Ref);

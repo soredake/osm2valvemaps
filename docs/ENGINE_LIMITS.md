@@ -5,7 +5,7 @@ matter when `osm2valvemaps` turns OpenStreetMap geometry into a playable map.
 Limits depend on the game, the engine branch, and the compile tools, so every
 number below is tied to the baseline it applies to.
 
-Last checked: 2026-12-21.
+Last checked: 2026-12-30.
 
 ## Quick comparison
 
@@ -16,6 +16,8 @@ Last checked: 2026-12-21.
 | **Sven Co-op 5.x** (Svengine) | ±131,072 with `largemap_aware` | 6.66 km | 8,192 (unstable past ~2,500) | 8,192 | n/a (8,192-edict cap) | 2,048 | 4,096 |
 | **Xash3D FWGS** | ±4,096 default; Big World can carry roughly ±16k–±32k | 208 m default | 1,200 default | 8,192 | 8,192 (network limit) | 2,048 | 2,048 |
 | **Half-Life 2** (Source SDK 2013) | ±16,384 | 625 m | 4,096 total (2,048 networked + 2,048 non-networked) | 4,096 in the HL2 branch | 8,192 (`MAX_MAP_ENTITIES`) | 1,024 | 1,024 |
+| **Synergy** (Steam app 17520; custom Source build, BSP v20) | ±16,384 (HL2/Source 2013 baseline; not independently verified in the Synergy engine) | 625 m | HL2 4,096 total is a conservative baseline; Synergy cap not published | Not verified; 32 players since 2024, 64 since Dec 2026 | 8,192 shared baseline (not verified in Synergy tools) | 1,024 shared baseline | 1,024 shared baseline |
+| **Left 4 Dead 2** (Left 4 Dead engine branch, BSP v21) | ±16,384 (shared Source 2009 baseline; provisional, no local tools) | 625 m | 2,048 networked + 2,048 internal server-only (4,096 table) | 2,048 networked (vanilla protocol) | 8,192 shared Source 2009 baseline (provisional) | 1,024 shared baseline | 1,024 shared baseline |
 
 Notes:
 
@@ -397,6 +399,135 @@ several constants, for example `MAX_MAP_BRUSHES` to 32,768,
 `MAX_MAP_BRUSHSIDES` to 655,360. Those are TF2-branch limits and should not
 be assumed to work in Half-Life 2. Profile Source targets separately.
 
+# Synergy (Source standalone co-op mod)
+
+## Scope and local verification
+
+Synergy is Steam app 17520, a standalone Source mod that requires Half-Life 2
+and mounts HL2's content through `|hl2_root|` in `synergy/gameinfo.txt`. The
+local install at `C:\Program Files (x86)\Steam\steamapps\common\Synergy`
+was inspected on 2026-12-30:
+
+- `synergy/steam.inf`: `AppID=17520`, `ProductName=synergy`,
+  `ServerVersion=4300`, `PatchVersion=1.0.0.0`.
+- `synergy/gameinfo.txt`: `SteamAppId 17520`, `GameData "../synergy/SDK/synergy.fgd"`
+  (comments say Hammer uses `hammer_only` paths; the install has
+  `bin/synergy.fgd`), and it mounts `|hl2_root|hl2/*.vpk` plus HL2's platform
+  paths. Half-Life 2 is required to launch Synergy.
+- `bin/GameConfig.txt`: `MapFormat "4"`, `SDKVersion "5"`, default point entity
+  `info_player_coop`, default solid entity `func_detail`, tools
+  `vbsp.exe`/`vvis.exe`/`vrad.exe`, game data `synergy.fgd`.
+- `bin/` ships the full Source tool set, including `vbsp.exe`,
+  `vbspinfo.exe`, `vvis.exe`, `vrad.exe`, and `hammer.exe`.
+
+Synergy's engine is its own customized Source build, not a stock HL2 binary.
+Its player cap was raised to 32 in 2024 and to 64 in the December 2026 update,
+and the project has announced ongoing 64-bit engine and Source SDK work. Use
+HL2/Source SDK 2013 numbers as a conservative baseline, and treat Synergy's
+runtime edict ceiling as unverified until the installed engine is checked.
+
+## BSP and entity evidence from the local install
+
+- All **21** shipped maps in `synergy/maps/*.bsp` are `VBSP` **version 20**
+  with the standard 1036-byte, 64-lump header. This is the same BSP generation
+  as Half-Life 2 / Source SDK 2013.
+- An entity-lump scan of those maps found `info_player_coop` in 14/21 maps
+  (52 placements), `info_player_start` in 12/21 maps (16 placements), and 30
+  `info_player_deathmatch` placements. Both HL2 spawn classes and Synergy's
+  co-op class occur in shipped maps; `info_player_coop` is the configured
+  Hammer default point entity.
+- Worldspawn keys: `skyname` (21 maps), `detailvbsp`/`detailmaterial`
+  (20), `maxpropscreenwidth` (21), `world_mins`/`world_maxs` (21), plus
+  `mapversion`/`hammerid` in 16. Sample `syn_desolate.bsp` uses
+  `skyname "sky_day01_01"`, so the HL2 sky and material palette is valid
+  because HL2's VPKs are mounted.
+
+## Limits and use in osm2valvemaps
+
+- **World bounds:** use **±16,384 units** per axis as the HL2/Source 2013
+  baseline (32,768-unit cube, 625 m per axis at 52.49 HU/m). Shared BSP v20
+  structures match the shipped maps.
+- **Compile budgets:** use the Half-Life 2 BSP lump table above
+  (`MAX_MAP_BRUSHES` 8,192, `MAX_MAP_ENTITIES` 8,192, faces 65,536,
+  texinfo 12,288, models 1,024) as the baseline. These are shared Source 2013
+  arrays, not independently verified against Synergy's shipped tools.
+- **Runtime entities:** budget against HL2's **4,096 total edicts**
+  (2,048 networked + 2,048 non-networked) until Synergy's engine limit is
+  verified. The higher player caps do not by themselves raise the edict pool.
+- **VMF target:** `sky_day01_01`, HL2 materials, and `info_player_start`
+  target content Synergy mounts; shipped maps also contain `info_player_coop`.
+  There is no separate `synergy` export profile yet. For the local install,
+  compile with `vbsp.exe -game "C:\Program Files (x86)\Steam\steamapps\common\Synergy\synergy"`;
+  running `vbsp.exe` without arguments prints `Unable to find gameinfo.txt.`
+  and asks for that `-game` path. On 2026-12-30 a tiny `hl2`-profile VMF
+  exported with the standard `versioninfo`/`visgroups`/`viewsettings`
+  metadata compiled with Synergy's VBSP using that `-game` path and produced
+  a VBSP v20 BSP (exit 0).
+
+# Left 4 Dead 2 (Left 4 Dead engine branch, BSP v21)
+
+## Scope and evidence status
+
+Left 4 Dead 2 runs on an updated version of the Left 4 Dead engine branch and
+compiles maps to **BSP version 21**. No Left 4 Dead 2 installation, compile
+tools, or shipped BSPs were available on the research machine, so below:
+
+- VMF/content facts come from a real L4D2 Hammer VMF sample and L4D2 mapping
+  documentation.
+- BSP layout facts come from ValveBSP, bsp_tool, a L4D2 HexEdit structure
+  definition, and independent parser issue reports (details in
+  `docs/FORMATS_BSP.md`).
+- Compiler lump limits are the **shared Source 2009 / Source SDK 2013
+  baseline** and are **provisional** until checked against L4D2's own
+  `vbsp.exe`/`vbspinfo.exe`.
+
+## VMF, content, and gameplay requirements
+
+- L4D2 VMFs are format 100 with `prefab 0`. A real L4D2 sample
+  (`editorbuild 9520`) has `visgroups`, `viewsettings`, worldspawn keys
+  `detailmaterial`, `detailvbsp`, `maxpropscreenwidth`, `musicpostfix`,
+  `skyname "sky_l4d_rural02_hdr"`, uppercase L4D2 materials
+  (`DEV/DEV_WATER2`, `CONCRETE/BLACKTOP_EXT_04`), and
+  `info_survivor_position`.
+- Post-L4D Hammer uses plural `cordons { "active" "0" }` and supports
+  multiple cordons; the older single `cordon` block is the pre-L4D form.
+- L4D2 does **not** mount HL2 content. The current VMF exporter's
+  `sky_day01_01`, HL2 materials, and HL2 tree model are not L4D2 assets, so
+  its output is not L4D2-playable without retargeting. There is no `l4d2`
+  profile yet.
+- Initial player spawning uses `info_player_start` (it is in the L4D2 FGD).
+  `info_survivor_position` is for intro/finale/forced survivor placement,
+  not routine spawns.
+- A playable L4D2 map also requires a **navigation mesh** (`.nav`, built
+  with `nav_analyze` or the nav mesh editor). Campaign starts need the
+  `PLAYER_START` nav attribute, and the Director needs a nav mesh to spawn
+  infected. A compiled VMF/BSP alone is not a playable L4D2 map.
+
+## Runtime entities, bounds, and provisional compiler limits
+
+- **Vanilla networked edict ceiling: 2,048.** L4D2's network protocol carries
+  11-bit entity indices (0..2047); reaching the pool produces
+  `ED_Alloc: no free edicts` around 2,048 entities. The internal entity table
+  has 4,096 slots, matching Source's 2,048 networked + 2,048 non-networked
+  split. Map lights, props, logic, and Director-spawned infected/props all
+  share the pool. Do not design maps above 2,048 networked entities.
+- The community **L4D2-4096** patch is an unofficial, build-pinned expansion
+  (network indices 0..4095, internal table 8,192 slots). Vanilla clients
+  cannot decode indices ≥ 2048; do not treat it as a supported baseline.
+- **World bounds:** use **±16,384 units** per axis as the shared Source 2009
+  baseline (provisional for L4D2 tools).
+- **Compiler lump limits (provisional):** the Half-Life 2 table above at
+  Source SDK 2013 commit `44f8f18c` is the closest verified baseline, and
+  bsp_tool's Source limits agree on the standard arrays: 1,024 models,
+  8,192 brushes, 65,536 brush sides, 8,192 entities, 65,536 planes, 65,536
+  nodes, 65,536 leafs, 65,536 vertices, 65,536 faces, 256,000 edges,
+  512,000 surfedges, 12,288 texinfo, 2,048 texdata, 16 MiB lighting,
+  16 MiB visibility, 8,192 world lights, 2,048 displacements, 512 overlays,
+  16,384 water overlays, 256 areas, and 1,024 area portals. No evidence was
+  found that L4D2 raised these arrays. Verify with L4D2's actual tools before
+  relying on them. L4D2's binary differences (swapped `lump_t` field order,
+  new lumps, static prop v9) are documented in `docs/FORMATS_BSP.md`.
+
 # Using these limits in osm2valvemaps
 
 Suggested per-target profiles. The tool should keep these as configurable
@@ -409,6 +540,8 @@ targets and print a budget report when a map is generated.
 | `sven` | ±131,072 with `largemap_aware` | ≤32,767 brushes | ≤8,192 cap, design for ≤2,500 active entities | Sven Co-op SDK custom ZHLT compilers and `largemap_aware` in `liblist.gam` |
 | `xash` | ±4,096 default; ±16,384 safe with Big World | Xash BSP2 budgets; compiler must also accept the coordinates | Default 1,200, configurable 64–8,192 via `gameinfo.txt` | Server/client mod advertising `ENGINE_WRITE_LARGE_COORD` for >±4,096 |
 | `hl2` | ±16,384 | ≤8,192 brushes; texinfo 12,288; faces 65,536; models 1,024 | ≤4,096 total (plan around ≤2,048 networked + non-networked remainder) | Source SDK 2013 VBSP/VVIS/VRAD; HL2 entity set (`info_player_start`, `light_environment`, `env_cubemap`, etc.) |
+| `synergy` (suggested; not implemented) | ±16,384 (HL2 baseline) | Same shared Source 2013 lump baseline as `hl2` | ≤4,096 total conservative baseline (Synergy engine cap not verified) | Synergy's `vbsp/vvis/vrad` with `-game <Synergy>\synergy`; HL2 content mounted; `info_player_coop` default in Synergy Hammer, `info_player_start` also shipped |
+| `l4d2` (suggested; not implemented) | ±16,384 (provisional) | Shared Source 2009 lump baseline above (provisional; verify with L4D2 tools) | ≤2,048 networked entities (internal table 4,096) | L4D2 `vbsp/vvis/vrad`; L4D2 sky/materials; `info_player_start`; nav mesh with `PLAYER_START` required |
 
 Practical budgeting rules:
 
@@ -451,3 +584,28 @@ Practical budgeting rules:
   `src/public/const.h` at commit `44f8f18c` (2025-02-18), with `master`
   commit `f7095e38` (2026-12-15, TF2 sync) consulted only for the
   later-branch differences.
+- Synergy local install, `C:\Program Files (x86)\Steam\steamapps\common\Synergy`
+  — inspected 2026-12-30: `synergy/gameinfo.txt`,
+  `synergy/steam.inf`, `bin/GameConfig.txt`, `bin/vbsp.exe`, and all 21
+  `synergy/maps/*.bsp` (all VBSP v20). Steam store page:
+  https://store.steampowered.com/app/17520/Synergy/; player-cap updates in
+  the Steam news hub for app 17520 (32 players in 2024, 64 in December 2026).
+- Valve Developer Community, "Left 4 Dead engine branch" —
+  https://developer.valvesoftware.com/wiki/Left_4_Dead_Engine_Branch
+  (L4D2 runs on an updated Left 4 Dead branch; BSP version 21).
+- ValveBSP documentation — `lump_t_L4D2`/`dheader_t_L4D2`
+  (https://pysourcesdk.github.io/ValveBSP/datastructures/header.html) and
+  brush-side structure (https://pysourcesdk.github.io/ValveBSP/datastructures/lumps/lump_19.html).
+- `snake-biscuits/bsp_tool` — `left4dead2.py`, `left4dead.py`,
+  `orange_box.py`, `source.py` (L4D2 lumps, `LumpHeader` version-first
+  order, `StaticPropv9`, shared Source limit constants).
+- L4D2 VMF sample: https://pastebin.com/raw/qHVcG7HL (format 100,
+  `editorbuild 9520`, `cordons`, L4D2 sky/materials).
+- `icewind1991/vbsp` issue #24 — https://github.com/icewind1991/vbsp/issues/24
+  (independent confirmation that L4D2 v21 uses a different `lump_t` field
+  order from other v21 games).
+- `orinuse/BSPStructsL4D2-HexEditNeo` — https://github.com/orinuse/BSPStructsL4D2-HexEditNeo
+  (L4D2 v21 header layout, `version` first in `lump_t`).
+- `Void0312Aurora/l4d2-entity-4096` — https://github.com/Void0312Aurora/l4d2-entity-4096
+  (unofficial 2,048-to-4,096 networked entity patch; documents internal
+  4,096 table and vanilla 0..2047 network range).
