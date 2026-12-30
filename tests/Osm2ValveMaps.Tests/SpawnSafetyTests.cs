@@ -13,14 +13,15 @@ public class SpawnSafetyTests
 		string path = temp.File("spawn-in-tree.map");
 		MapLayout buildings = TestHelpers.SimpleLayout(height: 10);
 
-		// The default spawn is 64 units west and 150 units north of the shell centre,
-		// which is local metres (-2.133, -5.0) before scaling.
+		// The tree sits 120 m west and 150 m north of the building. Its 4 m canopy
+		// therefore stays 120 m from the building, clear of the 32 m hull half-width,
+		// so the spawn should remain at the shell centre (which shifts with the tree).
 		var tree = new PlacedVegetation(
 			new OsmVegetation(1, new long[] { 1 }, VegetationType.Tree, null, 10, "natural=tree"),
-			new Vec3(-64.0 / 30.0, 0, -150.0 / 30.0),
+			new Vec3(-120.0, 0, -150.0),
 			null,
 			VegetationType.Tree);
-		var layout = new MapLayout(
+		MapLayout layout = new(
 			buildings.Buildings,
 			Array.Empty<PlacedRoad>(),
 			new[] { tree },
@@ -28,13 +29,24 @@ public class SpawnSafetyTests
 			0,
 			0,
 			0);
+		var options = new MapOptions { Target = MapTarget.Hl1, Scale = 0.65 };
+		ShellGeometry shell = ShellGeometry.Compute(layout, options, TargetProfile.Hl1, "test");
+		Vec3 expected = shell.SpawnPlanPosition;
 
-		MapExporter.Export(path, layout, new MapOptions { Target = MapTarget.Hl1 });
+		MapExporter.Export(path, layout, options);
 
 		string[] lines = File.ReadAllLines(path);
 		Vec3 spawn = SpawnOrigin(lines, "info_player_start");
-		Assert.NotEqual(-64.0, Math.Round(spawn.X, 3));
-		Assert.False(SpawnSafety.IsBlocked(spawn, MapBrushGeometry.ReadWorldBrushes(lines)));
+		IReadOnlyList<MapBrush> brushes = MapBrushGeometry.ReadWorldBrushes(lines);
+		Assert.True(brushes.Count > 0, "No brushes.");
+		Assert.Equal(Math.Round(expected.X, 3), Math.Round(spawn.X, 3));
+		Assert.Equal(Math.Round(expected.Y, 3), Math.Round(spawn.Y, 3));
+
+		// The tree canopy is 4 m wide around (-120, -150) and the shell centre is
+		// 60 m east / 75 m south of it, so the centre is free. Any overlap here
+		// means the exported brushes disagree with the shell used for the spawn.
+
+		Assert.False(SpawnSafety.IsBlocked(spawn, brushes));
 	}
 
 	[Fact]
@@ -43,11 +55,30 @@ public class SpawnSafetyTests
 		using var temp = new TempDirectory();
 		string path = temp.File("spawn-clear.map");
 
-		MapExporter.Export(path, TestHelpers.SimpleLayout(height: 10), new MapOptions { Target = MapTarget.Hl1 });
+		// The shell centre is 196.8375 X/Y at the default HL1 scale, so the exported origin
+		// pins the map centre to the exported geometry instead of the building centroid.
+		MapLayout layout = TestHelpers.SimpleLayout(height: 10);
+		MapExporter.Export(path, layout, new MapOptions { Target = MapTarget.Hl1 });
 
 		Vec3 spawn = SpawnOrigin(File.ReadAllLines(path), "info_player_start");
-		Assert.Equal(-64.0, Math.Round(spawn.X, 3));
-		Assert.Equal(Math.Round(5 * MapOptions.GoldSrcUnitsPerMeter, 3), Math.Round(spawn.Y, 3));
+		Assert.Equal(196.838, Math.Round(spawn.X, 3));
+		Assert.Equal(196.838, Math.Round(spawn.Y, 3));
+		Assert.Equal(36.0, Math.Round(spawn.Z, 3));
+	}
+
+	[Fact]
+	public void MapExporter_SpawnUsesMapCentreNotBuildingCentroid()
+	{
+		using var temp = new TempDirectory();
+		string path = temp.File("spawn-off-centre.map");
+
+		// An 8 m-wide building west of the map centre; the export centre is -236.205 X, 0 Y.
+		MapLayout layout = TestHelpers.SimpleLayout(minX: -10, minZ: -5, maxX: -2, maxZ: 5, height: 10);
+		MapExporter.Export(path, layout, new MapOptions { Target = MapTarget.Hl1 });
+
+		Vec3 spawn = SpawnOrigin(File.ReadAllLines(path), "info_player_start");
+		Assert.Equal(-236.205, Math.Round(spawn.X, 3));
+		Assert.Equal(0, Math.Round(spawn.Y, 3));
 	}
 
 	private static Vec3 SpawnOrigin(string[] lines, string spawnClass)

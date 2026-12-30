@@ -68,7 +68,6 @@ public static class SpawnSafety
 		if (!TryFindSafeSpawn(probe, shell.InnerMin, shell.InnerMax, brushes, out Vec3 safe))
 			return spawn;
 
-		string oldOrigin = new Vec3(spawn.X, spawn.Y, spawnHeight).ToString();
 		string newOrigin = new Vec3(safe.X, safe.Y, spawnHeight).ToString();
 		bool changed = false;
 		foreach (string className in buyzoneClass is null ? new[] { spawnClass } : new[] { spawnClass, buyzoneClass })
@@ -81,13 +80,12 @@ public static class SpawnSafety
 			if (originLine < 0)
 				continue;
 
-			string expected = $"\"origin\" \"{oldOrigin}\"";
 			string replacement = $"\"origin\" \"{newOrigin}\"";
-			if (lines[originLine].Trim() != expected)
-				continue;
-
-			lines[originLine] = replacement;
-			changed = true;
+			if (lines[originLine].Trim() != replacement)
+			{
+				lines[originLine] = replacement;
+				changed = true;
+			}
 		}
 
 		if (!changed)

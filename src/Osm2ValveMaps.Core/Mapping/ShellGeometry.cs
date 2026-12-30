@@ -31,10 +31,10 @@ public sealed class ShellGeometry
 	public bool HasBuildings { get; }
 
 	/// <summary>Player spawn position in X/Y; exporters set the engine-specific height.</summary>
-	public Vec3 SpawnPlanPosition =>
-		HasBuildings
-			? new Vec3(InnerMin.X + Thickness, (InnerMin.Y + InnerMax.Y) * 0.5, 0)
-			: Vec3.Zero;
+	public Vec3 SpawnPlanPosition => new(
+		(InnerMin.X + InnerMax.X) * 0.5,
+		(InnerMin.Y + InnerMax.Y) * 0.5,
+		0);
 
 	/// <summary>A point above the tallest building, below the shell ceiling.</summary>
 	public Vec3 LightOrigin => new(

@@ -307,91 +307,50 @@ public sealed class MapLayout
 		IndoorAreas = indoorAreas ?? Array.Empty<PlacedIndoorArea>();
 		SkippedLayerFeatures = skippedLayerFeatures;
 
-		bool first = true;
+		MinX = MaxX = double.PositiveInfinity;
+		MinZ = MaxZ = double.PositiveInfinity;
+		MaxHeight = double.NegativeInfinity;
+
+		void Include(Vec3 vertex)
+		{
+			MinX = Math.Min(MinX, vertex.X);
+			MaxX = Math.Max(MaxX, vertex.X);
+			MinZ = Math.Min(MinZ, vertex.Z);
+			MaxZ = Math.Max(MaxZ, vertex.Z);
+		}
+
+		void IncludePolygon(Polygon polygon)
+		{
+			foreach (Vec3 vertex in polygon.Vertices) Include(vertex);
+		}
+
 		foreach (PlacedBuilding building in buildings)
 		{
-			foreach (Vec3 vertex in building.Footprint.Vertices)
-			{
-				if (first)
-				{
-					MinX = MaxX = vertex.X;
-					MinZ = MaxZ = vertex.Z;
-					first = false;
-				}
-				else
-				{
-					MinX = Math.Min(MinX, vertex.X);
-					MaxX = Math.Max(MaxX, vertex.X);
-					MinZ = Math.Min(MinZ, vertex.Z);
-					MaxZ = Math.Max(MaxZ, vertex.Z);
-				}
-			}
+			IncludePolygon(building.Footprint);
 			MaxHeight = Math.Max(MaxHeight, building.Height);
 		}
 
 		foreach (PlacedRoad road in roads)
-		{
-			foreach (Vec3 vertex in road.Centerline)
-			{
-				if (first)
-				{
-					MinX = MaxX = vertex.X;
-					MinZ = MaxZ = vertex.Z;
-					first = false;
-				}
-				else
-				{
-					MinX = Math.Min(MinX, vertex.X);
-					MaxX = Math.Max(MaxX, vertex.X);
-					MinZ = Math.Min(MinZ, vertex.Z);
-					MaxZ = Math.Max(MaxZ, vertex.Z);
-				}
-			}
-		}
+			foreach (Vec3 vertex in road.Centerline) Include(vertex);
 
 		foreach (PlacedVegetation veg in vegetation)
 		{
-			if (first)
-			{
-				MinX = MaxX = veg.Position.X;
-				MinZ = MaxZ = veg.Position.Z;
-				first = false;
-			}
+			if (veg.Footprint is not null)
+				IncludePolygon(veg.Footprint);
 			else
-			{
-				MinX = Math.Min(MinX, veg.Position.X);
-				MaxX = Math.Max(MaxX, veg.Position.X);
-				MinZ = Math.Min(MinZ, veg.Position.Z);
-				MaxZ = Math.Max(MaxZ, veg.Position.Z);
-			}
-		}
-
-		void Include(Vec3 vertex)
-		{
-			if (first)
-			{
-				MinX = MaxX = vertex.X;
-				MinZ = MaxZ = vertex.Z;
-				first = false;
-			}
-			else
-			{
-				MinX = Math.Min(MinX, vertex.X);
-				MaxX = Math.Max(MaxX, vertex.X);
-				MinZ = Math.Min(MinZ, vertex.Z);
-				MaxZ = Math.Max(MaxZ, vertex.Z);
-			}
+				Include(veg.Position);
 		}
 
 		foreach (PlacedWaterBody water in WaterBodies)
 		{
 			if (water.Footprint is not null)
-				foreach (Vec3 vertex in water.Footprint.Vertices) Include(vertex);
+				IncludePolygon(water.Footprint);
 			if (water.Centerline is not null)
 				foreach (Vec3 vertex in water.Centerline) Include(vertex);
 		}
+
 		foreach (PlacedLanduse area in Landuse)
-			foreach (Vec3 vertex in area.Footprint.Vertices) Include(vertex);
+			IncludePolygon(area.Footprint);
 		foreach (PlacedRailway railway in Railways)
 			foreach (Vec3 vertex in railway.Centerline) Include(vertex);
 		foreach (PlacedBarrier barrier in Barriers)
@@ -410,7 +369,7 @@ public sealed class MapLayout
 		foreach (PlacedIndoorPassage passage in IndoorPassages)
 			foreach (Vec3 vertex in passage.Centerline) Include(vertex);
 		foreach (PlacedIndoorArea area in IndoorAreas)
-			foreach (Vec3 vertex in area.Footprint.Vertices) Include(vertex);
+			IncludePolygon(area.Footprint);
 	}
 
 	public IReadOnlyList<PlacedBuilding> Buildings { get; }

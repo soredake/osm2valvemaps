@@ -36,9 +36,9 @@ public class ShellGeometryTests
 		Assert.Equal(new Vec3(585.675, 585.675, 585.675), shell.OuterMax);
 		Assert.Equal(new Vec3(-128, -128, 0), shell.InnerMin);
 		Assert.Equal(new Vec3(521.675, 521.675, 521.675), shell.InnerMax);
-		// Spawn sits just outside the building extents and inside the wall.
-		Assert.Equal(-64, shell.SpawnPlanPosition.X);
-		Assert.Equal(5 * options.UnitsPerMeter, shell.SpawnPlanPosition.Y, 6);
+		// Spawn sits at the centre of the clear interior, inside the shell walls.
+		Assert.Equal(196.8375, shell.SpawnPlanPosition.X, 6);
+		Assert.Equal(196.8375, shell.SpawnPlanPosition.Y, 6);
 		Assert.Equal(10 * options.UnitsPerMeter + 64, shell.LightOrigin.Z, 6);
 		Assert.Equal(6, shell.Boxes.Count);
 	}

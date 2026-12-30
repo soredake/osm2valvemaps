@@ -102,8 +102,12 @@ public class ConversionServiceTests
 		Assert.Equal(shell.InnerMaxX + 64, shell.OuterMaxX, 6);
 		Assert.Equal(shell.InnerMinY - 64, shell.OuterMinY, 6);
 		Assert.Equal(shell.InnerMaxY + 64, shell.OuterMaxY, 6);
-		Assert.Equal(shell.InnerMinX + 64, shell.SpawnX, 6);
-		Assert.Equal((shell.InnerMinY + shell.InnerMaxY) * 0.5, shell.SpawnY, 6);
+		// The spawn and light are the centre of the clear interior, so both
+		// equal the shell inner centre (which is the map centre).
+		double innerXCenter = (buildingMinX - 128 + buildingMaxX + 128) * 0.5;
+		double innerYCenter = (buildingMinY - 128 + buildingMaxY + 128) * 0.5;
+		Assert.Equal(innerXCenter, shell.SpawnX, 6);
+		Assert.Equal(innerYCenter, shell.SpawnY, 6);
 		Assert.Equal((shell.InnerMinX + shell.InnerMaxX) * 0.5, shell.LightX, 6);
 		Assert.Equal((shell.InnerMinY + shell.InnerMaxY) * 0.5, shell.LightY, 6);
 		Assert.Empty(analysis.Issues);
