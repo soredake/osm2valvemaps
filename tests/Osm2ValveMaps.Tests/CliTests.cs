@@ -117,6 +117,24 @@ public class CliTests
 	}
 
 	[Fact]
+	public void NonAsciiInputName_TransliteratesOutputsForPlusMap()
+	{
+		using var temp = new TempDirectory();
+		string osm = WriteOsm(temp, "\u0412\u043e\u0434\u043e\u0433\u0440\u0430\u0439 \u043f\u0430\u0440\u0444\u0443\u043c\u0456\u0432.osm");
+
+		(int exitCode, string stdout, string stderr) = TestHelpers.RunCli(osm, "-map", "-obj");
+
+		Assert.Equal(0, exitCode);
+		Assert.Contains("note: map files are named 'Vodogray_parfumiv'", stderr);
+		Assert.True(File.Exists(temp.File("Vodogray_parfumiv.map")));
+		Assert.True(File.Exists(temp.File("Vodogray_parfumiv.obj")));
+		Assert.True(File.Exists(temp.File("Vodogray_parfumiv.vmf")));
+		Assert.False(File.Exists(temp.File("\u0412\u043e\u0434\u043e\u0433\u0440\u0430\u0439 \u043f\u0430\u0440\u0444\u0443\u043c\u0456\u0432.map")));
+		Assert.StartsWith("// Game: Half-Life\n// Format: Valve\n// Name: \u0412\u043e\u0434\u043e\u0433\u0440\u0430\u0439 \u043f\u0430\u0440\u0444\u0443\u043c\u0456\u0432\n", File.ReadAllText(temp.File("Vodogray_parfumiv.map")));
+		Assert.StartsWith("# Name: \u0412\u043e\u0434\u043e\u0433\u0440\u0430\u0439 \u043f\u0430\u0440\u0444\u0443\u043c\u0456\u0432\n", File.ReadAllText(temp.File("Vodogray_parfumiv.obj")));
+	}
+
+	[Fact]
 	public void MapOnlyWithoutProfile_UsesGoldSrcDefaultWhileVmfUsesSourceDefault()
 	{
 		using var temp = new TempDirectory();

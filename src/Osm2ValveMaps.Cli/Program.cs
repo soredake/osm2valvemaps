@@ -120,6 +120,14 @@ public static class Program
 		}
 
 		OsmMap map = loaded.Map;
+		string inputStem = Path.GetFileNameWithoutExtension(options.InputPath);
+		string mapName = MapNaming.ToMapName(inputStem, map.Bounds);
+		if (!string.Equals(mapName, inputStem, StringComparison.Ordinal))
+		{
+			options.Map.SourceDisplayName = inputStem;
+			stderr.WriteLine($"note: map files are named '{mapName}'; '{inputStem}' cannot be passed to the game's +map command, so it was transliterated.");
+		}
+
 		// An explicit --profile applies to every exported format. Without one, .map uses the GoldSrc
 		// default (hl1) and VMF uses the Source default (hl2), so the historical "-map" / VMF commands
 		// keep producing sensible outputs for their respective engines.
@@ -188,9 +196,10 @@ public static class Program
 		if (!options.Verbose && analysis.Warnings.Count > 20)
 			stderr.WriteLine($"warning: {analysis.Warnings.Count - 20} more warning(s) omitted. Pass --verbose to show all warnings.");
 
-		string objPath = Path.ChangeExtension(options.InputPath, ".obj");
-		string mapPath = Path.ChangeExtension(options.InputPath, ".map");
-		string vmfPath = Path.ChangeExtension(options.InputPath, ".vmf");
+		string inputDirectory = Path.GetDirectoryName(options.InputPath) ?? string.Empty;
+		string objPath = Path.Combine(inputDirectory, mapName + ".obj");
+		string mapPath = Path.Combine(inputDirectory, mapName + ".map");
+		string vmfPath = Path.Combine(inputDirectory, mapName + ".vmf");
 
 		CompilationService compilationService = new();
 		CompilationPlan? compilePlan = null;

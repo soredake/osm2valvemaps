@@ -68,7 +68,10 @@ public static class MapExporter
 		using StreamWriter sw = ExportHelpers.CreateWriter(path);
 
 		sw.Write($"// Game: {profile.GameTitle}\n");
-		sw.Write("// Format: Valve\n\n{\n");
+		sw.Write("// Format: Valve\n");
+		if (ExportHelpers.SourceNameComment(options.SourceDisplayName, "// Name: ") is string nameComment)
+			sw.Write(nameComment);
+		sw.Write("\n{\n");
 		sw.Write($"\"wad\" \"{options.Wad ?? string.Empty}\"\n");
 		sw.Write("\"classname\" \"worldspawn\"\n");
 		sw.Write("\"mapversion\" \"220\"\n");

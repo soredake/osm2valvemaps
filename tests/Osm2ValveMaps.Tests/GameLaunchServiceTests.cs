@@ -104,6 +104,7 @@ public sealed class GameLaunchServiceTests
 		InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
 			() => GameLaunchService.Resolve(MapTarget.Hl1, bsp, common, null));
 		Assert.Contains("cannot be passed safely", exception.Message);
+		Assert.Contains("'bad_map'", exception.Message);
 	}
 
 	[Fact]

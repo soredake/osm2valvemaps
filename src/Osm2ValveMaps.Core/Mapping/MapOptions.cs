@@ -279,6 +279,13 @@ public sealed class MapOptions
 	public IReadOnlyList<CampaignGate>? CampaignGates { get; set; }
 
 	/// <summary>
+	/// The original place name the ASCII map name was transliterated from. Recorded in the
+	/// <c>.map</c> and <c>.obj</c> comment headers so a folded file name stays traceable. Null when
+	/// no transliteration was needed.
+	/// </summary>
+	public string? SourceDisplayName { get; set; }
+
+	/// <summary>
 	/// Source only: write each building as a <c>func_detail</c> entity instead of world geometry.
 	/// func_detail is merged into the world at compile time, so it removes the same planes from
 	/// the BSP but stops walls from splitting visleaves and portals. GoldSrc ignores this option.
@@ -317,6 +324,7 @@ public sealed class MapOptions
 			ImportVegetation = ImportVegetation,
 			Layers = Layers,
 			CampaignGates = CampaignGates,
+			SourceDisplayName = SourceDisplayName,
 			FuncDetail = FuncDetail,
 			Materials = new MaterialOverrides
 			{

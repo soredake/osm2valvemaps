@@ -32,7 +32,7 @@ internal static class TiledRunner
 	{
 		OsmMap map = request.Loaded.Map;
 		string inputDirectory = Path.GetDirectoryName(request.InputPath) ?? string.Empty;
-		string stem = Path.GetFileNameWithoutExtension(request.InputPath);
+		string stem = MapNaming.ToMapName(Path.GetFileNameWithoutExtension(request.InputPath), map.Bounds);
 
 		MapTilePlan tilePlan;
 		IReadOnlyDictionary<string, IReadOnlyList<CampaignGate>>? campaign = null;

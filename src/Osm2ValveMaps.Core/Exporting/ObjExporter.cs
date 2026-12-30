@@ -53,6 +53,8 @@ public static class ObjExporter
 		}
 
 		using StreamWriter sw = ExportHelpers.CreateWriter(objPath);
+		if (ExportHelpers.SourceNameComment(options.SourceDisplayName, "# Name: ") is string nameComment)
+			sw.Write(nameComment);
 		sw.Write($"mtllib {materialLibrary}\n");
 		sw.Write($"o {objectName}\n\n");
 

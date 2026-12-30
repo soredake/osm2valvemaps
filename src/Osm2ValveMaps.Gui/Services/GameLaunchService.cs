@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.RegularExpressions;
 using Osm2ValveMaps.Core;
 
 namespace Osm2ValveMaps.Gui.Services;
@@ -19,8 +18,6 @@ public interface IGameLauncher
 
 public sealed class GameLaunchService : IGameLauncher
 {
-	private static readonly Regex SafeMapName = new("^[A-Za-z0-9_-]+$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
 	public static GameLaunchPlan Resolve(MapTarget target, string bspPath, string commonDirectory, string? executableOverride, string? gameDirectory = null)
 	{
 		if (string.IsNullOrWhiteSpace(bspPath) || !File.Exists(bspPath))
@@ -31,8 +28,11 @@ public sealed class GameLaunchService : IGameLauncher
 			throw new DirectoryNotFoundException($"Steam's common directory was not found: '{commonDirectory}'. Set the common-directory path in Launch settings.");
 
 		string mapName = Path.GetFileNameWithoutExtension(bspPath);
-		if (!SafeMapName.IsMatch(mapName))
-			throw new InvalidOperationException($"The map name '{mapName}' contains characters that cannot be passed safely to the game's +map command.");
+		if (!MapNaming.IsMapSafe(mapName))
+		{
+			throw new InvalidOperationException(
+				$"The map name '{mapName}' contains characters that cannot be passed safely to the game's +map command. Re-export the map so it is written as '{MapNaming.ToMapName(mapName)}'.");
+		}
 
 		string common = string.IsNullOrWhiteSpace(commonDirectory) ? string.Empty : Path.GetFullPath(commonDirectory);
 		string? resolvedGameDirectory = null;

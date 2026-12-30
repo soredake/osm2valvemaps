@@ -149,6 +149,33 @@ public class GuiViewModelTests
 		}
 	}
 
+	/// <summary>
+	/// The engine resolves <c>+map</c> against the file name on disk, so a Cyrillic extract name has
+	/// to be transliterated when the outputs are written rather than at launch time.
+	/// </summary>
+	[Fact]
+	public async Task Export_TransliteratesNonAsciiInputNameIntoLaunchableMapName()
+	{
+		using var temp = new TempDirectory();
+		// "Vodogray parfumiv" written in Cyrillic, with a space between the words.
+		string input = temp.File("\u0412\u043e\u0434\u043e\u0433\u0440\u0430\u0439 \u043f\u0430\u0440\u0444\u0443\u043c\u0456\u0432.osm");
+		File.WriteAllText(input, TestHelpers.SimpleOsm);
+		var dialogs = new FakeDialogService { NextOpenPath = input };
+		MainWindowViewModel viewModel = CreateViewModel(dialogs: dialogs);
+
+		await viewModel.OpenFileCommand.ExecuteAsync(null);
+		await viewModel.ExportCommand.ExecuteAsync(null);
+
+		Assert.True(viewModel.HasResults);
+		ResultItem result = Assert.Single(viewModel.Results);
+		Assert.Equal("Vodogray_parfumiv", Path.GetFileNameWithoutExtension(result.Path));
+		Assert.True(File.Exists(Path.Combine(temp.Path, "Vodogray_parfumiv.vmf")));
+		IssueItem issue = Assert.Single(viewModel.Issues, item => item.Code == "map.name");
+		Assert.Equal(IssueSeverity.Info, issue.Severity);
+		Assert.Contains("\u0412\u043e\u0434\u043e\u0433\u0440\u0430\u0439", issue.Message);
+		Assert.Contains("Vodogray_parfumiv", viewModel.StatusMessage);
+	}
+
 	[Fact]
 	public void ProfileSwitch_ReplacesIncompatibleFormatAndKeepsObjectExport()
 	{

@@ -1299,7 +1299,11 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 
 		MapOptions options = BuildOptions();
-		string stem = Path.GetFileNameWithoutExtension(InputPath);
+		string inputStem = Path.GetFileNameWithoutExtension(InputPath);
+		string stem = MapNaming.ToMapName(inputStem, _loadedMap.Map.Bounds);
+		bool transliterated = !string.Equals(stem, inputStem, StringComparison.Ordinal);
+		if (transliterated)
+			options.SourceDisplayName = inputStem;
 		bool tiled = TileEnabled;
 		int tileBudget = 0;
 		MapTilePlan? tilePlan = null;
@@ -1329,7 +1333,7 @@ public partial class MainWindowViewModel : ObservableObject
 
 		List<ConversionJob> jobs = tiled
 			? BuildTiledJobs(outputDirectory, stem, options, tilePlan!, campaign)
-			: BuildJobs(outputDirectory, options);
+			: BuildJobs(outputDirectory, stem, options);
 		if (jobs.Count == 0)
 		{
 			StatusMessage = "Select at least one export format.";
@@ -1525,6 +1529,13 @@ public partial class MainWindowViewModel : ObservableObject
 		}
 
 		_exportIssues = [];
+		if (transliterated)
+		{
+			_exportIssues.Add(new ConversionIssue(
+				IssueSeverity.Info,
+				"map.name",
+				$"Map files are named '{stem}'. '{inputStem}' cannot be passed to the game's +map command, so it was transliterated."));
+		}
 		if (tiled)
 		{
 			foreach (MapTile tile in tilePlan!.Tiles.Where(tile => tile.ExceedsBudget))
@@ -1599,6 +1610,8 @@ public partial class MainWindowViewModel : ObservableObject
 			{
 				StatusMessage = $"Exported {exportedFiles} file{(exportedFiles == 1 ? string.Empty : "s")} to {outputDirectory}.";
 			}
+			if (transliterated)
+				StatusMessage += $" Map name '{stem}'.";
 
 			if (compilePlans.Count == 0)
 				return;
@@ -1832,10 +1845,9 @@ public partial class MainWindowViewModel : ObservableObject
 		return jobs;
 	}
 
-	private List<ConversionJob> BuildJobs(string outputDirectory, MapOptions options)
+	private List<ConversionJob> BuildJobs(string outputDirectory, string stem, MapOptions options)
 	{
 		var jobs = new List<ConversionJob>();
-		string stem = Path.GetFileNameWithoutExtension(InputPath);
 		if (ExportVmf)
 			jobs.Add(new ConversionJob(ExportFormat.Vmf, options, Path.Combine(outputDirectory, stem + ".vmf")));
 		if (ExportMap)

@@ -373,3 +373,7 @@ Behavioral requirements of the service:
    `+map` command. Steam `common` and executable paths are editable. Xash3D uses the
    configured game directory for its `-game` argument and working directory; the
    executable can be overridden because Xash3D is installed separately from Steam.
+   Exported map names are folded to ASCII by `MapNaming` before any file is written so
+   the BSP basename is always launchable; the original input name is kept in the
+   `.map` and `.obj` headers, and launch still refuses an older non-ASCII BSP with a
+   message naming the re-export it would produce.
